@@ -89,6 +89,7 @@ export default async function handler(req, res) {
         return res.status(409).json({ error: 'A payment has already been recorded for this reservation' });
       }
       let bookingTotal = Number(reservation.totalAmount || 0);
+      let fullBookingTotal = bookingTotal + Number(reservation.extraCharges || 0);
       const linkedIds = Array.isArray(reservation.groupReservationIds) ? reservation.groupReservationIds.filter(id => id !== reservationId) : [];
       if (linkedIds.length) {
         const linked = await Promise.all(linkedIds.map(id => adminDb.collection('reservations').doc(id).get()));
@@ -97,12 +98,15 @@ export default async function handler(req, res) {
           return res.status(409).json({ error: 'A payment has already been recorded for one of these rooms' });
         }
         bookingTotal += active.reduce((sum, snap) => sum + Number(snap.data().totalAmount || 0), 0);
+        fullBookingTotal += active.reduce((sum, snap) => (
+          sum + Number(snap.data().totalAmount || 0) + Number(snap.data().extraCharges || 0)
+        ), 0);
         description = describeBooking(reservation, { rooms: [reservation.roomNumber, ...active.map(snap => snap.data().roomNumber)] });
       }
       // After an ID review the guest pays the balance (with any discount).
       checkoutAmount = ['approved', 'rejected'].includes(reservation.discountReview?.status)
         ? balance
-        : getOnlinePaymentAmount(bookingTotal, paymentChoice);
+        : getOnlinePaymentAmount(paymentChoice === 'full' ? fullBookingTotal : bookingTotal, paymentChoice);
     } else if (checkoutType === 'group') {
       const ids = Array.isArray(reservation.groupReservationIds) && reservation.groupReservationIds.length ? reservation.groupReservationIds : [reservationId];
       const linked = await Promise.all(ids.map(id => adminDb.collection('reservations').doc(id).get()));

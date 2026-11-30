@@ -1,8 +1,8 @@
 import { adminDb, FieldValue } from '../lib/firebaseAdmin';
 import { sendReservationPendingEmail } from '../lib/email';
-import { getCorporateNights, getCorporatePackage, getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError } from '../src/lib/corporatePackages';
+import { CORPORATE_MEAL_PLANS, getCorporateNights, getCorporatePackage, getCorporateRoomCharge, getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError } from '../src/lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName, splitGuestName } from '../src/lib/nameValidation';
-import { calculateBookingPrice, getResortNow, getStayDurationError } from '../src/lib/bookingPricing';
+import { getResortNow, getStayDurationError } from '../src/lib/bookingPricing';
 import { getContactDetailsError } from '../src/lib/preferredContactMethods';
 import { closedPeriodMessage, findClosedPeriod } from '../src/lib/closedDates';
 import { DEFAULT_PAYMENT_TERMS_DAYS, normalizeAgencyDetails } from '../src/lib/agencyBilling';
@@ -69,22 +69,24 @@ export async function createCorporateReservation(body, staff = null) {
       preferredCheckInTime,
       preferredCheckOutTime,
       accommodationInterest,
+      mealPlan,
+      wholePropertyRental,
       notes,
       clientType,
       agency,
       roomIds, // rooms the group picked (optional)
-      extraRoomIds,
       stepFree,
     } = body || {};
     const isFamily = clientType === 'family';
     const wantedRooms = Array.isArray(roomIds) ? [...new Set(roomIds)] : [];
-    const wantedExtraRoomIds = Array.isArray(extraRoomIds) ? [...new Set(extraRoomIds)] : [];
     if (wantedRooms.length > MAX_ROOMS_PER_BOOKING || wantedRooms.some(id => typeof id !== 'string' || !id || id.length > 100)) {
       return reply(400, { error: `A booking can include up to ${MAX_ROOMS_PER_BOOKING} rooms in one transaction.` });
     }
-    if ((extraRoomIds !== undefined && (!Array.isArray(extraRoomIds) || wantedExtraRoomIds.some(id => typeof id !== 'string' || !id || !wantedRooms.includes(id))))
-      || (stepFree !== undefined && typeof stepFree !== 'boolean')) {
-      return reply(400, { error: 'Choose valid rooms and mobility preferences.' });
+    const selectedMealPlan = mealPlan === undefined ? 'none' : mealPlan;
+    if (!CORPORATE_MEAL_PLANS.some(plan => plan.id === selectedMealPlan)
+      || (stepFree !== undefined && typeof stepFree !== 'boolean')
+      || (wholePropertyRental !== undefined && typeof wholePropertyRental !== 'boolean')) {
+      return reply(400, { error: 'Choose valid meal plan, room, whole-property rental, and mobility options.' });
     }
     // Government agencies (per diem): no online deposit, billed to the agency.
     const isGovernment = clientType === 'government';
@@ -165,6 +167,9 @@ export async function createCorporateReservation(body, staff = null) {
     const nights = getCorporateNights(bookingType, checkIn, checkOut);
     if (nights < 1) return reply(400, { error: 'Choose a check-out date after check-in.' });
     const packageDetails = getCorporatePackage(totalGuests, nights);
+    if (wholePropertyRental && packageDetails.id !== 'flex') {
+      return reply(400, { error: 'Whole-property rental is available only with Bamboo Flex.' });
+    }
     const totalAmount = packageDetails.totalAmount;
     if (!Number.isSafeInteger(totalAmount) || totalAmount <= 0) {
       return reply(400, { error: 'The group total is outside the supported booking range.' });
@@ -227,6 +232,9 @@ export async function createCorporateReservation(body, staff = null) {
       status: staff ? 'confirmed' : 'pending',
       ...(staff ? { source: 'walk-in', ...staffStamp(staff, 'createdBy') } : {}),
       accommodationInterest: Boolean(accommodationInterest),
+      mealPlan: selectedMealPlan,
+      mealPlanLabel: CORPORATE_MEAL_PLANS.find(plan => plan.id === selectedMealPlan).label,
+      wholePropertyRental: wholePropertyRental === true,
       stepFree: stepFree === true,
       notes: typeof notes === 'string' ? notes.trim() : '',
       createdAt: FieldValue.serverTimestamp(),
@@ -257,33 +265,28 @@ export async function createCorporateReservation(body, staff = null) {
           if (stepFree && picked.some(({ room }) => roomHasStairs(room))) {
             throw Object.assign(new Error('Rooms with stairs can’t be selected when a guest needs step-free access.'), { code: 400 });
           }
-          const includedCapacity = picked
-            .filter(({ roomId }) => !wantedExtraRoomIds.includes(roomId))
+          const selectedRoomCapacity = picked
             .reduce((sum, { room }) => sum + (Number(getRoomMaximumGuests(room)) || 0), 0);
-          if (picked.length && includedCapacity < totalGuests) {
-            throw Object.assign(new Error('Rooms marked as included need enough capacity for everyone. Mark only additional rooms as extra.'), { code: 400 });
+          if (picked.length && selectedRoomCapacity < totalGuests) {
+            throw Object.assign(new Error('The selected rooms need enough combined capacity for everyone.'), { code: 400 });
           }
-          const seasonPeriods = wantedExtraRoomIds.length ? await readSeasonPeriods() : [];
-          const extraRoomItems = picked.filter(({ roomId }) => wantedExtraRoomIds.includes(roomId)).map(({ roomId, room }) => {
-            const price = calculateBookingPrice({
-              room,
+          const seasonPeriods = picked.length ? await readSeasonPeriods() : [];
+          const roomChargeItems = picked.map(({ roomId, room }) => {
+            const price = getCorporateRoomCharge(room, {
               bookingType: bookingType === 'daytour' ? 'daytour' : 'overnight',
               nights,
-              adults: 1,
-              children: 0,
-              ...(bookingType === 'daytour' ? { tourPeriod: 'day' } : {}),
               season: { periods: seasonPeriods, checkIn, checkOut },
-            }).subtotalAmount;
+            });
             return {
-              id: `corporate-extra-room-${roomId}`,
-              kind: 'corporate-extra-room',
+              id: `corporate-room-${roomId}`,
+              kind: 'corporate-room',
               roomId,
-              description: `Extra room · Room ${room.roomNumber || roomId}`,
+              description: `Selected room · Room ${room.roomNumber || roomId}`,
               amount: price,
               addedAt: new Date().toISOString(),
             };
           });
-          const extraCharges = extraRoomItems.reduce((sum, item) => sum + item.amount, 0);
+          const extraCharges = roomChargeItems.reduce((sum, item) => sum + item.amount, 0);
           const groupName = reservation.companyName || normalizedGuestName;
           const assignedRooms = picked.map(({ roomId, room, blockRef }) => ({
             roomId,
@@ -291,12 +294,13 @@ export async function createCorporateReservation(body, staff = null) {
             roomType: room.type || '',
             maxGuests: getRoomMaximumGuests(room) || null,
             blockId: blockRef.id,
-            isExtra: wantedExtraRoomIds.includes(roomId),
+            roomRateCharged: true,
+            isExtra: false,
           }));
           transaction.create(reservationRef, {
             ...reservation,
             extraCharges,
-            extraChargeItems: extraRoomItems,
+            extraChargeItems: roomChargeItems,
             assignedRooms,
             assignedRoomCount: assignedRooms.length,
             roomsAssignedBy: staff ? (staff.name || staff.email || staff.uid) : 'Guest (online booking)',
@@ -325,7 +329,7 @@ export async function createCorporateReservation(body, staff = null) {
             notes: `Room for the ${groupName} group (booking #${reservationRef.id.slice(0, 8).toUpperCase()}).`,
             createdAt: FieldValue.serverTimestamp(),
           }));
-          return { extraCharges, extraChargeItems: extraRoomItems, assignedRooms };
+          return { extraCharges, extraChargeItems: roomChargeItems, assignedRooms };
         });
         if (assigned) {
           reservation.extraCharges = assigned.extraCharges;
@@ -333,7 +337,7 @@ export async function createCorporateReservation(body, staff = null) {
           reservation.assignedRooms = assigned.assignedRooms;
         }
       } catch (roomError) {
-        if (roomError.code === 400) return reply(400, { error: roomError.message, code: 'TOO_MANY_ROOMS' });
+        if (roomError.code === 400) return reply(400, { error: roomError.message, code: 'ROOM_SELECTION_INVALID' });
         if (roomError.code === 404 || roomError.code === 409) return reply(roomError.code, { error: roomError.message, code: 'ROOM_TAKEN' });
         throw roomError;
       }
@@ -342,7 +346,7 @@ export async function createCorporateReservation(body, staff = null) {
     await sendStaffPush({
       roles: ['admin', 'receptionist'],
       title: 'New group booking',
-      body: `${normalizedGuestName} · ${totalGuests} guests · ${checkIn}`,
+      body: `${normalizedGuestName} · ${totalGuests} guests · ${checkIn}${selectedMealPlan !== 'none' ? ` · ${reservation.mealPlanLabel}` : ''}${wholePropertyRental ? ' · whole-property rental requested' : ''}`,
       url: '/admin/reservations',
     });
 
@@ -360,6 +364,10 @@ export async function createCorporateReservation(body, staff = null) {
         preferredCheckInTime,
         preferredCheckOutTime,
         selectedRooms: (reservation.assignedRooms || []).map(room => room.roomNumber),
+        packageAmount: reservation.totalAmount,
+        roomCharges: reservation.extraCharges,
+        mealPlan: reservation.mealPlanLabel,
+        wholePropertyRental: reservation.wholePropertyRental,
       }, reservationRef.id.slice(0, 8).toUpperCase());
     } catch (emailError) {
       console.error('Failed to send corporate reservation-received email:', emailError);
@@ -368,6 +376,10 @@ export async function createCorporateReservation(body, staff = null) {
     return reply(200, {
       reservationId: reservationRef.id,
       totalAmount: reservation.totalAmount + reservation.extraCharges,
+      packageAmount: reservation.totalAmount,
+      roomCharges: reservation.extraCharges,
+      mealPlan: selectedMealPlan,
+      wholePropertyRental: reservation.wholePropertyRental,
       packageName: packageDetails.name,
       chargeToAgency: isGovernment,
     });

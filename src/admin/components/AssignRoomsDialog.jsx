@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { staffApi } from '../lib/staffApi';
-import { getRoomMaximumGuests } from '../../lib/bookingPricing';
+import { getRoomDisplayRates, getRoomMaximumGuests } from '../../lib/bookingPricing';
 import { CORPORATE_FEATURE_ROWS, isCorporateFeatureIncluded } from '../../lib/corporatePackages';
 import { getCollectionSnapshot } from '../lib/liveCollection';
 import { roomHasStairs } from '../../lib/roomAccess';
@@ -14,11 +14,11 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
   const checkIn = String(reservation.checkIn || '').slice(0, 10);
   const checkOut = String(reservation.checkOut || reservation.checkIn || '').slice(0, 10);
   const nights = Number(reservation.nights) || 1;
+  const roomRateKind = reservation.roomBookingType === 'daytour' ? 'daytour' : 'overnight';
   const assigned = useMemo(() => (Array.isArray(reservation.assignedRooms) ? reservation.assignedRooms : []), [reservation.assignedRooms]);
   const [rooms, setRooms] = useState([]);
   const [freeIds, setFreeIds] = useState(null);
   const [picked, setPicked] = useState(() => assigned.map(item => item.roomId));
-  const [extraPicked, setExtraPicked] = useState(() => assigned.filter(item => item.isExtra).map(item => item.roomId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -33,7 +33,6 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
       const availableIds = availability.availableRoomIds || [];
       setFreeIds(availableIds);
       setPicked(current => current.filter(id => assigned.some(item => item.roomId === id) || availableIds.includes(id)));
-      setExtraPicked(current => current.filter(id => assigned.some(item => item.roomId === id) || availableIds.includes(id)));
     }).catch(() => { if (active) { setFreeIds([]); setError('Could not load the rooms. Try again.'); } });
     return () => { active = false; };
   }, [assigned, checkIn, checkOut]);
@@ -44,8 +43,6 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
     .map(room => ({ room, max: getRoomMaximumGuests(room) || 0 }))
     .sort((a, b) => b.max - a.max || String(a.room.roomNumber).localeCompare(String(b.room.roomNumber), undefined, { numeric: true }));
   const capacity = choices.filter(c => picked.includes(c.room.id)).reduce((sum, c) => sum + c.max, 0);
-  const includedCapacity = choices.filter(c => picked.includes(c.room.id) && !extraPicked.includes(c.room.id))
-    .reduce((sum, c) => sum + c.max, 0);
   const inclusions = CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(reservation.packageId, nights, row.id));
   const wholeProperty = inclusions.some(row => row.id === 'whole-property');
   const stepFree = Boolean(reservation.stepFree);
@@ -60,17 +57,9 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
       total += c.max;
     }
     setPicked(next);
-    setExtraPicked([]);
   };
-  const toggle = id => setPicked(current => {
-    if (current.includes(id)) {
-      setExtraPicked(extras => extras.filter(roomId => roomId !== id));
-      return current.filter(x => x !== id);
-    }
-    return [...current, id];
-  });
-  const toggleExtra = id => setExtraPicked(current => (
-    current.includes(id) ? current.filter(roomId => roomId !== id) : [...current, id]
+  const toggle = id => setPicked(current => (
+    current.includes(id) ? current.filter(x => x !== id) : [...current, id]
   ));
 
   const save = async () => {
@@ -81,7 +70,6 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
         action: 'assign-corporate-rooms',
         reservationId: reservation.id,
         roomIds: picked,
-        extraRoomIds: extraPicked,
         stepFree,
       });
       onSaved?.(result);
@@ -108,22 +96,21 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
           {inclusions.length ? inclusions.map(row => <div key={row.id}>✓ {row.label}</div>) : <div style={{ color: MUTED }}>No extra inclusions.</div>}
           <div style={{ color: MUTED, marginTop: 6 }}>
             {wholeProperty
-              ? 'Whole-property rental is included. Mark rooms beyond the group’s included capacity as extra to bill them at the published room rate.'
-              : 'Mark the rooms that cover the group’s capacity as included. Any extra room is charged separately at its published rate.'}
+              ? 'Bamboo Flex may request whole-property rental; the rental charge is confirmed separately by the resort. Any selected rooms are billed at their published room rates.'
+              : 'Rooms are optional. Every room selected for the group is billed separately at its published room rate.'}
           </div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: capacity >= guests ? '#16a34a' : TEXT }}>
-            {picked.length} room{picked.length === 1 ? '' : 's'} · {includedCapacity} included beds for {guests} guests
+          <div style={{ fontSize: 13, fontWeight: 700, color: !picked.length ? MUTED : capacity >= guests ? '#16a34a' : TEXT }}>
+            {picked.length ? `${picked.length} room${picked.length === 1 ? '' : 's'} · capacity for ${capacity} of ${guests} guests` : 'No rooms selected · no room charge'}
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" onClick={suggest} disabled={!choices.length} style={btn}>Suggest rooms</button>
             {wholeProperty && <button type="button" onClick={() => {
               const allIds = eligibleChoices.map(c => c.room.id);
               setPicked(allIds);
-              setExtraPicked(allIds.filter(id => !picked.includes(id)));
-            }} style={btn}>All free rooms</button>}
+            }} style={btn}>Select all free rooms · charges apply</button>}
             <button type="button" onClick={() => setPicked([])} style={btn}>Clear</button>
           </div>
         </div>
@@ -136,19 +123,15 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
             {eligibleChoices.map(({ room, max }) => {
               const on = picked.includes(room.id);
+              const roomRate = getRoomDisplayRates(room)[roomRateKind];
               return (
                 <div key={room.id} style={{ border: `2px solid ${on ? ACCENT : BORDER}`, background: on ? `${ACCENT}22` : CARD2, color: TEXT, borderRadius: 10, padding: 10 }}>
                   <button type="button" onClick={() => toggle(room.id)} aria-pressed={on}
                     style={{ textAlign: 'left', width: '100%', border: 0, background: 'transparent', color: TEXT, padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{on ? '✓ ' : ''}Room {room.roomNumber}</div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{on ? '✓ ' : ''}Room {room.roomNumber}{on ? ' · charged separately' : ''}</div>
                     <div style={{ fontSize: 11, color: MUTED }}>{room.type} · up to {max || '?'} guests</div>
+                    <div style={{ fontSize: 11, color: MUTED }}>{roomRate > 0 ? `₱${roomRate.toLocaleString()} / ${roomRateKind === 'daytour' ? 'day' : 'night'}` : 'Rate confirmed by resort'}</div>
                   </button>
-                  {on && (
-                    <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 8, fontSize: 11, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={extraPicked.includes(room.id)} onChange={() => toggleExtra(room.id)} />
-                      Extra room · charged separately
-                    </label>
-                  )}
                 </div>
               );
             })}
@@ -158,8 +141,8 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
         {error && <div role="alert" style={{ color: '#dc2626', fontSize: 12, marginTop: 10 }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button type="button" onClick={onClose} style={btn}>Cancel</button>
-          <button type="button" onClick={save} disabled={busy}
-            style={{ ...btn, background: ACCENT, color: ACCENT_TEXT, border: 0, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
+          <button type="button" onClick={save} disabled={busy || (picked.length > 0 && capacity < guests)}
+            style={{ ...btn, background: ACCENT, color: ACCENT_TEXT, border: 0, fontWeight: 700, opacity: busy || (picked.length > 0 && capacity < guests) ? 0.6 : 1 }}>
             {busy ? 'Saving…' : 'Save rooms'}
           </button>
         </div>

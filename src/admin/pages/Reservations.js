@@ -1677,8 +1677,10 @@ export default function Reservations() {
             ...(s.contactLink ? [['Facebook Profile', <a href={/^https?:\/\//i.test(s.contactLink) ? s.contactLink : `https://${s.contactLink}`} target="_blank" rel="noopener noreferrer" style={{ color: ACCENT }}>{s.contactLink}</a>]] : []),
             ['Room', [s.roomNumber, s.roomType].filter(Boolean).join(' · ') || '—'],
             ...(s.assignedRooms?.length ? [['Selected rooms', s.assignedRooms.map(room => (
-              `${room.roomNumber || 'Room'}${room.isExtra ? ' (extra, charged separately)' : ''}`
+              `${room.roomNumber || 'Room'}${room.roomRateCharged || room.isExtra ? ' (charged separately)' : ''}`
             )).join(', ')]] : []),
+            ...(s.type === 'corporate' ? [['Meal plan', s.mealPlanLabel || 'No meals']] : []),
+            ...(s.type === 'corporate' && s.wholePropertyRental ? [['Whole-property rental', 'Requested; availability and separate price to be confirmed']] : []),
             ...(selectedGroupRooms.length > 1 ? [['Rooms in this booking', selectedGroupRooms.map(x => (
               <div key={x.id}>
                 <button type="button" onClick={() => setSelectedId(x.id)} disabled={x.id === s.id}

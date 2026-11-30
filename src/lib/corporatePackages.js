@@ -1,4 +1,4 @@
-import { getResortNow } from './bookingPricing';
+import { calculateBookingPrice, getResortNow } from './bookingPricing';
 
 // Group / corporate booking limits.
 export const MIN_GROUP_GUESTS = 15;
@@ -14,14 +14,54 @@ export const CORPORATE_PACKAGES = [
   { id: 'flex', name: 'Bamboo Flex', minGuests: 50, maxGuests: MAX_GROUP_GUESTS, ratePerGuest: 3000 },
 ];
 
+export function formatCorporateGuestRange(tier) {
+  return tier.maxGuests === MAX_GROUP_GUESTS
+    ? `${tier.minGuests}+`
+    : `${tier.minGuests}–${tier.maxGuests}`;
+}
+
+export const CORPORATE_MEAL_PLANS = [
+  { id: 'none', label: 'No meals' },
+  { id: 'plated', label: 'Plated meals' },
+  { id: 'managed-buffet', label: 'Managed buffet' },
+];
+
 export const CORPORATE_FEATURE_ROWS = [
-  { id: 'bundle-1', label: 'One room night or day tour: Bamboo Kits', group: 'Stay bundle' },
-  { id: 'bundle-2', label: '1–3 room nights: Bamboo Kits, Seeds, and Corner', group: 'Stay bundle' },
-  { id: 'bundle-3', label: '4+ room nights: Kits, Seeds, Corner, Bamboo Care, Wellness Representative, and newsletter subscription', group: 'Stay bundle' },
-  { id: 'whole-property', label: 'Whole property rental option', group: 'Resort access' },
-  { id: 'function-hall', label: 'Function hall and other amenity discounts', group: 'Resort access' },
-  { id: 'flexible-times', label: 'Flexible check-in / check-out', group: 'Resort access' },
-  { id: 'accommodation', label: 'Optional accommodation and meal packages', group: 'Resort access' },
+  {
+    id: 'bundle-1',
+    label: 'One room night or day tour: Bamboo Kits',
+    tableTitle: 'Bundle 1: One (1) Room Night or Day Tour',
+    details: ['With FREE Bamboo Kits', 'With FREE Bamboo Seeds'],
+    eligiblePackages: ['grand', 'flex'],
+    group: 'Stay bundle',
+  },
+  {
+    id: 'bundle-2',
+    label: '2–3 room nights: Bamboo Kits, Seeds, and Corner',
+    tableTitle: 'Bundle 2: Two (2) to Three (3) Room Nights',
+    details: ['With FREE Bamboo Kits', 'With FREE Bamboo Seeds', 'With FREE Bamboo Corner'],
+    eligiblePackages: ['grand', 'flex'],
+    group: 'Stay bundle',
+  },
+  {
+    id: 'bundle-3',
+    label: '4+ room nights: Kits, Seeds, Corner, Bamboo Care, Wellness Representative, and newsletter subscription',
+    tableTitle: 'Bundle 3: Four (4) and above Room Nights',
+    details: [
+      'With FREE Bamboo Kits',
+      'With FREE Bamboo Seeds',
+      'With FREE Bamboo Corner',
+      'Exclusive Bamboo Care',
+      'Exclusive Bamboo Wellness Representative',
+      'Annual subscription to Lawiswis Kawayan Garden Resort and Spa newsletters and programs',
+    ],
+    eligiblePackages: ['flex'],
+    group: 'Stay bundle',
+  },
+  { id: 'whole-property', label: 'Whole property rental option', tableTitle: 'Whole property can be rented', eligiblePackages: ['flex'], group: 'Resort access' },
+  { id: 'function-hall', label: 'Function hall and other amenity discounts', tableTitle: 'Discounts on the use of function halls and other amenities', eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
+  { id: 'flexible-times', label: 'Flexible check-in / check-out', tableTitle: 'Flexible check-in/check-out time', eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
+  { id: 'accommodation', label: 'Optional accommodation and meal packages', tableTitle: 'Optional accommodation package', details: ['Without meals', 'With plated meals', 'With managed buffet meals'], eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
 ];
 
 // Nights in a group stay: check-out minus check-in. A day tour counts as 1.
@@ -56,16 +96,37 @@ export function getCorporatePackage(totalGuests, nights = 1) {
   };
 }
 
+// Charge a selected corporate room at its own room rate, not as part of the
+// per-guest group package. One guest is enough to apply the room's base rate.
+export function getCorporateRoomCharge(room, { bookingType, nights, season }) {
+  return calculateBookingPrice({
+    room,
+    bookingType: bookingType === 'daytour' ? 'daytour' : 'overnight',
+    nights,
+    adults: 1,
+    children: 0,
+    tourPeriod: 'day',
+    season,
+  }).subtotalAmount;
+}
+
 export function isCorporateFeatureIncluded(packageId, nights, featureId) {
   if (!CORPORATE_PACKAGES.some(tier => tier.id === packageId)) return false;
   const duration = Number.isInteger(nights) && nights > 0 ? nights : 1;
 
-  if (featureId === 'bundle-1') return duration === 1 && ['grand', 'flex'].includes(packageId);
-  if (featureId === 'bundle-2') return duration >= 2 && duration <= 3 && ['grand', 'flex'].includes(packageId);
-  if (featureId === 'bundle-3') return duration >= 4 && packageId === 'flex';
-  if (featureId === 'whole-property') return packageId === 'flex';
+  // One night uses Bundle 1; Bundle 2 starts at two nights to avoid overlapping
+  // the one-night/day-tour perk, while the comparison table lists both options.
+  if (featureId === 'bundle-1') return duration === 1 && isCorporateFeatureOffered(packageId, featureId);
+  if (featureId === 'bundle-2') return duration >= 2 && duration <= 3 && isCorporateFeatureOffered(packageId, featureId);
+  if (featureId === 'bundle-3') return duration >= 4 && isCorporateFeatureOffered(packageId, featureId);
+  if (featureId === 'whole-property') return isCorporateFeatureOffered(packageId, featureId);
   if (['function-hall', 'flexible-times', 'accommodation'].includes(featureId)) return true;
   return false;
+}
+
+export function isCorporateFeatureOffered(packageId, featureId) {
+  const feature = CORPORATE_FEATURE_ROWS.find(row => row.id === featureId);
+  return Boolean(feature && feature.eligiblePackages.includes(packageId));
 }
 
 // Error message for a group size outside 15–250 guests, or ''.
