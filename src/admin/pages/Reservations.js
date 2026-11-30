@@ -396,8 +396,8 @@ function ReservationBoard({
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(r.id); } }}
         style={{ background: t.CARD, border: `1px solid ${t.BORDER}`, borderRadius: 14, padding: '14px 16px', cursor: 'pointer' }}>
         <div className="lk-res-time">
-          <div style={{ fontSize: 12, fontWeight: 700, color: t.TEXT }}>{flexible ? 'Flexible' : r.checkInTime || '2:00 PM'}</div>
-          <div style={{ fontSize: 11, color: t.MUTED, marginTop: 2 }}>{flexible ? 'any time' : r.checkOutTime || '12:00 PM'}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: t.TEXT }}>{flexible ? 'Flexible check-in' : r.checkInTime || '2:00 PM'}</div>
+          <div style={{ fontSize: 11, color: t.MUTED, marginTop: 2 }}>{flexible ? 'Flexible check-out' : r.checkOutTime || '12:00 PM'}</div>
         </div>
         <div style={{ width: 3, alignSelf: 'stretch', minHeight: 44, borderRadius: 3, background: color }} />
         <div>
@@ -1458,7 +1458,7 @@ export default function Reservations() {
 
         {lateFeeDialog && (
           <div role="presentation" onClick={event => { if (event.target === event.currentTarget && !lateFeeBusy) setLateFeeDialog(null); }}
-            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.45)', display: 'grid', placeItems: 'center', padding: '16px' }}>
+            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '16px' }}>
             <form role="dialog" aria-modal="true" aria-labelledby="late-fee-title"
               onSubmit={event => { event.preventDefault(); submitLateFee(); }}
               style={{ width: '100%', maxWidth: '400px', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '14px', padding: '20px', display: 'grid', gap: '12px' }}>
@@ -1493,7 +1493,7 @@ export default function Reservations() {
           const already = arrivedGuestCount(arrivalDialog.reservation);
           return (
             <div role="presentation" onClick={event => { if (event.target === event.currentTarget && !arrivalDialog.busy) setArrivalDialog(null); }}
-              style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.45)', display: 'grid', placeItems: 'center', padding: '16px' }}>
+              style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '16px' }}>
               <form role="dialog" aria-modal="true" aria-labelledby="arrivals-title"
                 onSubmit={event => { event.preventDefault(); submitArrivals(); }}
                 style={{ width: '100%', maxWidth: '400px', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '14px', padding: '20px', display: 'grid', gap: '12px' }}>
@@ -1533,7 +1533,7 @@ export default function Reservations() {
           const until = due === null ? null : due + Number(extendDialog.hours) * 3600000;
           return (
           <div role="presentation" onClick={event => { if (event.target === event.currentTarget && !extendDialog.busy) setExtendDialog(null); }}
-            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.45)', display: 'grid', placeItems: 'center', padding: '16px' }}>
+            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '16px' }}>
             <form role="dialog" aria-modal="true" aria-labelledby="extend-title"
               onSubmit={event => { event.preventDefault(); if (extendDialog.mode !== 'longer') submitExtension(); }}
               style={{ width: '100%', maxWidth: '460px', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '14px', padding: '20px', display: 'grid', gap: '12px' }}>
@@ -1601,7 +1601,7 @@ export default function Reservations() {
         {cancelDialog && (
           <div role="presentation" onClick={event => {
             if (event.target === event.currentTarget && !cancelBusy) setCancelDialog(null);
-          }} style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.48)', display: 'grid', placeItems: 'center', padding: '18px' }}>
+          }} style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.48)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '18px' }}>
             <section role="dialog" aria-modal="true" aria-labelledby="cancel-dialog-title"
               style={{ width: '100%', maxWidth: '440px', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '16px', padding: '22px', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
               <h2 id="cancel-dialog-title" style={{ color: TEXT, fontSize: '17px', margin: '0 0 10px' }}>
@@ -1676,6 +1676,9 @@ export default function Reservations() {
             ['Preferred Contact Method', s.preferredContactMethod || 'Not provided'],
             ...(s.contactLink ? [['Facebook Profile', <a href={/^https?:\/\//i.test(s.contactLink) ? s.contactLink : `https://${s.contactLink}`} target="_blank" rel="noopener noreferrer" style={{ color: ACCENT }}>{s.contactLink}</a>]] : []),
             ['Room', [s.roomNumber, s.roomType].filter(Boolean).join(' · ') || '—'],
+            ...(s.assignedRooms?.length ? [['Selected rooms', s.assignedRooms.map(room => (
+              `${room.roomNumber || 'Room'}${room.isExtra ? ' (extra, charged separately)' : ''}`
+            )).join(', ')]] : []),
             ...(selectedGroupRooms.length > 1 ? [['Rooms in this booking', selectedGroupRooms.map(x => (
               <div key={x.id}>
                 <button type="button" onClick={() => setSelectedId(x.id)} disabled={x.id === s.id}
@@ -1701,6 +1704,14 @@ export default function Reservations() {
             ]] : []),
             ['Check-in', [s.checkIn, s.checkInTime].filter(Boolean).join(' · ') || '—'],
             ['Check-out', [s.checkOut, s.checkOutTime].filter(Boolean).join(' · ') || '—'],
+            ...(s.preferredCheckInTime ? [[
+              s.roomBookingType === 'daytour' ? 'Preferred arrival time (requested)' : 'Preferred check-in time (requested)',
+              s.preferredCheckInTime,
+            ]] : []),
+            ...(s.preferredCheckOutTime ? [[
+              s.roomBookingType === 'daytour' ? 'Preferred departure time (requested)' : 'Preferred check-out time (requested)',
+              s.preferredCheckOutTime,
+            ]] : []),
             ...(s.checkedInAt ? [['Checked in at', formatStayDateTime(s.checkedInAt)]] : []),
             ...(['checked-in', 'checked-out'].includes(s.status) && bookedGuestCount(s) > 0 ? [['Guests Arrived', guestsStillToArrive(s) > 0
               ? <span style={{ color: '#d97706', fontWeight: 600 }}>{arrivedGuestCount(s)} of {bookedGuestCount(s)} · {guestsStillToArrive(s)} still to come</span>
@@ -1723,7 +1734,7 @@ export default function Reservations() {
           ];
           return (
             <div role="presentation" onClick={event => { if (event.target === event.currentTarget) setSelectedId(null); }}
-              style={{ position: 'fixed', inset: 0, zIndex: 1050, background: 'rgba(0,0,0,0.55)', display: 'grid', placeItems: 'center', padding: '18px' }}>
+              style={{ position: 'fixed', inset: 0, zIndex: 1050, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '18px' }}>
               <section role="dialog" aria-modal="true" aria-labelledby="reservation-details-title"
                 style={{ width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '16px', padding: '22px', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', fontFamily: "'Poppins', sans-serif" }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '16px' }}>
@@ -1839,7 +1850,7 @@ export default function Reservations() {
                     <button type="button" onClick={() => bookAgainFor(s)}
                       title="Start a new booking for the same guest. You only choose the dates and room; their details are already there."
                       style={{ border: `1px solid ${BORDER2}`, borderRadius: '8px', padding: '9px 16px', background: CARD2, color: TEXT, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <i className="ti ti-calendar-plus" aria-hidden="true" /> New booking, same guest
+                      <i className="ti ti-calendar-plus" aria-hidden="true" /> Book again
                     </button>
                   )}
                   {s.status === 'checked-in' && bookedGuestCount(s) > 1 && (
@@ -1847,7 +1858,10 @@ export default function Reservations() {
                       style={{ border: `1px solid ${guestsStillToArrive(s) > 0 ? '#d97706' : BORDER2}`, borderRadius: '8px', padding: '9px 16px', background: CARD2, color: TEXT, fontWeight: 600, cursor: 'pointer' }}>Guests arrived</button>
                   )}
                   {s.status === 'checked-in' && (
-                    <button type="button" onClick={() => setExtendDialog({ reservation: s, rooms: selectedGroupRooms, hours: 1, note: '', busy: false })}
+                    <button type="button" onClick={() => {
+                      setSelectedId(null);
+                      setExtendDialog({ reservation: s, rooms: selectedGroupRooms, hours: 1, note: '', busy: false });
+                    }}
                       style={{ border: `1px solid ${BORDER2}`, borderRadius: '8px', padding: '9px 16px', background: CARD2, color: TEXT, fontWeight: 600, cursor: 'pointer' }}>Extend stay</button>
                   )}
                   {s.type === 'corporate' && ['pending', 'confirmed', 'checked-in'].includes(s.status) && (

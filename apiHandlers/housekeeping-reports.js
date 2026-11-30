@@ -13,9 +13,24 @@ export default async function handler(req, res) {
 
   const staff = await verifyStaff(req, { allowedRoles: REPORT_ROLES });
   if (!staff) return res.status(401).json({ error: 'Please sign in with an active staff account.' });
+  const body = req.body || {};
+  if (body.action === 'list-reports-get') {
+    try {
+      const reportsQuery = adminDb.collection('maintenanceReports');
+      const snapshot = staff.role === 'housekeeper'
+        ? await reportsQuery.where('status', '==', 'open').get()
+        : await reportsQuery.get();
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({
+        reports: snapshot.docs.map(report => ({ id: report.id, ...report.data() })),
+      });
+    } catch (error) {
+      console.error('Could not load maintenance reports:', error);
+      return res.status(500).json({ error: 'Could not load maintenance reports. Please try again.' });
+    }
+  }
   if (staff.role === 'housekeeper') return res.status(403).json({ error: 'Only administrators and receptionists can resolve maintenance reports.' });
 
-  const body = req.body || {};
   const reportId = typeof body.reportId === 'string' ? body.reportId.trim() : '';
   if (body.action !== 'resolve-report' || !reportId || reportId.length > 160) {
     return res.status(400).json({ error: 'Provide a valid maintenance report to resolve.' });

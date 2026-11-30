@@ -24,6 +24,8 @@ const dayKeyOf = value => {
   const date = typeof value?.toDate === 'function' ? value.toDate() : null;
   return date ? getResortNow(date).dateKey : '';
 };
+const validPreferredTime = value => value === undefined || value === ''
+  || (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
 
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -64,6 +66,8 @@ export async function createCorporateReservation(body, staff = null) {
       bookingType,
       checkIn,
       checkOut,
+      preferredCheckInTime,
+      preferredCheckOutTime,
       accommodationInterest,
       notes,
       clientType,
@@ -104,14 +108,15 @@ export async function createCorporateReservation(body, staff = null) {
     const guestError = getGroupGuestError(totalGuests);
     if (guestError) return reply(400, { error: guestError });
 
-    // Families don't need a company name.
-    if ((!isFamily && (typeof companyName !== 'string' || !companyName.trim()))
+    // Families and staff-created walk-in groups don't need a company name.
+    if ((!isFamily && !staff && (typeof companyName !== 'string' || !companyName.trim()))
       || (companyName !== undefined && typeof companyName !== 'string') || String(companyName || '').trim().length > 120
       || (email !== undefined && typeof email !== 'string')
       || (phone !== undefined && typeof phone !== 'string')
       || !Number.isSafeInteger(totalGuests) || !getCorporatePackage(totalGuests)
       || !['daytour', 'overnight'].includes(bookingType)
       || typeof checkIn !== 'string' || typeof checkOut !== 'string'
+      || !validPreferredTime(preferredCheckInTime) || !validPreferredTime(preferredCheckOutTime)
       || (notes !== undefined && (typeof notes !== 'string' || notes.length > 1000))
       || (accommodationInterest !== undefined && typeof accommodationInterest !== 'boolean')) {
       return reply(400, { error: 'Please provide valid group, contact, and stay details.' });
@@ -196,6 +201,8 @@ export async function createCorporateReservation(body, staff = null) {
       contactLink: preferredContactMethod === 'Facebook Messenger' ? String(contactLink).trim() : '',
       checkIn,
       checkOut,
+      preferredCheckInTime: preferredCheckInTime || '',
+      preferredCheckOutTime: preferredCheckOutTime || '',
       checkInTime: isDayTour ? 'Flexible day-tour arrival' : 'Flexible check-in',
       checkOutTime: isDayTour ? 'Flexible day-tour departure' : 'Flexible check-out',
       adults: totalGuests,
@@ -278,19 +285,20 @@ export async function createCorporateReservation(body, staff = null) {
           });
           const extraCharges = extraRoomItems.reduce((sum, item) => sum + item.amount, 0);
           const groupName = reservation.companyName || normalizedGuestName;
+          const assignedRooms = picked.map(({ roomId, room, blockRef }) => ({
+            roomId,
+            roomNumber: room.roomNumber || '',
+            roomType: room.type || '',
+            maxGuests: getRoomMaximumGuests(room) || null,
+            blockId: blockRef.id,
+            isExtra: wantedExtraRoomIds.includes(roomId),
+          }));
           transaction.create(reservationRef, {
             ...reservation,
             extraCharges,
             extraChargeItems: extraRoomItems,
-            assignedRooms: picked.map(({ roomId, room, blockRef }) => ({
-              roomId,
-              roomNumber: room.roomNumber || '',
-              roomType: room.type || '',
-              maxGuests: getRoomMaximumGuests(room) || null,
-              blockId: blockRef.id,
-              isExtra: wantedExtraRoomIds.includes(roomId),
-            })),
-            assignedRoomCount: picked.length,
+            assignedRooms,
+            assignedRoomCount: assignedRooms.length,
             roomsAssignedBy: staff ? (staff.name || staff.email || staff.uid) : 'Guest (online booking)',
           });
           picked.forEach(({ roomId, room, blockRef }) => transaction.set(blockRef, {
@@ -317,11 +325,12 @@ export async function createCorporateReservation(body, staff = null) {
             notes: `Room for the ${groupName} group (booking #${reservationRef.id.slice(0, 8).toUpperCase()}).`,
             createdAt: FieldValue.serverTimestamp(),
           }));
-          return { extraCharges, extraChargeItems: extraRoomItems };
+          return { extraCharges, extraChargeItems: extraRoomItems, assignedRooms };
         });
         if (assigned) {
           reservation.extraCharges = assigned.extraCharges;
           reservation.extraChargeItems = assigned.extraChargeItems;
+          reservation.assignedRooms = assigned.assignedRooms;
         }
       } catch (roomError) {
         if (roomError.code === 400) return reply(400, { error: roomError.message, code: 'TOO_MANY_ROOMS' });
@@ -348,6 +357,9 @@ export async function createCorporateReservation(body, staff = null) {
         totalAmount: reservation.totalAmount + reservation.extraCharges,
         nights,
         paymentMethod: isGovernment ? 'agency' : staff ? 'cash' : 'online',
+        preferredCheckInTime,
+        preferredCheckOutTime,
+        selectedRooms: (reservation.assignedRooms || []).map(room => room.roomNumber),
       }, reservationRef.id.slice(0, 8).toUpperCase());
     } catch (emailError) {
       console.error('Failed to send corporate reservation-received email:', emailError);

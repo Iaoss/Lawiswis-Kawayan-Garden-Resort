@@ -118,7 +118,8 @@ export default async function handler(req, res) {
         const roomSnapshot = await transaction.get(roomRef);
         if (!roomSnapshot.exists) throw requestError('This room no longer exists.', 404);
         const room = roomSnapshot.data() || {};
-        const currentStatus = String(room.status || '').trim().toLowerCase();
+        const storedStatus = String(room.status || '').trim().toLowerCase();
+        const currentStatus = storedStatus === 'vacant' ? 'available' : storedStatus;
         if (currentStatus === 'occupied') {
           throw requestError('An occupied room cannot be updated from housekeeping.', 409);
         }

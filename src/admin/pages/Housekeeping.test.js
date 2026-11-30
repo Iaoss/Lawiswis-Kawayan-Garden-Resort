@@ -17,6 +17,7 @@ let mockQueue = [];
 let mockEnqueued = [];
 let mockOutboxListener;
 let mockRooms = [mockRoom];
+let mockReportError = null;
 
 jest.mock('../../firebase/firebase', () => ({ auth: { currentUser: { uid: 'staff-1' } }, db: {} }));
 jest.mock('../components/PageLayout', () => ({ children }) => <div>{children}</div>);
@@ -26,8 +27,9 @@ jest.mock('../lib/liveCollection', () => ({
     onNext({ docs: mockRooms.map(room => ({ id: room.id, data: () => room })) });
     return () => {};
   },
-  subscribeLive: (_key, _makeQuery, onNext) => {
-    onNext({ docs: [] });
+  subscribeLive: (_key, _makeQuery, onNext, onError) => {
+    if (mockReportError) onError(mockReportError);
+    else onNext({ docs: [] });
     return () => {};
   },
 }));
@@ -58,6 +60,7 @@ beforeEach(() => {
   mockQueue = [];
   mockEnqueued = [];
   mockRooms = [mockRoom];
+  mockReportError = null;
   mockRoom.status = 'cleaning';
   mockOutboxListener = null;
   mockSendStaffRequest.mockReset();
@@ -117,6 +120,21 @@ test('allows staff to notify housekeeping that an available room needs cleaning'
     status: 'cleaning',
   });
   expect(mockEnqueued).toHaveLength(0);
+});
+
+test('loads maintenance reports through the staff service when Firestore denies the live feed', async () => {
+  mockReportError = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+  mockSendStaffRequest.mockResolvedValue({
+    reports: [{ id: 'report-1', roomId: 'ground-1', roomNumber: 'Ground 1', issueType: 'plumbing', note: 'Leaking tap', status: 'open' }],
+  });
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    render(<Housekeeping />);
+    expect(await screen.findByText('Leaking tap')).toBeInTheDocument();
+    expect(mockSendStaffRequest).toHaveBeenCalledWith('housekeeping-reports', { action: 'list-reports-get' });
+  } finally {
+    consoleError.mockRestore();
+  }
 });
 
 test('does not queue a cleaning notification when offline', async () => {

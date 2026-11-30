@@ -31,9 +31,18 @@ jest.mock('../../../lib/firebaseAdmin', () => {
     update: async updates => apply(collectionName, id, updates),
   });
   const adminDb = {
-    collection: collectionName => ({
-      doc: id => ref(collectionName, id || 'generated-report'),
-    }),
+    collection: collectionName => {
+      const reports = () => Object.entries(state[storeName(collectionName)])
+        .map(([id, data]) => ({ id, data: () => data }));
+      const query = predicate => ({
+        get: async () => ({ docs: reports().filter(report => predicate(report.data())) }),
+      });
+      return {
+        doc: id => ref(collectionName, id || 'generated-report'),
+        get: async () => ({ docs: reports() }),
+        where: (field, operator, value) => query(data => operator === '==' && data[field] === value),
+      };
+    },
     runTransaction: callback => callback({
       get: documentRef => snapshot(documentRef.collectionName, documentRef.id),
       create: (documentRef, data) => { state[storeName(documentRef.collectionName)][documentRef.id] = data; },
@@ -46,6 +55,7 @@ jest.mock('../../../lib/firebaseAdmin', () => {
 jest.mock('../../../lib/verifyStaff', () => ({ verifyStaff: jest.fn() }));
 jest.mock('../../../lib/offlineRequests', () => ({ runOnce: (_staff, _id, run) => run() }));
 jest.mock('../../../lib/activityLog', () => ({ logActivity: jest.fn() }));
+jest.mock('../../../lib/staffPush', () => ({ sendStaffPush: jest.fn() }));
 
 import housekeepingHandler from '../../../apiHandlers/housekeeping';
 import reportsHandler from '../../../apiHandlers/housekeeping-reports';
@@ -128,6 +138,35 @@ test('a room with open reports cannot be released by a direct status update', as
 
   expect(response.statusCode).toBe(409);
   expect(state.rooms['room-1'].status).toBe('maintenance');
+});
+
+test('a legacy vacant room can be sent for cleaning', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  state.rooms['room-1'] = { roomNumber: 'Ground 1', status: 'vacant' };
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'set-room-status',
+    roomId: 'room-1',
+    status: 'cleaning',
+  }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(state.rooms['room-1'].status).toBe('cleaning');
+});
+
+test('the maintenance report fallback is restricted to the signed-in staff role', async () => {
+  state.reports = {
+    open: { roomId: 'room-1', note: 'Open issue', status: 'open' },
+    resolved: { roomId: 'room-2', note: 'Resolved issue', status: 'resolved' },
+  };
+  verifyStaff.mockResolvedValue({ uid: 'housekeeper-1', name: 'Housekeeper', role: 'housekeeper' });
+  const response = makeResponse();
+  await reportsHandler(makeRequest({ action: 'list-reports-get' }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(response.body.reports).toEqual([
+    { id: 'open', roomId: 'room-1', note: 'Open issue', status: 'open' },
+  ]);
 });
 
 test('resolving one report keeps a room blocked while another report remains open', async () => {

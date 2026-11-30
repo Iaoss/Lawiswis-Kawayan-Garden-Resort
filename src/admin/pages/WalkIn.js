@@ -34,11 +34,11 @@ import { decorateRoom } from '../../client/lib/roomCatalog';
 import NumberField from '../../components/ui/number-field';
 import { loadCollection } from '../lib/cachedCollection';
 import { findReturningGuests, guestPrefillFrom } from '../lib/returningGuests';
+import { bookingWindow } from '../../lib/bookingWindow';
 
 const COUPLE_ROOM_LIMIT_MESSAGE = 'This room is full for that many guests. Couple rooms take 2 guests; a Couple Room with Extra Bed takes a third adult. For bigger groups, choose a Family Room or Family Suite.';
 
 const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const getLocalToday = () => toIso(new Date());
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + n);
@@ -169,7 +169,7 @@ export default function WalkIn() {
     paymentMethod: 'cash', paymentStatus: 'pending', notes: '',
   });
 
-  const today = getLocalToday();
+  const { today, maxDate } = bookingWindow();
   const guestName = joinGuestName(form.firstName, form.lastName);
 
   // Returning guest: search earlier bookings to fill in their details, and
@@ -258,7 +258,7 @@ export default function WalkIn() {
       adults: Number(form.adults) || 1,
       children: Number(form.children) || 0,
       extraGuestMeal: form.extraGuestMeal === true,
-    }, { walkIn: true })
+    }, { walkIn: true, maxDate })
     : null;
   const stayError = detailsCheck?.error || '';
   const details = detailsCheck?.details || null;
@@ -654,7 +654,7 @@ export default function WalkIn() {
     );
   };
 
-  const maxCheckOut = form.checkIn ? addDays(form.checkIn, MAX_STAY_NIGHTS) : undefined;
+  const maxCheckOut = form.checkIn ? [addDays(form.checkIn, MAX_STAY_NIGHTS), maxDate].sort()[0] : undefined;
 
   return (
     <PageLayout>
@@ -682,11 +682,13 @@ export default function WalkIn() {
             inp={inp}
             label={label}
             today={today}
+            maxDate={maxDate}
             onCreated={result => {
               const f = result.form;
+              const groupName = f.companyName || `${f.firstName} ${f.lastName}`;
               setCreated({
                 id: result.reservationId,
-                guestName: f.companyName,
+                guestName: groupName,
                 roomNumber: result.packageName,
                 total: Number(result.totalAmount || 0),
                 paid: 0,
@@ -696,7 +698,7 @@ export default function WalkIn() {
                 checkedIn: false,
                 isCorporate: true,
                 corporate: {
-                  id: result.reservationId, type: 'corporate', companyName: f.companyName, guestName: `${f.firstName} ${f.lastName}`,
+                  id: result.reservationId, type: 'corporate', companyName: f.companyName, guestName: groupName,
                   packageName: result.packageName, packageId: result.packageId, totalGuests: f.totalGuests,
                   checkIn: f.checkIn, checkOut: f.checkOut, nights: result.nights, assignedRooms: [],
                 },
@@ -790,7 +792,7 @@ export default function WalkIn() {
                               style={{ border: 0, background: 'transparent', color: ACCENT, fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, textTransform: 'none', letterSpacing: 0 }}>Today</button>
                           )}
                         </label>
-                        <input type="date" min={today} value={form.checkIn} style={inp}
+                        <input type="date" min={today} max={maxDate} value={form.checkIn} style={inp}
                           onChange={e => {
                             const checkIn = e.target.value;
                             setForm(p => ({ ...p, checkIn, checkOut: p.checkOut && checkIn && p.checkOut <= checkIn ? '' : p.checkOut }));

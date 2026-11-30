@@ -90,19 +90,40 @@ export default function Housekeeping({ embedded = false }) {
     }), []);
 
   useEffect(() => {
+    let active = true;
+    let fallbackTimer;
+    const loadReportsFromServer = async () => {
+      try {
+        const result = await sendStaffRequest('housekeeping-reports', { action: 'list-reports-get' });
+        if (!active) return;
+        setReports(Array.isArray(result.reports) ? result.reports : []);
+        setReportError('');
+      } catch (loadError) {
+        if (!active) return;
+        console.error('Maintenance reports could not be loaded from the staff API:', loadError);
+        setReportError(loadError.message || 'Maintenance reports could not be loaded. Check your connection or permissions.');
+      }
+    };
     const uid = auth.currentUser?.uid;
-    if (!uid) return undefined;
+    if (!uid) return () => { active = false; };
     const key = isHousekeeper ? `maintenanceReports:housekeeper:${uid}` : 'maintenanceReports:staff';
     const makeQuery = () => isHousekeeper
       ? query(collection(db, 'maintenanceReports'), where('status', '==', 'open'))
       : collection(db, 'maintenanceReports');
-    return subscribeLive(key, makeQuery, snapshot => {
+    const unsubscribe = subscribeLive(key, makeQuery, snapshot => {
       setReports(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
       setReportError('');
     }, loadError => {
       console.error('Maintenance reports could not be loaded:', loadError);
-      setReportError('Maintenance reports could not be loaded. Check your connection or permissions.');
+      setReportError('Loading maintenance reports through the staff service…');
+      loadReportsFromServer();
+      fallbackTimer = setInterval(loadReportsFromServer, 30000);
     });
+    return () => {
+      active = false;
+      clearInterval(fallbackTimer);
+      unsubscribe();
+    };
   }, [isHousekeeper]);
 
   useEffect(() => subscribeOutbox(items => {

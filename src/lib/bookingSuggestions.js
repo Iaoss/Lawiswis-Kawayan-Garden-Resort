@@ -98,3 +98,36 @@ export function pickRecommendedRooms(entries = []) {
     others: entries.filter(entry => !chosen.has(keyOf(entry))).sort(byPrice),
   };
 }
+
+// Up to three available room combinations with enough beds for a large group.
+export function suggestRoomCombinations(rooms = [], totalGuests, limit = 3) {
+  const guests = Math.floor(Number(totalGuests) || 0);
+  const maxSuggestions = Math.max(0, Math.floor(Number(limit) || 0));
+  if (!Array.isArray(rooms) || guests < 1 || maxSuggestions === 0) return [];
+
+  const candidates = rooms
+    .map(room => ({ room, capacity: getRoomMaximumGuests(room) || 0 }))
+    .filter(item => item.room?.id && item.capacity > 0)
+    .sort((a, b) => b.capacity - a.capacity
+      || String(a.room.title || a.room.roomNumber || a.room.id).localeCompare(String(b.room.title || b.room.roomNumber || b.room.id)));
+
+  const unique = new Map();
+  candidates.forEach((first, start) => {
+    const selection = [first];
+    let capacity = first.capacity;
+    for (let index = start + 1; index < candidates.length && capacity < guests; index += 1) {
+      selection.push(candidates[index]);
+      capacity += candidates[index].capacity;
+    }
+    if (capacity < guests) return;
+    const selectedRooms = selection.map(item => item.room);
+    const key = selectedRooms.map(room => room.id).sort().join('|');
+    if (!unique.has(key)) unique.set(key, { rooms: selectedRooms, capacity });
+  });
+
+  return [...unique.values()]
+    .sort((a, b) => a.rooms.length - b.rooms.length
+      || (a.capacity - guests) - (b.capacity - guests)
+      || a.rooms.map(room => room.id).join('|').localeCompare(b.rooms.map(room => room.id).join('|')))
+    .slice(0, maxSuggestions);
+}

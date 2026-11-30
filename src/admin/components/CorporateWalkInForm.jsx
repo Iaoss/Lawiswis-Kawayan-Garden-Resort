@@ -13,9 +13,9 @@ const empty = {
   totalGuests: MIN_GROUP_GUESTS, bookingType: 'overnight', checkIn: '', checkOut: '', notes: '',
 };
 
-// Walk-in → Corporate / group. A company representative books at the desk.
+// Walk-in → Corporate / group. A group representative books at the desk.
 // No 7-day notice: if the resort is free, the group can be booked right away.
-export default function CorporateWalkInForm({ colors, inp, label, today, onCreated }) {
+export default function CorporateWalkInForm({ colors, inp, label, today, maxDate, onCreated }) {
   const { CARD, BORDER, TEXT, MUTED, ACCENT, ACCENT_TEXT, CARD2 } = colors;
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,6 @@ export default function CorporateWalkInForm({ colors, inp, label, today, onCreat
   // impossible mobile number), and cleared as soon as it is fixed.
   const [fieldErrors, setFieldErrors] = useState({});
   const checkField = (key, values) => {
-    if (key === 'companyName') return String(values.companyName || '').trim() ? '' : 'Enter the company or group name.';
     if (key === 'totalGuests') return getGroupGuestError(Math.floor(Number(values.totalGuests) || 0)) || '';
     return guestFieldError(key, values);
   };
@@ -52,11 +51,11 @@ export default function CorporateWalkInForm({ colors, inp, label, today, onCreat
     event.preventDefault();
     const guestError = getGroupGuestError(guests);
     if (guestError) { setError(guestError); return; }
-    if (!form.companyName.trim()) { setError('Enter the company or group name.'); return; }
     const contactError = getContactDetailsError(form);
     if (contactError) { setError(contactError); return; }
     if (!NAME_PATTERN.test(form.firstName.trim()) || !NAME_PATTERN.test(form.lastName.trim())) { setError('Enter the contact person’s first and last name.'); return; }
     if (!form.checkIn || (!isTour && !form.checkOut) || nights < 1) { setError(isTour ? 'Choose the event date.' : 'Choose a check-out date after check-in.'); return; }
+    if (form.checkIn > maxDate || (!isTour && form.checkOut > maxDate)) { setError(`Choose dates through ${maxDate}.`); return; }
     setBusy(true);
     try {
       const result = await staffApi('staff-billing', {
@@ -92,10 +91,10 @@ export default function CorporateWalkInForm({ colors, inp, label, today, onCreat
       <div style={{ flex: '1 1 460px', minWidth: 0, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 16, padding: 18 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: TEXT }}>Corporate / group booking</div>
         <div style={{ fontSize: 11.5, color: MUTED, margin: '2px 0 14px' }}>
-          For a company representative booking at the desk ({MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS} guests). It can be for today or any later date. After saving, take the payment and assign rooms.
+          For {MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS} guests, including family reunions. Company / group name is optional. Dates are available from today through {maxDate}. After saving, take the payment and assign rooms.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-          {field('companyName', 'Company / group', { maxLength: 120, required: true })}
+          {field('companyName', 'Company / group (optional)', { maxLength: 120 })}
           {field('totalGuests', 'Number of guests', { type: 'number', min: MIN_GROUP_GUESTS, max: MAX_GROUP_GUESTS, required: true })}
           {field('firstName', 'Contact first name', { maxLength: 35, required: true })}
           {field('lastName', 'Contact last name', { maxLength: 35, required: true })}
@@ -117,8 +116,8 @@ export default function CorporateWalkInForm({ colors, inp, label, today, onCreat
               <option value="daytour">Day event (one day)</option>
             </select>
           </div>
-          {field('checkIn', isTour ? 'Event date' : 'Check-in', { type: 'date', min: today, required: true })}
-          {!isTour && field('checkOut', 'Check-out', { type: 'date', min: form.checkIn || today, required: true })}
+          {field('checkIn', isTour ? 'Event date' : 'Check-in', { type: 'date', min: today, max: maxDate, required: true })}
+          {!isTour && field('checkOut', 'Check-out', { type: 'date', min: form.checkIn || today, max: maxDate, required: true })}
         </div>
         <div style={{ marginTop: 12 }}>
           <label style={label}>Notes (optional)</label>

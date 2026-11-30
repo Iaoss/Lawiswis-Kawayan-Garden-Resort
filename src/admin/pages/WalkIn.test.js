@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import WalkIn from './WalkIn';
+import { bookingWindow } from '../../lib/bookingWindow';
 
 jest.mock('firebase/firestore', () => ({
   collection: (_, name) => name,
@@ -39,8 +40,12 @@ afterEach(() => jest.restoreAllMocks());
 test('switches between suggested rooms and can reselect the first room', async () => {
   render(<WalkIn />);
   const dates = document.querySelectorAll('input[type="date"]');
-  fireEvent.change(dates[0], { target: { value: '2099-01-01' } });
-  fireEvent.change(dates[1], { target: { value: '2099-01-02' } });
+  const { maxDate } = bookingWindow();
+  const checkInDate = new Date(`${maxDate}T00:00:00Z`);
+  checkInDate.setUTCDate(checkInDate.getUTCDate() - 1);
+  const checkIn = checkInDate.toISOString().slice(0, 10);
+  fireEvent.change(dates[0], { target: { value: checkIn } });
+  fireEvent.change(dates[1], { target: { value: maxDate } });
   const heading = screen.getByText(/Suggested for 1 guest/);
   const suggestions = heading.parentElement;
   const first = within(suggestions).getByText(/Hirang/).closest('div').parentElement;
@@ -53,4 +58,15 @@ test('switches between suggested rooms and can reselect the first room', async (
   expect(within(first).getByRole('button', { name: 'Selected' })).toBeInTheDocument();
   fireEvent.click(within(first).getByRole('button', { name: 'Continue to guest details' }));
   expect(await screen.findByText('Guest Information')).toBeInTheDocument();
+});
+
+test('rejects walk-in dates beyond the two-month booking window', () => {
+  render(<WalkIn />);
+  const dates = document.querySelectorAll('input[type="date"]');
+  const { maxDate } = bookingWindow();
+  expect(dates[0]).toHaveAttribute('max', maxDate);
+  fireEvent.change(dates[0], { target: { value: '2099-01-01' } });
+  fireEvent.change(dates[1], { target: { value: '2099-01-02' } });
+  expect(screen.getByText(`Choose dates through ${maxDate}.`)).toBeInTheDocument();
+  expect(screen.queryByText(/Suggested for 1 guest/)).not.toBeInTheDocument();
 });

@@ -19,9 +19,15 @@ import { decorateRoom } from '../lib/roomCatalog';
 import { roomHasStairs } from '../../lib/roomAccess';
 import { closedPeriodMessage, findClosedPeriod } from '../../lib/closedDates';
 import { describeBooking } from '../../lib/stayDescription';
+import { suggestRoomCombinations } from '../../lib/bookingSuggestions';
 
 const GROUP_STEPS = ['Your group', 'Dates', 'Rooms', 'Review & pay'];
 const formatDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const formatPreferredTime = value => {
+  const [hours, minutes] = String(value || '').split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value;
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
+};
 const addMonths = (date, months) => {
   const result = new Date(date.getFullYear(), date.getMonth() + months, 1);
   result.setDate(Math.min(date.getDate(), new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()));
@@ -45,6 +51,8 @@ export default function CorporateBooking() {
     bookingType: 'overnight',
     checkIn: '',
     checkOut: '',
+    preferredCheckInTime: '',
+    preferredCheckOutTime: '',
     accommodationInterest: false,
     notes: '',
     clientType: 'family',
@@ -144,8 +152,11 @@ export default function CorporateBooking() {
       .catch(() => { if (active) setFreeRoomIds([]); });
     return () => { active = false; };
   }, [form.checkIn, stayEnd, dateValid, noticeError]);
-  const freeRooms = freeRoomIds ? allRooms.filter(room => freeRoomIds.includes(room.id) && (!stepFree || !roomHasStairs(room))) : [];
+  const freeRooms = useMemo(() => freeRoomIds
+    ? allRooms.filter(room => freeRoomIds.includes(room.id) && (!stepFree || !roomHasStairs(room)))
+    : [], [allRooms, freeRoomIds, stepFree]);
   const stairRoomsHidden = stepFree && freeRoomIds ? allRooms.filter(room => freeRoomIds.includes(room.id) && roomHasStairs(room)).length : 0;
+  const suggestedRoomSets = useMemo(() => suggestRoomCombinations(freeRooms, totalGuests), [freeRooms, totalGuests]);
   const [photoIndex, setPhotoIndex] = useState({});
   const movePhoto = (room, by) => setPhotoIndex(current => ({ ...current, [room.id]: ((current[room.id] || 0) + by + room.gallery.length) % room.gallery.length }));
   const pickedRooms = allRooms.filter(room => roomIds.includes(room.id));
@@ -273,6 +284,8 @@ export default function CorporateBooking() {
             bookingType: form.bookingType,
             checkIn: form.checkIn,
             checkOut: form.bookingType === 'daytour' ? form.checkIn : form.checkOut,
+            preferredCheckInTime: form.preferredCheckInTime,
+            preferredCheckOutTime: form.preferredCheckOutTime,
             accommodationInterest: form.accommodationInterest,
             notes: form.notes.trim(),
             clientType: form.clientType,
@@ -462,6 +475,17 @@ export default function CorporateBooking() {
                 {nights} night{nights === 1 ? '' : 's'} · {formatLongDate(form.checkIn)} to {formatLongDate(form.checkOut)}{nights > MAX_STAY_NIGHTS ? ` (the most is ${MAX_STAY_NIGHTS} nights)` : ''}
               </p>
             )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginTop: '18px' }}>
+              <label style={labelStyle}>{form.bookingType === 'daytour' ? 'Preferred arrival time (optional)' : 'Preferred check-in time (optional)'}
+                <input type="time" name="preferredCheckInTime" value={form.preferredCheckInTime} onChange={changeField} style={inputStyle} />
+              </label>
+              <label style={labelStyle}>{form.bookingType === 'daytour' ? 'Preferred departure time (optional)' : 'Preferred check-out time (optional)'}
+                <input type="time" name="preferredCheckOutTime" value={form.preferredCheckOutTime} onChange={changeField} style={inputStyle} />
+              </label>
+            </div>
+            <p style={{ margin: '8px 0 0', color: '#626355', font: `12px/1.6 ${SANS}` }}>
+              These are preferred times only. The resort will confirm them based on room availability and readiness.
+            </p>
             <p style={{ margin: '14px 0 0', padding: '10px 12px', background: CREAM, color: '#626355', font: `12px/1.6 ${SANS}` }}>
               {`Overnight group stays can be 1 to ${MAX_STAY_NIGHTS} nights. Group and corporate bookings must be made at least ${GROUP_ADVANCE_DAYS} days before check-in, so the resort can inspect and prepare the areas. The earliest date you can choose is ${formatLongDate(earliestDate)}.`}
             </p>
@@ -486,7 +510,40 @@ export default function CorporateBooking() {
             ) : freeRooms.length === 0 ? (
               <p style={{ margin: 0, color: '#626355', font: `13px/1.6 ${SANS}` }}>No matching rooms are free on these dates. You can still book the package; the resort will contact you about rooms.</p>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
+              <>
+                {suggestedRoomSets.length > 0 && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <h3 style={{ margin: '0 0 4px', color: FOREST_DEEP, font: `500 20px ${SERIF}` }}>Suggested room combinations</h3>
+                    <p style={{ margin: '0 0 12px', color: '#626355', font: `12px/1.6 ${SANS}` }}>
+                      These available combinations have enough room capacity for all {totalGuests} guests. Choose one, or build your own below.
+                    </p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
+                      {suggestedRoomSets.map((suggestion, index) => {
+                        const selected = suggestion.rooms.map(room => room.id);
+                        return (
+                          <button key={selected.join('|')} type="button" aria-label={`Select suggested room combination ${index + 1}`}
+                            onClick={() => { setRoomIds(selected); setExtraRoomIds([]); }}
+                            style={{ display: 'grid', gap: '7px', textAlign: 'left', border: `1px solid ${LINE}`, background: '#f6f8f1', padding: '14px', color: INK, cursor: 'pointer', fontFamily: SANS }}>
+                            <strong style={{ color: FOREST_DEEP, fontSize: '13px' }}>Suggestion {index + 1} · {selected.length} room{selected.length === 1 ? '' : 's'}</strong>
+                            <span style={{ fontSize: '12px', lineHeight: 1.5 }}>{suggestion.rooms.map(room => room.title || `Room ${room.roomNumber || room.id}`).join(' + ')}</span>
+                            <span style={{ color: '#626355', fontSize: '11px' }}>Fits {totalGuests} guests · capacity for {suggestion.capacity}</span>
+                            <span style={{ color: FOREST, fontSize: '11px', fontWeight: 700 }}>Select this combination</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {!suggestedRoomSets.length && (
+                  <p role="status" style={{ margin: '0 0 14px', color: '#8a4b08', font: `12px/1.6 ${SANS}` }}>
+                    The available rooms do not currently have enough combined capacity for all {totalGuests} guests. You can continue without selecting rooms so the resort can help arrange accommodation.
+                  </p>
+                )}
+                <h3 style={{ margin: '0 0 10px', color: FOREST_DEEP, font: `500 20px ${SERIF}` }}>All available rooms</h3>
+                <p style={{ margin: '0 0 12px', color: '#626355', font: `12px/1.6 ${SANS}` }}>
+                  Choose any available rooms to build or adjust your selection. Any extra rooms you mark are charged separately.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
                 {freeRooms.map(room => {
                   const on = roomIds.includes(room.id);
                   const photo = room.gallery[(photoIndex[room.id] || 0) % room.gallery.length] || room.cover;
@@ -520,7 +577,8 @@ export default function CorporateBooking() {
                     </article>
                   );
                 })}
-              </div>
+                </div>
+              </>
             )}
             {roomIds.length > 0 && (
               <p role="status" style={{ margin: '12px 0 0', color: FOREST, font: `600 13px/1.6 ${SANS}` }}>
@@ -542,6 +600,8 @@ export default function CorporateBooking() {
                 ['Contact', guestName],
                 ['Preferred contact', form.preferredContactMethod === 'Email' ? form.email.trim() : form.preferredContactMethod === 'Phone' ? form.phone.trim() : form.contactLink.trim()],
                 [form.bookingType === 'daytour' ? 'Event date' : 'Stay', form.bookingType === 'daytour' ? formatLongDate(form.checkIn) : `${formatLongDate(form.checkIn)} to ${formatLongDate(form.checkOut)}`],
+                ...(form.preferredCheckInTime ? [[form.bookingType === 'daytour' ? 'Preferred arrival time' : 'Preferred check-in time', formatPreferredTime(form.preferredCheckInTime)]] : []),
+                ...(form.preferredCheckOutTime ? [[form.bookingType === 'daytour' ? 'Preferred departure time' : 'Preferred check-out time', formatPreferredTime(form.preferredCheckOutTime)]] : []),
                 ['Rooms', pickedRooms.length ? pickedRooms.map(room => room.title).join(', ') : 'Assigned by the resort'],
               ].map(([term, value]) => <div key={term} style={{ minWidth: 0 }}><dt style={{ color: '#6b6a5c', fontSize: '11px' }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>)}
             </dl>

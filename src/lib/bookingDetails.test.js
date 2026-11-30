@@ -30,6 +30,13 @@ describe('booking details rules (all portals)', () => {
     expect(normalizeBookingDetails(input, { now, keepStartDate: '2026-10-22' }).details.nights).toBe(5);
   });
 
+  test('enforces the configured maximum booking date for both check-in and check-out', () => {
+    const checkInTooLate = { bookingType: 'daytour', tourPeriod: 'day', checkIn: '2027-01-01', adults: 2 };
+    const checkOutTooLate = { bookingType: 'overnight', checkIn: '2026-12-24', checkOut: '2026-12-25', adults: 2 };
+    expect(normalizeBookingDetails(checkInTooLate, { now, maxDate: '2026-12-24' }).error).toMatch(/through 2026-12-24/);
+    expect(normalizeBookingDetails(checkOutTooLate, { now, maxDate: '2026-12-24' }).error).toMatch(/through 2026-12-24/);
+  });
+
   test('enforces room guest limits and prices tours as room + per person', () => {
     expect(normalizeBookingDetails({ bookingType: 'daytour', tourPeriod: 'day', checkIn: '2026-10-25', adults: 4 }, { now, room: couple }).error).toBeTruthy();
     const { details } = normalizeBookingDetails({ bookingType: 'daytour', tourPeriod: 'day', checkIn: '2026-10-25', adults: 2, children: 1 }, { now, room: couple });
@@ -120,7 +127,7 @@ describe('rate-card services', () => {
 });
 
 describe('step 3 recommendations', () => {
-  const { pickRecommendedRooms } = require('./bookingSuggestions');
+  const { pickRecommendedRooms, suggestRoomCombinations } = require('./bookingSuggestions');
   const entry = (id, price, spare) => ({ room: { id, title: id }, price, spare });
 
   test('2 rooms for exactly the group, then 1 with a little more space', () => {
@@ -137,6 +144,28 @@ describe('step 3 recommendations', () => {
   test('no exact fit: the closest bigger rooms fill in', () => {
     const { recommended } = pickRecommendedRooms([entry('a', 4600, 1), entry('b', 6200, 3), entry('c', 5600, 1)]);
     expect(recommended.map(r => r.room.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  test('large groups get up to three available combinations that fit their guest count', () => {
+    const rooms = [
+      { id: 'a', title: 'Room A', baseCapacity: 8 },
+      { id: 'b', title: 'Room B', baseCapacity: 7 },
+      { id: 'c', title: 'Room C', baseCapacity: 6 },
+      { id: 'd', title: 'Room D', baseCapacity: 5 },
+      { id: 'e', title: 'Room E', baseCapacity: 4 },
+    ];
+    const suggestions = suggestRoomCombinations(rooms, 15);
+
+    expect(suggestions).toHaveLength(3);
+    expect(suggestions.map(suggestion => [suggestion.rooms.map(room => room.id), suggestion.capacity])).toEqual([
+      [['a', 'b'], 15],
+      [['c', 'd', 'e'], 15],
+      [['b', 'c', 'd'], 18],
+    ]);
+  });
+
+  test('returns no suggestions when available rooms cannot fit the group', () => {
+    expect(suggestRoomCombinations([{ id: 'room', baseCapacity: 4 }], 15)).toEqual([]);
   });
 });
 
