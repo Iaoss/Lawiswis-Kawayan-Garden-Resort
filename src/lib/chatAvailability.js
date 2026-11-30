@@ -6,6 +6,9 @@ import { pickRecommendedRooms } from './bookingSuggestions';
 import { priceBookingDetails } from './bookingDetails';
 import { holdsRoom } from './unpaidBookings';
 import { MIN_GROUP_GUESTS } from './corporatePackages';
+import { addMonthsKey, bookingWindow } from './bookingWindow';
+
+export { addMonthsKey, bookingWindow };
 
 const SITE = 'https://lawiswis-kawayan-garden-resort.vercel.app';
 export const MAX_CHAT_GUESTS = 60;
@@ -16,21 +19,8 @@ export const addDaysKey = (key, days) => {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 };
-// Same booking window as the website: today up to 2 months ahead.
-export const addMonthsKey = (key, months) => {
-  const [y, m, d] = key.split('-').map(Number);
-  const result = new Date(Date.UTC(y, m - 1 + months, 1));
-  const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
-  result.setUTCDate(Math.min(d, lastDay));
-  return result.toISOString().slice(0, 10);
-};
 const nightsBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 export const shortDate = key => new Date(`${key}T00:00:00Z`).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-
-export function bookingWindow(now = new Date()) {
-  const today = getResortNow(now).dateKey;
-  return { today, maxDate: addMonthsKey(today, 2) };
-}
 
 // Cleans the guest's choice; returns { checkIn, checkOut, guests } or { error }.
 export function normalizeAvailabilityRequest(input = {}, now = new Date()) {
