@@ -74,6 +74,8 @@ export default async function handler(req, res) {
             maintenanceNote: String(nextReport.note || room.maintenanceNote || ''),
             maintenanceReportId: remainingIds[0],
             openMaintenanceReportIds: FieldValue.arrayRemove(reportId),
+            assignedHousekeeperUid: '',
+            assignedHousekeeperName: '',
             statusUpdatedAt: FieldValue.serverTimestamp(),
             statusUpdatedBy: staff.uid,
           });
@@ -81,6 +83,8 @@ export default async function handler(req, res) {
           roomStatus = room.status === 'maintenance' ? 'available' : room.status;
           transaction.update(roomRef, {
             ...(room.status === 'maintenance' ? { status: 'available', maintenanceNote: '', maintenanceReportId: '' } : {}),
+            assignedHousekeeperUid: '',
+            assignedHousekeeperName: '',
             openMaintenanceReportIds: FieldValue.arrayRemove(reportId),
             statusUpdatedAt: FieldValue.serverTimestamp(),
             statusUpdatedBy: staff.uid,

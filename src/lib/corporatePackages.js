@@ -3,6 +3,7 @@ import { getResortNow } from './bookingPricing';
 // Group / corporate booking limits.
 export const MIN_GROUP_GUESTS = 15;
 export const MAX_GROUP_GUESTS = 250;
+export const MAX_CORPORATE_STAY_NIGHTS = 24;
 // Big groups must book at least a week ahead so the resort can inspect and
 // prepare the areas.
 export const GROUP_ADVANCE_DAYS = 7;
@@ -31,6 +32,13 @@ export function getCorporateNights(bookingType, checkIn, checkOut) {
   if (!pattern.test(String(checkIn)) || !pattern.test(String(checkOut))) return 0;
   const nights = Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86400000);
   return nights > 0 ? nights : 0;
+}
+
+export function getCorporateStayDurationError(checkIn, checkOut) {
+  const nights = getCorporateNights('overnight', checkIn, checkOut);
+  return nights > MAX_CORPORATE_STAY_NIGHTS
+    ? `Big group overnight stays cannot exceed ${MAX_CORPORATE_STAY_NIGHTS} nights.`
+    : '';
 }
 
 // Group price: guests × rate per guest × nights (a day tour is 1).

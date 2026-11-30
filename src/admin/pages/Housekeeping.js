@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Bell, Check, MoreHorizontal, Wrench } from 'lucide-react';
 import { auth, db } from '../../firebase/firebase';
 import { collection, query, where } from 'firebase/firestore';
+import { resolveRoomImage } from '../../client/components/clientTheme';
 import PageLayout from '../components/PageLayout';
 import { useSettings } from '../components/SettingsContext';
 import { enqueue, flushOutbox, getOutbox, retryItem, subscribeOutbox } from '../lib/offlineOutbox';
@@ -48,6 +51,7 @@ const reportDate = value => {
 
 export default function Housekeeping({ embedded = false }) {
   const { settings } = useSettings();
+  const shouldAnimate = useReducedMotion() !== true;
   const dark = settings?.darkMode;
   const isHousekeeper = window.location.pathname.startsWith('/housekeeper');
   const [filter, setFilter] = useState('attention');
@@ -63,6 +67,11 @@ export default function Housekeeping({ embedded = false }) {
   const [issueTypes, setIssueTypes] = useState({});
   const [notes, setNotes] = useState({});
   const [reportRoomId, setReportRoomId] = useState('');
+  const [housekeepers, setHousekeepers] = useState(null);
+  const [housekeepersLoading, setHousekeepersLoading] = useState(false);
+  const [housekeepersError, setHousekeepersError] = useState('');
+  const [housekeeperMenuRoomId, setHousekeeperMenuRoomId] = useState('');
+  const [selectedHousekeeperByRoom, setSelectedHousekeeperByRoom] = useState({});
   const [busyRoom, setBusyRoom] = useState('');
   const [error, setError] = useState('');
   const [reportError, setReportError] = useState('');
@@ -187,6 +196,18 @@ export default function Housekeeping({ embedded = false }) {
     });
   }, [rooms, outbox]);
 
+  useEffect(() => {
+    if (!housekeeperMenuRoomId) return undefined;
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') {
+        setHousekeeperMenuRoomId('');
+        setReportRoomId('');
+      }
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [housekeeperMenuRoomId]);
+
   const queuedByRoom = useMemo(() => {
     const pending = new Map();
     outbox.filter(item => item.path === 'housekeeping' && item.body?.roomId)
@@ -209,7 +230,7 @@ export default function Housekeeping({ embedded = false }) {
     return total;
   }, {}), [rooms, queuedByRoom, overrides]);
 
-  const visibleRooms = useMemo(() => rooms
+  const roomViews = useMemo(() => rooms
     .map(room => {
       const queued = queuedByRoom.get(room.id);
       const override = overrides[room.id];
@@ -220,23 +241,42 @@ export default function Housekeeping({ embedded = false }) {
       const maintenanceNote = failedQueue
         ? room.maintenanceNote || ''
         : override?.maintenanceNote ?? (queued?.displayMaintenanceNote ?? room.maintenanceNote ?? '');
-      return { ...room, displayStatus: status, displayMaintenanceNote: maintenanceNote, queued };
-    })
+      const assignedHousekeeperUid = failedQueue
+        ? room.assignedHousekeeperUid || ''
+        : override?.assignedHousekeeperUid ?? queued?.body?.housekeeperUid ?? room.assignedHousekeeperUid ?? '';
+      const assignedHousekeeperName = failedQueue
+        ? room.assignedHousekeeperName || ''
+        : override?.assignedHousekeeperName ?? queued?.body?.housekeeperName ?? room.assignedHousekeeperName ?? '';
+      return {
+        ...room,
+        displayStatus: status,
+        displayMaintenanceNote: maintenanceNote,
+        assignedHousekeeperUid,
+        assignedHousekeeperName,
+        queued,
+      };
+    }), [rooms, queuedByRoom, overrides]);
+
+  const visibleRooms = useMemo(() => roomViews
     .filter(room => isHousekeeper
       ? ['cleaning', 'maintenance'].includes(room.displayStatus)
+        && (!room.assignedHousekeeperUid || room.assignedHousekeeperUid === auth.currentUser?.uid)
       : filter === 'all'
         || (filter === 'attention' && ['cleaning', 'maintenance'].includes(room.displayStatus))
         || room.displayStatus === filter)
     .filter(room => roomType === 'all' || room.type === roomType)
-    .sort((a, b) => String(a.roomNumber || '').localeCompare(String(b.roomNumber || ''), undefined, { numeric: true })), [rooms, queuedByRoom, overrides, filter, roomType, isHousekeeper]);
-
+    .sort((a, b) => String(a.roomNumber || '').localeCompare(String(b.roomNumber || ''), undefined, { numeric: true })), [roomViews, filter, roomType, isHousekeeper]);
   const roomTypes = useMemo(() => [...new Set(rooms.map(room => String(room.type || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b)), [rooms]);
 
-  const setRoomStatus = async (room, status) => {
+  const setRoomStatus = async (room, status, housekeeperUid = '') => {
     if (busyRoom || room.displayStatus === 'occupied') return;
     if (status === 'cleaning' && navigator.onLine === false) {
       setError('Connect to the internet to notify a housekeeper. Cleaning requests are not queued while offline.');
+      return;
+    }
+    if (status === 'cleaning' && !housekeeperUid) {
+      setError('Choose an active housekeeper with notifications enabled before sending a cleaning request.');
       return;
     }
 
@@ -247,16 +287,27 @@ export default function Housekeeping({ embedded = false }) {
       delete next[room.id];
       return next;
     });
-    const override = { status, maintenanceNote: '' };
+    const assignedHousekeeper = housekeepers?.find(person => person.uid === housekeeperUid);
+    const override = {
+      status,
+      maintenanceNote: '',
+      assignedHousekeeperUid: status === 'cleaning' ? housekeeperUid : '',
+      assignedHousekeeperName: status === 'cleaning' ? assignedHousekeeper?.name || '' : '',
+    };
     setOverrides(current => ({ ...current, [room.id]: override }));
     try {
       const body = {
         action: 'set-room-status',
         roomId: room.id,
         status,
+        ...(status === 'cleaning' ? {
+          housekeeperUid,
+          housekeeperName: assignedHousekeeper?.name || '',
+        } : {}),
       };
       if (status === 'cleaning') {
         await sendStaffRequest('housekeeping', body);
+        setSelectedHousekeeperByRoom(current => ({ ...current, [room.id]: housekeeperUid }));
       } else {
         const queued = enqueue('housekeeping', body, 'POST', auth.currentUser?.uid || '');
         if (!getOutbox().some(item => item.id === queued.id)) {
@@ -265,7 +316,14 @@ export default function Housekeeping({ embedded = false }) {
         if (navigator.onLine !== false) {
           await flushRoomChanges([room.id]);
         }
+        setSelectedHousekeeperByRoom(current => {
+          const next = { ...current };
+          delete next[room.id];
+          return next;
+        });
       }
+      setHousekeeperMenuRoomId('');
+      setReportRoomId('');
     } catch (requestError) {
       console.error('Housekeeping room update failed:', requestError);
       setOverrides(current => {
@@ -276,6 +334,56 @@ export default function Housekeeping({ embedded = false }) {
       setError(requestError.message || `Room ${room.roomNumber} could not be updated.`);
     } finally {
       setBusyRoom('');
+    }
+  };
+
+  const loadHousekeepers = async () => {
+    if (housekeepers !== null || housekeepersLoading) return;
+    setHousekeepersLoading(true);
+    setHousekeepersError('');
+    try {
+      const result = await sendStaffRequest('housekeeping', { action: 'list-housekeepers-get' });
+      if (!Array.isArray(result.housekeepers)) throw new Error('The active housekeeper list could not be read.');
+      setHousekeepers(result.housekeepers);
+    } catch (loadError) {
+      console.error('Housekeeper list could not be loaded:', loadError);
+      setHousekeepersError(loadError.message || 'Housekeeper accounts could not be loaded. Please try again.');
+    } finally {
+      setHousekeepersLoading(false);
+    }
+  };
+
+  const openHousekeeperMenu = roomId => {
+    setReportRoomId('');
+    setHousekeeperMenuRoomId(roomId);
+    const room = roomViews.find(item => item.id === roomId);
+    if (room?.displayStatus === 'available' && !isHousekeeper) loadHousekeepers();
+  };
+
+  const toggleHousekeeperMenu = roomId => {
+    if (housekeeperMenuRoomId === roomId) {
+      setHousekeeperMenuRoomId('');
+      setReportRoomId('');
+    } else {
+      openHousekeeperMenu(roomId);
+    }
+  };
+
+  const primaryRoomAction = room => {
+    if (room.displayStatus === 'available' && !isHousekeeper) {
+      const housekeeperUid = selectedHousekeeperByRoom[room.id] || room.assignedHousekeeperUid || '';
+      if (!housekeeperUid) {
+        openHousekeeperMenu(room.id);
+        return;
+      }
+      setRoomStatus(room, 'cleaning', housekeeperUid);
+    } else if (room.displayStatus === 'cleaning') {
+      setRoomStatus(room, 'available');
+    } else if (room.displayStatus === 'maintenance' && !isHousekeeper) {
+      const report = reports.find(item => item.id === room.maintenanceReportId)
+        || reports.find(item => (room.openMaintenanceReportIds || []).includes(item.id));
+      if (report) resolveReport(report.id, room.id);
+      else setRoomStatus(room, 'available');
     }
   };
 
@@ -380,6 +488,17 @@ export default function Housekeeping({ embedded = false }) {
     ? { bg: '#020b09', card: '#1c1c1c', border: '#282827', text: '#e8e8d8', muted: '#a3a393' }
     : { bg: '#f4f6f4', card: '#ffffff', border: '#e5e7eb', text: '#1f2937', muted: '#6b7280' };
 
+  const roomCardVariants = {
+    rest: { scale: 1, y: 0 },
+    hover: shouldAnimate
+      ? { scale: 1.02, y: -4, transition: { type: 'spring', stiffness: 400, damping: 28, mass: 0.6 } }
+      : { scale: 1, y: 0 },
+  };
+  const roomImageVariants = {
+    rest: { scale: 1 },
+    hover: { scale: shouldAnimate ? 1.05 : 1 },
+  };
+
   const content = (
       <main className={`housekeeping-page${embedded ? ' housekeeping-embedded' : ''}`} data-dark={dark ? 'true' : 'false'} style={{ background: palette.bg, color: palette.text, fontFamily: "'Poppins', sans-serif" }}>
         <header className="housekeeping-header">
@@ -438,96 +557,140 @@ export default function Housekeeping({ embedded = false }) {
               : (syncedRooms[room.id] ? 'Synced' : '');
             const maintenanceReport = reports.find(report => report.id === room.maintenanceReportId)
               || reports.find(report => (room.openMaintenanceReportIds || []).includes(report.id));
+            const selectedHousekeeperUid = selectedHousekeeperByRoom[room.id] || room.assignedHousekeeperUid || '';
+            const selectedHousekeeper = housekeepers?.find(person => person.uid === selectedHousekeeperUid);
+            const photoUrl = resolveRoomImage(room);
+            const roomNumber = room.roomNumber || room.id;
+            const primaryAction = room.displayStatus === 'available' && !isHousekeeper
+              ? { label: selectedHousekeeper ? `Notify ${selectedHousekeeper.name} to clean Room ${roomNumber}` : `Notify a housekeeper to clean Room ${roomNumber}`, Icon: Bell }
+              : room.displayStatus === 'cleaning'
+                ? { label: `Mark Room ${roomNumber} available`, Icon: Check }
+                : room.displayStatus === 'maintenance' && !isHousekeeper
+                  ? { label: `Resolve maintenance for Room ${roomNumber}`, Icon: Wrench }
+                  : null;
             return (
-              <article key={room.id} className="housekeeping-card" style={{ background: palette.card, borderColor: palette.border }}>
-                <div className="housekeeping-card-heading">
-                  <div>
+              <motion.article key={room.id} className="housekeeping-card"
+                initial="rest" whileHover="hover" variants={roomCardVariants}
+                style={{ background: palette.card, borderColor: palette.border }}>
+                {photoUrl
+                  ? <motion.img className="housekeeping-room-photo" src={photoUrl} alt={`Room ${roomNumber}`}
+                    loading="lazy" variants={roomImageVariants}
+                    transition={{ type: 'spring', stiffness: 300, damping: 30 }} />
+                  : <div className="housekeeping-room-photo-fallback" aria-hidden="true">
+                    <i className="ti ti-bed" />
+                  </div>}
+                <div className="housekeeping-room-image-overlay" aria-hidden="true" />
+                <div className="housekeeping-room-bottom-glow" aria-hidden="true" />
+                <div className="housekeeping-room-copy">
+                  <div className="housekeeping-room-heading">
+                    <div className={`housekeeping-room-status-chip status-${room.displayStatus}`}>
+                      <span className={`housekeeping-room-status-dot status-${room.displayStatus}`}
+                        title={statusLabel(room.displayStatus)} aria-label={statusLabel(room.displayStatus)} />
+                      <span>{statusLabel(room.displayStatus)}</span>
+                    </div>
                     <h2>Room {room.roomNumber || room.id}</h2>
                     <p>{room.type || 'Room'}{room.floor ? ` · ${room.floor === 'ground' ? 'Ground floor' : room.floor === 'upper' ? 'Upper floor' : room.floor}` : ''}</p>
                   </div>
-                  <span className={`housekeeping-status status-${room.displayStatus}`}>{statusLabel(room.displayStatus)}</span>
-                </div>
-
-                {room.displayStatus === 'maintenance' && (maintenanceReport || room.displayMaintenanceNote) && (
-                  <div className="housekeeping-maintenance-note">
-                    <strong>{ISSUE_TYPES.find(item => item.id === maintenanceReport?.issueType)?.label || 'Issue'}:</strong>{' '}
-                    {maintenanceReport?.note || room.displayMaintenanceNote}
-                  </div>
-                )}
-
-                {syncLabel && (
-                  <div>
-                    <div className={`housekeeping-sync ${failed || room.queued?.error ? 'sync-failed' : syncedRooms[room.id] && !room.queued ? 'sync-done' : ''}`} role="status">
-                      {syncedRooms[room.id] && !room.queued ? '✓ ' : room.queued ? (syncingRooms[room.id] ? '↻ ' : '☁ ') : ''}
-                      {syncLabel}
+                  <div className="housekeeping-room-icons">
+                    {primaryAction && (
+                      <button type="button" className="housekeeping-icon-button" aria-label={primaryAction.label}
+                        title={selectedHousekeeper ? `Notify ${selectedHousekeeper.name}` : primaryAction.label}
+                        disabled={Boolean(busyRoom) || (!online && room.displayStatus === 'available')}
+                        onClick={() => primaryRoomAction(room)}>
+                        <primaryAction.Icon size={18} strokeWidth={2.5} aria-hidden="true" />
+                      </button>
+                    )}
+                    <div className="housekeeping-housekeeper-picker">
+                      <button type="button" className="housekeeping-icon-button" aria-label={`More room actions for Room ${room.roomNumber || room.id}`}
+                        aria-expanded={housekeeperMenuRoomId === room.id}
+                        onClick={() => toggleHousekeeperMenu(room.id)}>
+                        <MoreHorizontal size={20} strokeWidth={2.5} aria-hidden="true" />
+                      </button>
+                      {housekeeperMenuRoomId === room.id && (
+                        <div className="housekeeping-housekeeper-menu" aria-label={`Actions for Room ${roomNumber}`}>
+                          {room.displayStatus === 'available' && !isHousekeeper && (
+                            <>
+                              <strong>Notify one housekeeper</strong>
+                              <p>These are active accounts, not live sign-in status. Only your selection receives the alert.</p>
+                              {housekeepersLoading && <div role="status">Loading accounts…</div>}
+                              {housekeepersError && <div className="housekeeping-menu-error" role="alert">{housekeepersError}</div>}
+                              {!housekeepersLoading && !housekeepersError && housekeepers?.length === 0 && (
+                                <div className="housekeeping-menu-empty">No active housekeeper accounts found.</div>
+                              )}
+                              {housekeepers?.length > 0 && <div className="housekeeping-housekeeper-list" role="radiogroup" aria-label="Active housekeepers">
+                                {housekeepers.map(person => (
+                                  <button key={person.uid} type="button" role="radio" aria-checked={selectedHousekeeperUid === person.uid}
+                                    disabled={!person.notificationsEnabled}
+                                    onClick={() => {
+                                      setSelectedHousekeeperByRoom(current => ({ ...current, [room.id]: person.uid }));
+                                      setHousekeeperMenuRoomId('');
+                                    }}>
+                                    <span>{person.name}{person.email ? <small>{person.email}</small> : null}</span>
+                                    <small>{person.notificationsEnabled ? 'Notifications ready' : 'Notifications off'}</small>
+                                  </button>
+                                ))}
+                              </div>}
+                            </>
+                          )}
+                          {room.displayStatus === 'maintenance' && room.displayMaintenanceNote && (
+                            <p className="housekeeping-menu-note">
+                              {maintenanceReport && <strong>{ISSUE_TYPES.find(item => item.id === maintenanceReport.issueType)?.label || 'Issue'}: </strong>}
+                              {maintenanceReport?.note || room.displayMaintenanceNote}
+                            </p>
+                          )}
+                          {room.displayStatus === 'maintenance' && !isHousekeeper && (
+                            <>
+                              {room.queued?.body.action === 'report-issue'
+                                ? <div className="housekeeping-menu-empty">Waiting for the report to sync.</div>
+                                : null}
+                            </>
+                          )}
+                          {room.displayStatus === 'maintenance' && isHousekeeper && (
+                            <p className="housekeeping-menu-note">Only staff can release an out-of-order room.</p>
+                          )}
+                          {isOccupied && <p className="housekeeping-menu-note">Occupied rooms cannot be changed here.</p>}
+                          {!isOccupied && room.displayStatus !== 'maintenance' && (
+                            <>
+                              <button type="button" className="housekeeping-menu-action housekeeping-report-toggle"
+                                aria-expanded={reportRoomId === room.id}
+                                onClick={() => setReportRoomId(current => current === room.id ? '' : room.id)}>
+                                {reportRoomId === room.id ? 'Cancel issue report' : 'Report issue'}
+                              </button>
+                              {reportRoomId === room.id && <div className="housekeeping-report">
+                                <label htmlFor={`issue-${room.id}`}>Issue type</label>
+                                <select id={`issue-${room.id}`} aria-label={`Maintenance issue type for Room ${roomNumber}`}
+                                  value={issueTypes[room.id] || ''}
+                                  onChange={event => setIssueTypes(current => ({ ...current, [room.id]: event.target.value }))}>
+                                  <option value="">Select issue type</option>
+                                  {ISSUE_TYPES.map(issue => <option key={issue.id} value={issue.id}>{issue.label}</option>)}
+                                </select>
+                                <textarea aria-label={`Maintenance note for Room ${roomNumber}`}
+                                  value={notes[room.id] || ''}
+                                  onChange={event => setNotes(current => ({ ...current, [room.id]: event.target.value }))}
+                                  placeholder="Describe the problem" maxLength={500} rows={2} />
+                                <button type="button" className="housekeeping-danger" disabled={Boolean(busyRoom)}
+                                  onClick={() => submitReport(room)}>
+                                  {busyRoom === room.id ? 'Saving…' : 'Report & Block Room'}
+                                </button>
+                              </div>}
+                            </>
+                          )}
+                          {room.assignedHousekeeperName && room.displayStatus === 'cleaning' && (
+                            <p className="housekeeping-menu-note">Assigned to {room.assignedHousekeeperName}</p>
+                          )}
+                          {syncLabel && <div className={`housekeeping-sync ${failed || room.queued?.error ? 'sync-failed' : syncedRooms[room.id] && !room.queued ? 'sync-done' : ''}`} role="status">{syncLabel}</div>}
+                          {(room.queued?.error || failed) && canRetryQueuedRoom(room.queued) && !syncingRooms[room.id] && (
+                            <button type="button" className="housekeeping-menu-action housekeeping-retry" disabled={!online}
+                              onClick={() => retryRoomSync(room)}>
+                              {online ? 'Retry sync' : 'Reconnect to retry'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    {(room.queued?.error || failed) && canRetryQueuedRoom(room.queued) && !syncingRooms[room.id] && (
-                      <button type="button" className="housekeeping-retry" disabled={!online}
-                        onClick={() => retryRoomSync(room)}>
-                        {online ? 'Retry sync' : 'Reconnect to retry'}
-                      </button>
-                    )}
-                    {failed && !canRetryQueuedRoom(room.queued) && (
-                      <div className="housekeeping-sync sync-failed">Check the current room status, then send a new cleaning request if needed.</div>
-                    )}
                   </div>
-                )}
-
-                {isOccupied ? (
-                  <p className="housekeeping-readonly">Occupied rooms cannot be changed here.</p>
-                ) : (
-                  <div className="housekeeping-actions">
-                    {!isHousekeeper && room.displayStatus === 'available' && (
-                      <button type="button" className="housekeeping-primary" disabled={Boolean(busyRoom)}
-                        onClick={() => setRoomStatus(room, 'cleaning')}>
-                        {busyRoom === room.id ? 'Sending…' : 'Notify Housekeeper to Clean'}
-                      </button>
-                    )}
-                    {room.displayStatus === 'cleaning' && (
-                      <button type="button" className="housekeeping-primary" disabled={Boolean(busyRoom)}
-                        onClick={() => setRoomStatus(room, 'available')}>
-                        {busyRoom === room.id ? 'Saving…' : 'Mark Available'}
-                      </button>
-                    )}
-                    {room.displayStatus === 'maintenance' && (
-                      isHousekeeper
-                        ? <p className="housekeeping-readonly">Only a receptionist or administrator can clear an out-of-order room.</p>
-                        : room.queued?.body.action === 'report-issue'
-                          ? <p className="housekeeping-readonly">The room will be blocked as soon as this report syncs.</p>
-                          : <button type="button" className="housekeeping-primary" disabled={Boolean(busyRoom)}
-                            onClick={() => room.maintenanceReportId
-                              ? resolveReport(room.maintenanceReportId, room.id)
-                              : setRoomStatus(room, 'available')}>
-                            {busyRoom === room.id ? 'Saving…' : 'Mark Repaired & Available'}
-                          </button>
-                    )}
-                    {room.displayStatus !== 'maintenance' && <>
-                      <button type="button" className="housekeeping-report-toggle"
-                        aria-expanded={reportRoomId === room.id}
-                        onClick={() => setReportRoomId(current => current === room.id ? '' : room.id)}>
-                        {reportRoomId === room.id ? 'Cancel report' : 'Report issue'}
-                      </button>
-                      {reportRoomId === room.id && <div className="housekeeping-report">
-                      <label htmlFor={`issue-${room.id}`}>Issue type</label>
-                      <select id={`issue-${room.id}`} aria-label={`Maintenance issue type for Room ${room.roomNumber}`}
-                        value={issueTypes[room.id] || ''}
-                        onChange={event => setIssueTypes(current => ({ ...current, [room.id]: event.target.value }))}>
-                        <option value="">Select issue type</option>
-                        {ISSUE_TYPES.map(issue => <option key={issue.id} value={issue.id}>{issue.label}</option>)}
-                      </select>
-                      <textarea aria-label={`Maintenance note for Room ${room.roomNumber}`}
-                        value={notes[room.id] || ''}
-                        onChange={event => setNotes(current => ({ ...current, [room.id]: event.target.value }))}
-                        placeholder="Describe the problem" maxLength={500} rows={2} />
-                      <button type="button" className="housekeeping-danger" disabled={Boolean(busyRoom)}
-                        onClick={() => submitReport(room)}>
-                        {busyRoom === room.id ? 'Saving…' : 'Report & Block Room'}
-                      </button>
-                      </div>}
-                    </>}
-                  </div>
-                )}
-              </article>
+                </div>
+              </motion.article>
             );
           })}
           {!visibleRooms.length && (

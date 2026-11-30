@@ -1,6 +1,6 @@
 import { adminDb, FieldValue } from '../lib/firebaseAdmin';
 import { sendReservationPendingEmail } from '../lib/email';
-import { getCorporateNights, getCorporatePackage, getGroupAdvanceNoticeError, getGroupGuestError } from '../src/lib/corporatePackages';
+import { getCorporateNights, getCorporatePackage, getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError } from '../src/lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName, splitGuestName } from '../src/lib/nameValidation';
 import { calculateBookingPrice, getResortNow, getStayDurationError } from '../src/lib/bookingPricing';
 import { getContactDetailsError } from '../src/lib/preferredContactMethods';
@@ -147,7 +147,7 @@ export async function createCorporateReservation(body, staff = null) {
       return reply(400, { error: 'Choose a valid event date or check-in and check-out dates.' });
     }
 
-    const stayError = isDayTour ? '' : getStayDurationError(checkIn, checkOut);
+    const stayError = isDayTour ? '' : getCorporateStayDurationError(checkIn, checkOut) || getStayDurationError(checkIn, checkOut);
     if (stayError) return reply(400, { error: stayError });
 
     // "Today" is the Philippine date (the server runs in UTC).

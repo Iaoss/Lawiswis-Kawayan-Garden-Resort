@@ -195,29 +195,325 @@
 
 .housekeeping-card {
   min-width: 0;
-  padding: 12px;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  aspect-ratio: 5 / 6;
+  min-height: 340px;
+  width: 100%;
+  max-width: 360px;
+  justify-self: center;
   border: 1px solid;
-  border-radius: 15px;
-  box-shadow: 0 2px 10px rgba(13, 30, 18, .04);
+  border-radius: 24px;
+  box-shadow: inset 0 7px 14px rgba(255, 255, 255, .16), 0 18px 34px -16px rgba(42, 48, 34, .42);
+  color: #fff;
+  transform-origin: center;
 }
 
-.housekeeping-card-heading {
+.housekeeping-card:hover {
+  z-index: 5;
+}
+
+.housekeeping-room-photo,
+.housekeeping-room-photo-fallback {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.housekeeping-room-photo {
+  object-fit: cover;
+  background: linear-gradient(135deg, #485a43, #a18a62);
+}
+
+.housekeeping-room-photo-fallback {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #465b40, #9b865e);
+  color: rgba(255, 252, 246, .78);
+  font-size: 64px;
+}
+
+.housekeeping-room-image-overlay,
+.housekeeping-room-bottom-glow {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.housekeeping-room-image-overlay {
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(18, 30, 18, .3) 0%, rgba(18, 30, 18, .03) 34%, rgba(10, 20, 13, .52) 63%, rgba(9, 17, 11, .94) 100%);
+}
+
+.housekeeping-room-bottom-glow {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 55%;
+  border-radius: 0 0 24px 24px;
+  background: linear-gradient(0deg, rgba(8, 15, 10, .45), rgba(8, 15, 10, 0));
+  backdrop-filter: blur(1px);
+}
+
+.housekeeping-room-copy {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 15px;
+  padding: 23px;
+  color: #fffaf0;
 }
 
-.housekeeping-card-heading h2 {
+.housekeeping-room-heading {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.housekeeping-room-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, .94);
+  color: #243b25;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .12);
+  backdrop-filter: blur(10px);
+}
+
+.housekeeping-room-copy h2 {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.3;
+  color: #fffaf0;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.025em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .3);
 }
 
-.housekeeping-card-heading p {
-  margin: 3px 0 0;
-  color: #858b82;
+.housekeeping-room-copy p {
+  margin: 0;
+  color: rgba(255, 250, 240, .78);
+  font-size: 12px;
+  line-height: 1.5;
+  text-shadow: 0 1px 9px rgba(0, 0, 0, .4);
+}
+
+.housekeeping-room-icons {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.housekeeping-icon-button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(255, 252, 246, .6);
+  border-radius: 14px;
+  background: rgba(255, 252, 246, .96);
+  color: #26452c;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .16);
+  backdrop-filter: blur(10px);
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+  cursor: pointer;
+}
+
+.housekeeping-icon-button[aria-label^="More room actions"] {
+  border-color: rgba(255, 232, 189, .78);
+  background: rgba(247, 235, 213, .96);
+  color: #72501f;
+}
+
+.housekeeping-icon-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #e8f1d8;
+  box-shadow: 0 11px 22px rgba(0, 0, 0, .22);
+}
+
+.housekeeping-icon-button[aria-label^="More room actions"]:hover:not(:disabled) {
+  background: #f5e5c4;
+}
+
+.housekeeping-icon-button:focus-visible {
+  outline: 3px solid rgba(89, 128, 57, .3);
+  outline-offset: 2px;
+}
+
+.housekeeping-icon-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.housekeeping-room-status-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.housekeeping-room-status-dot.status-available { background: #3a9b58; }
+.housekeeping-room-status-dot.status-cleaning { background: #e5a32b; }
+.housekeeping-room-status-dot.status-maintenance { background: #d94b45; }
+.housekeeping-room-status-dot.status-occupied { background: #738092; }
+
+.housekeeping-page[data-dark="true"] .housekeeping-icon-button {
+  color: #243b25;
+  background: rgba(255, 252, 246, .96);
+  border-color: rgba(255, 252, 246, .6);
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-icon-button[aria-label^="More room actions"] {
+  color: #72501f;
+  background: rgba(247, 235, 213, .96);
+  border-color: rgba(255, 232, 189, .78);
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-card {
+  box-shadow: inset 0 7px 14px rgba(255, 255, 255, .04), 0 18px 36px -20px rgba(0, 0, 0, .9);
+}
+
+.housekeeping-housekeeper-picker {
+  position: relative;
+}
+
+.housekeeping-housekeeper-menu {
+  position: absolute;
+  z-index: 5;
+  top: auto;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: min(310px, calc(100vw - 48px));
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #dfe3dd;
+  border-radius: 12px;
+  background: #fff;
+  color: #273128;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, .16);
+}
+
+.housekeeping-housekeeper-menu > strong {
+  display: block;
+  font-size: 12px;
+}
+
+.housekeeping-housekeeper-menu > p {
+  margin: 3px 0 8px;
+  color: #687160;
+  font-size: 10px;
+}
+
+.housekeeping-housekeeper-list > button,
+.housekeeping-housekeeper-menu > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 7px;
+  border: 0;
+  border-top: 1px solid #eceee9;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
   font-size: 11px;
+  cursor: pointer;
+}
+
+.housekeeping-housekeeper-list > button[aria-checked="true"] {
+  background: #f0f8e6;
+}
+
+.housekeeping-housekeeper-list > button:disabled,
+.housekeeping-housekeeper-menu > button:disabled {
+  color: #858b82;
+  cursor: not-allowed;
+}
+
+.housekeeping-housekeeper-list > button span {
+  display: grid;
+  gap: 3px;
+}
+
+.housekeeping-housekeeper-list > button small,
+.housekeeping-menu-empty,
+.housekeeping-menu-error {
+  color: #687160;
+  font-size: 9px;
+}
+
+.housekeeping-housekeeper-list {
+  margin: 8px -10px 0;
+}
+
+.housekeeping-menu-action {
+  min-height: 34px;
+  padding: 7px 8px;
+  border: 1px solid #dfe3dd !important;
+  border-radius: 8px;
+  color: #35442d !important;
+  background: #f7f8f5 !important;
+  font-weight: 600 !important;
+}
+
+.housekeeping-menu-note {
+  margin: 8px 0;
+  color: #687160;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.housekeeping-menu-error { color: #991b1b; }
+.housekeeping-menu-empty { padding: 10px 0; }
+
+.housekeeping-page[data-dark="true"] .housekeeping-housekeeper-menu {
+  border-color: #44463f;
+  background: #1c1c1c;
+  color: #e8e8d8;
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-housekeeper-menu > p,
+.housekeeping-page[data-dark="true"] .housekeeping-housekeeper-list > button small,
+.housekeeping-page[data-dark="true"] .housekeeping-menu-empty {
+  color: #a3a393;
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-housekeeper-list > button,
+.housekeeping-page[data-dark="true"] .housekeeping-housekeeper-menu > button {
+  border-color: #343832;
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-housekeeper-list > button[aria-checked="true"] {
+  background: #26321d;
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-menu-action {
+  border-color: #44463f !important;
+  color: #e8e8d8 !important;
+  background: #282827 !important;
+}
+
+.housekeeping-page[data-dark="true"] .housekeeping-menu-note {
+  color: #a3a393;
 }
 
 .housekeeping-status {
@@ -232,69 +528,6 @@
 .status-cleaning { color: #8a5708; background: #fff4d6; }
 .status-maintenance { color: #9c3333; background: #fff0ef; }
 .status-occupied { color: #525c6b; background: #eef1f4; }
-
-.housekeeping-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0;
-}
-
-.housekeeping-tag {
-  padding: 4px 7px;
-  border: 1px solid #e6e9e3;
-  border-radius: 6px;
-  color: #687160;
-  background: #f7f8f5;
-  font-size: 9px;
-  font-weight: 600;
-}
-
-.housekeeping-tag.access-ok {
-  color: #287044;
-  border-color: #d3ead7;
-  background: #f0f8f1;
-}
-
-.housekeeping-page[data-dark="true"] .housekeeping-tag {
-  color: #c4cbbd;
-  background: #252a24;
-  border-color: #3a4038;
-}
-
-.housekeeping-page[data-dark="true"] .housekeeping-tag.access-ok {
-  color: #a5e3b2;
-  background: #17271b;
-  border-color: #31563a;
-}
-
-.housekeeping-page[data-dark="true"] .housekeeping-tag.access-warn {
-  color: #f3cf83;
-  background: #302719;
-  border-color: #65532d;
-}
-
-.housekeeping-tag.access-warn {
-  color: #8b5a09;
-  border-color: #f2e3bf;
-  background: #fffaf0;
-}
-
-.housekeeping-maintenance-note {
-  margin: 10px 0;
-  padding: 9px 10px;
-  border-left: 3px solid #d97706;
-  border-radius: 4px 8px 8px 4px;
-  background: #fffaf0;
-  color: #6f4d18;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.housekeeping-page[data-dark="true"] .housekeeping-maintenance-note {
-  color: #f2d6a0;
-  background: #302719;
-}
 
 .housekeeping-sync {
   margin: 9px 0;
@@ -323,12 +556,6 @@
 .housekeeping-retry:disabled {
   color: #777f76;
   cursor: not-allowed;
-}
-
-.housekeeping-actions {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
 }
 
 .housekeeping-primary,
@@ -404,8 +631,7 @@
   border-color: #343832;
 }
 
-.housekeeping-page[data-dark="true"] .housekeeping-report label,
-.housekeeping-page[data-dark="true"] .housekeeping-readonly {
+.housekeeping-page[data-dark="true"] .housekeeping-report label {
   color: #a3a393;
 }
 
@@ -431,12 +657,6 @@
 
 .housekeeping-report textarea {
   resize: vertical;
-}
-
-.housekeeping-readonly {
-  margin: 12px 0 0;
-  color: #777f76;
-  font-size: 10px;
 }
 
 .housekeeping-empty {
@@ -552,7 +772,7 @@
 }
 
 @media (min-width: 980px) {
-  .housekeeping-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .housekeeping-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (max-width: 540px) {

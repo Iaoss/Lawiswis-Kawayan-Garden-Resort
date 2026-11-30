@@ -1,5 +1,5 @@
 jest.mock('../../../lib/firebaseAdmin', () => {
-  const state = { rooms: {}, reports: {} };
+  const state = { rooms: {}, reports: {}, users: {}, staffPushTokens: {} };
   const fieldValue = {
     serverTimestamp: () => 'SERVER_TIMESTAMP',
     arrayUnion: (...values) => ({ transform: 'arrayUnion', values }),
@@ -62,6 +62,7 @@ import reportsHandler from '../../../apiHandlers/housekeeping-reports';
 
 const state = jest.requireMock('../../../lib/firebaseAdmin').__state;
 const verifyStaff = jest.requireMock('../../../lib/verifyStaff').verifyStaff;
+const sendStaffPush = jest.requireMock('../../../lib/staffPush').sendStaffPush;
 
 const makeResponse = () => {
   const response = {
@@ -83,8 +84,11 @@ const makeRequest = (body, method = 'POST') => ({
 beforeEach(() => {
   state.rooms = { 'room-1': { roomNumber: 'Ground 1', status: 'available' } };
   state.reports = {};
+  state.users = {};
+  state.staffPushTokens = {};
   verifyStaff.mockReset();
   verifyStaff.mockResolvedValue({ uid: 'staff-1', name: 'Housekeeper One', email: 'staff@test.invalid', role: 'housekeeper' });
+  sendStaffPush.mockReset();
 });
 
 test('a maintenance report is attributed and blocks the room in one transaction', async () => {
@@ -142,7 +146,35 @@ test('a room with open reports cannot be released by a direct status update', as
 
 test('a legacy vacant room can be sent for cleaning', async () => {
   verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  state.users['housekeeper-1'] = { name: 'Housekeeper One', role: 'housekeeper', status: 'active' };
+  state.staffPushTokens['token-1'] = {
+    uid: 'housekeeper-1',
+    role: 'housekeeper',
+    expiresAt: Date.now() + 60000,
+  };
   state.rooms['room-1'] = { roomNumber: 'Ground 1', status: 'vacant' };
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'set-room-status',
+    roomId: 'room-1',
+    status: 'cleaning',
+    housekeeperUid: 'housekeeper-1',
+  }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(state.rooms['room-1']).toMatchObject({
+    status: 'cleaning',
+    assignedHousekeeperUid: 'housekeeper-1',
+    assignedHousekeeperName: 'Housekeeper One',
+  });
+  expect(sendStaffPush).toHaveBeenCalledWith(expect.objectContaining({
+    roles: ['housekeeper'],
+    userIds: ['housekeeper-1'],
+  }));
+});
+
+test('requires a selected housekeeper before notifying anyone', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
   const response = makeResponse();
   await housekeepingHandler(makeRequest({
     action: 'set-room-status',
@@ -150,8 +182,31 @@ test('a legacy vacant room can be sent for cleaning', async () => {
     status: 'cleaning',
   }), response);
 
+  expect(response.statusCode).toBe(400);
+  expect(state.rooms['room-1'].status).toBe('available');
+  expect(sendStaffPush).not.toHaveBeenCalled();
+});
+
+test('lists active housekeepers and indicates which can receive notifications', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  state.users = {
+    'housekeeper-1': { name: 'Housekeeper One', email: 'one@test.invalid', role: 'housekeeper', status: 'active' },
+    'housekeeper-2': { name: 'Housekeeper Two', role: 'housekeeper', status: 'active' },
+    'housekeeper-inactive': { name: 'Inactive', role: 'housekeeper', status: 'inactive' },
+  };
+  state.staffPushTokens['token-1'] = {
+    uid: 'housekeeper-1',
+    role: 'housekeeper',
+    expiresAt: Date.now() + 60000,
+  };
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({ action: 'list-housekeepers-get' }), response);
+
   expect(response.statusCode).toBe(200);
-  expect(state.rooms['room-1'].status).toBe('cleaning');
+  expect(response.body.housekeepers).toEqual([
+    { uid: 'housekeeper-1', name: 'Housekeeper One', email: 'one@test.invalid', notificationsEnabled: true },
+    { uid: 'housekeeper-2', name: 'Housekeeper Two', email: '', notificationsEnabled: false },
+  ]);
 });
 
 test('the maintenance report fallback is restricted to the signed-in staff role', async () => {

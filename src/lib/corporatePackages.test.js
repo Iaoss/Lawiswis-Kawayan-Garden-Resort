@@ -1,4 +1,4 @@
-import { getCorporatePackage, isCorporateFeatureIncluded } from './corporatePackages';
+import { getCorporatePackage, getCorporateStayDurationError, isCorporateFeatureIncluded } from './corporatePackages';
 
 describe('corporate package matrix', () => {
   test.each([
@@ -15,6 +15,11 @@ describe('corporate package matrix', () => {
       return;
     }
     expect(result).toMatchObject(expected);
+  });
+
+  test('limits overnight group stays to 24 nights', () => {
+    expect(getCorporateStayDurationError('2026-01-01', '2026-01-25')).toBe('');
+    expect(getCorporateStayDurationError('2026-01-01', '2026-01-26')).toMatch(/24 nights/);
   });
 
   test('maps stay bundles and shared benefits to the package tier', () => {

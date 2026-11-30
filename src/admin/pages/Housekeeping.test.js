@@ -18,6 +18,7 @@ let mockEnqueued = [];
 let mockOutboxListener;
 let mockRooms = [mockRoom];
 let mockReportError = null;
+const openRoomMenu = () => fireEvent.click(screen.getByRole('button', { name: 'More room actions for Room Ground 1' }));
 
 jest.mock('../../firebase/firebase', () => ({ auth: { currentUser: { uid: 'staff-1' } }, db: {} }));
 jest.mock('../components/PageLayout', () => ({ children }) => <div>{children}</div>);
@@ -62,8 +63,9 @@ beforeEach(() => {
   mockRooms = [mockRoom];
   mockReportError = null;
   mockRoom.status = 'cleaning';
+  delete mockRoom.imageUrl;
   mockOutboxListener = null;
-  mockSendStaffRequest.mockReset();
+  mockSendStaffRequest.mockReset().mockResolvedValue({ housekeepers: [] });
   mockFlushOutbox.mockReset().mockImplementation(async () => {
     mockQueue = [];
     mockOutboxListener?.(mockQueue);
@@ -75,12 +77,17 @@ beforeEach(() => {
 test('confirms the cleaning-to-available update', async () => {
   render(<Housekeeping />);
   expect(screen.getByText('Room Ground 1')).toBeInTheDocument();
+  openRoomMenu();
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Available' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Room Ground 1 available' }));
   });
   expect(mockFlushOutbox).toHaveBeenCalled();
   expect(mockQueue).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
+  await act(async () => {
+    openRoomMenu();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
   expect(screen.getByText(/Synced/)).toBeInTheDocument();
   expect(mockEnqueued[0]).toMatchObject({
     path: 'housekeeping',
@@ -101,6 +108,7 @@ test('housekeepers only see rooms needing attention without staff filters', () =
   expect(screen.getByText('Room Ground 1')).toBeInTheDocument();
   expect(screen.queryByText('Room Room 2')).not.toBeInTheDocument();
   expect(screen.getByText('Room Room 3')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'More room actions for Room Room 3' }));
   expect(screen.getByText('Leaking pipe')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /All rooms/ })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Filter by room type')).not.toBeInTheDocument();
@@ -109,15 +117,35 @@ test('housekeepers only see rooms needing attention without staff filters', () =
 
 test('allows staff to notify housekeeping that an available room needs cleaning', async () => {
   mockRoom.status = 'available';
+  let resolveHousekeepers;
+  const housekeeperList = [{
+    uid: 'housekeeper-1',
+    name: 'Housekeeper One',
+    email: 'one@test.invalid',
+    notificationsEnabled: true,
+  }];
+  mockSendStaffRequest.mockImplementation((_path, body) => (
+    body.action === 'list-housekeepers-get'
+      ? new Promise(resolve => { resolveHousekeepers = resolve; })
+      : Promise.resolve({})
+  ));
   render(<Housekeeping />);
   fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Notify Housekeeper to Clean' }));
+    openRoomMenu();
+    resolveHousekeepers({ housekeepers: housekeeperList });
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  fireEvent.click(screen.getByRole('radio', { name: /Housekeeper One/ }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Notify Housekeeper One to clean Room Ground 1' }));
   });
   expect(mockSendStaffRequest).toHaveBeenCalledWith('housekeeping', {
     action: 'set-room-status',
     roomId: 'ground-1',
     status: 'cleaning',
+    housekeeperUid: 'housekeeper-1',
+    housekeeperName: 'Housekeeper One',
   });
   expect(mockEnqueued).toHaveLength(0);
 });
@@ -142,9 +170,8 @@ test('does not queue a cleaning notification when offline', async () => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   render(<Housekeeping />);
   fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Notify Housekeeper to Clean' }));
+  expect(screen.getByRole('button', { name: 'Notify a housekeeper to clean Room Ground 1' })).toBeDisabled();
   expect(mockEnqueued).toHaveLength(0);
-  expect(screen.getByRole('alert')).toHaveTextContent(/Connect to the internet to notify a housekeeper/);
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
 
@@ -161,6 +188,20 @@ test('opens on rooms needing attention and keeps maintenance forms collapsed unt
   expect(screen.getByText('Room Room 2')).toBeInTheDocument();
 });
 
+test('renders a photo-overlay room card with status, bell, and overflow controls', () => {
+  mockRoom.status = 'available';
+  mockRoom.imageUrl = 'https://images.test/room.jpg';
+  render(<Housekeeping />);
+  fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
+
+  const roomCard = screen.getByRole('heading', { name: 'Room Ground 1' }).closest('.housekeeping-card');
+  expect(roomCard.querySelector('.housekeeping-room-copy')).toBeInTheDocument();
+  expect(roomCard.querySelector('.housekeeping-room-photo')).toBeInTheDocument();
+  expect(roomCard.querySelector('.housekeeping-room-status-dot')).toHaveAttribute('aria-label', 'Available');
+  expect(roomCard.querySelectorAll('.housekeeping-icon-button')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: 'Open Room Ground 1' })).not.toBeInTheDocument();
+});
+
 test('shows the failed sync reason and lets staff retry the queued room update', async () => {
   mockQueue = [{
     id: 'failed-update',
@@ -172,6 +213,7 @@ test('shows the failed sync reason and lets staff retry the queued room update',
   }];
   mockFlushOutbox.mockImplementation(async () => ({ sent: 0, failed: 0, pending: 1 }));
   render(<Housekeeping />);
+  openRoomMenu();
   expect(document.querySelector('.housekeeping-sync')).toHaveTextContent(/Sync failed: Please sign in again\./);
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry sync' }));
@@ -183,6 +225,7 @@ test('shows the failed sync reason and lets staff retry the queued room update',
 test('saves an offline maintenance report and immediately marks the room out of order', async () => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   render(<Housekeeping />);
+  openRoomMenu();
   fireEvent.click(screen.getByRole('button', { name: 'Report issue' }));
   fireEvent.change(screen.getByLabelText('Maintenance issue type for Room Ground 1'), { target: { value: 'air-conditioning' } });
   fireEvent.change(screen.getByLabelText('Maintenance note for Room Ground 1'), { target: { value: 'AC is leaking' } });
@@ -199,7 +242,7 @@ test('saves an offline maintenance report and immediately marks the room out of 
       note: 'AC is leaking',
     },
   });
-  expect(screen.getAllByText('Out of Order').length).toBeGreaterThan(1);
+  expect(screen.getByLabelText('Out of Order')).toBeInTheDocument();
   expect(screen.getByText('Saved Offline (Pending Sync)')).toBeInTheDocument();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
@@ -207,6 +250,7 @@ test('saves an offline maintenance report and immediately marks the room out of 
 test('automatically syncs a queued maintenance report when the device reconnects', async () => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   render(<Housekeeping />);
+  openRoomMenu();
   fireEvent.click(screen.getByRole('button', { name: 'Report issue' }));
   fireEvent.change(screen.getByLabelText('Maintenance issue type for Room Ground 1'), { target: { value: 'air-conditioning' } });
   fireEvent.change(screen.getByLabelText('Maintenance note for Room Ground 1'), { target: { value: 'AC is leaking' } });

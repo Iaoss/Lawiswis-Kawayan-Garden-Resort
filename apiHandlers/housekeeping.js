@@ -8,6 +8,7 @@ const MAX_NOTE_LENGTH = 500;
 const HOUSEKEEPING_ROLES = ['admin', 'receptionist', 'housekeeper'];
 const ISSUE_TYPES = ['air-conditioning', 'plumbing', 'electrical', 'other'];
 const cleanRequestId = value => String(value || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+const HOUSEKEEPER_UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 function requestError(message, status) {
   const error = new Error(message);
@@ -56,6 +57,8 @@ async function reportIssue(staff, body) {
       maintenanceNote: note,
       maintenanceReportId: reportId,
       openMaintenanceReportIds: FieldValue.arrayUnion(reportId),
+      assignedHousekeeperUid: '',
+      assignedHousekeeperName: '',
       statusUpdatedAt: FieldValue.serverTimestamp(),
       statusUpdatedBy: staff.uid,
     });
@@ -88,6 +91,41 @@ export default async function handler(req, res) {
   if (!staff) return res.status(401).json({ error: 'Please sign in with an active staff account.' });
 
   const body = req.body || {};
+  if (body.action === 'list-housekeepers-get') {
+    if (staff.role === 'housekeeper') return res.status(403).json({ error: 'Only receptionists and administrators can select a housekeeper.' });
+    try {
+      const now = Date.now();
+      const [usersSnapshot, tokensSnapshot] = await Promise.all([
+        adminDb.collection('users').where('role', '==', 'housekeeper').get(),
+        adminDb.collection('staffPushTokens').where('role', '==', 'housekeeper').get(),
+      ]);
+      const notificationUids = new Set(tokensSnapshot.docs
+        .filter(doc => Number(doc.data().expiresAt || 0) > now)
+        .map(doc => doc.data().uid));
+      const housekeepers = usersSnapshot.docs
+        .filter(doc => {
+          const user = doc.data() || {};
+          return String(user.status || 'active').trim().toLowerCase() === 'active'
+            && Number(user.loginLockedUntil || 0) <= now;
+        })
+        .map(doc => {
+          const user = doc.data() || {};
+          return {
+            uid: doc.id,
+            name: String(user.name || user.displayName || user.email || 'Housekeeper').slice(0, 120),
+            email: String(user.email || '').slice(0, 254),
+            notificationsEnabled: notificationUids.has(doc.id),
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ housekeepers });
+    } catch (error) {
+      console.error('Active housekeepers could not be loaded:', error);
+      return res.status(500).json({ error: 'Housekeeper accounts could not be loaded. Please try again.' });
+    }
+  }
+
   if (body.action === 'report-issue') {
     try {
       const result = await reportIssue(staff, body);
@@ -111,6 +149,41 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Provide a room, a valid status, and a maintenance note when reporting an issue.' });
   }
 
+  let selectedHousekeeper = null;
+  if (status === 'cleaning' && staff.role !== 'housekeeper') {
+    const housekeeperUid = typeof body.housekeeperUid === 'string' ? body.housekeeperUid.trim() : '';
+    if (!HOUSEKEEPER_UID_PATTERN.test(housekeeperUid)) {
+      return res.status(400).json({ error: 'Choose an active housekeeper to notify.' });
+    }
+    try {
+      const housekeeperRef = adminDb.collection('users').doc(housekeeperUid);
+      const [userSnapshot, registrationsSnapshot] = await Promise.all([
+        housekeeperRef.get(),
+        adminDb.collection('staffPushTokens').where('uid', '==', housekeeperUid).get(),
+      ]);
+      const user = userSnapshot.data() || {};
+      const canReceiveNotification = registrationsSnapshot.docs.some(doc => {
+        const registration = doc.data() || {};
+        return registration.role === 'housekeeper' && Number(registration.expiresAt || 0) > Date.now();
+      });
+      if (!userSnapshot.exists || String(user.role || '').trim().toLowerCase() !== 'housekeeper'
+        || String(user.status || 'active').trim().toLowerCase() !== 'active'
+        || Number(user.loginLockedUntil || 0) > Date.now()) {
+        return res.status(409).json({ error: 'That housekeeper account is no longer active. Choose another account.' });
+      }
+      if (!canReceiveNotification) {
+        return res.status(409).json({ error: 'That housekeeper has no active notification setup. Choose another account.' });
+      }
+      selectedHousekeeper = {
+        uid: housekeeperUid,
+        name: String(user.name || user.displayName || user.email || 'Housekeeper').slice(0, 120),
+      };
+    } catch (error) {
+      console.error('Selected housekeeper could not be verified:', error);
+      return res.status(500).json({ error: 'The selected housekeeper could not be verified. Please try again.' });
+    }
+  }
+
   try {
     const roomRef = adminDb.collection('rooms').doc(roomId);
     const result = await runOnce(staff, body.offlineRequestId, async () => {
@@ -128,7 +201,18 @@ export default async function handler(req, res) {
           throw requestError('Resolve the open maintenance reports before changing this room status.', 409);
         }
         if (staff.role !== 'housekeeper' && status === 'cleaning' && currentStatus === 'cleaning') {
-          return { roomId, roomNumber: room.roomNumber || roomId, status, maintenanceNote: '', alreadySaved: true };
+          if (room.assignedHousekeeperUid === selectedHousekeeper?.uid) {
+            return {
+              roomId,
+              roomNumber: room.roomNumber || roomId,
+              status,
+              maintenanceNote: '',
+              assignedHousekeeperUid: room.assignedHousekeeperUid || '',
+              assignedHousekeeperName: room.assignedHousekeeperName || '',
+              alreadySaved: true,
+            };
+          }
+          throw requestError('This room is already assigned for cleaning. Refresh the room list before notifying someone else.', 409);
         }
         if (staff.role === 'housekeeper') {
           if (status === 'available' && currentStatus === 'available') {
@@ -144,16 +228,26 @@ export default async function handler(req, res) {
         transaction.update(roomRef, {
           status,
           maintenanceNote: status === 'maintenance' ? maintenanceNote : '',
+          assignedHousekeeperUid: status === 'cleaning' ? selectedHousekeeper?.uid || '' : '',
+          assignedHousekeeperName: status === 'cleaning' ? selectedHousekeeper?.name || '' : '',
           statusUpdatedAt: FieldValue.serverTimestamp(),
           statusUpdatedBy: staff.uid,
         });
-        return { roomId, roomNumber: room.roomNumber || roomId, status, maintenanceNote: status === 'maintenance' ? maintenanceNote : '' };
+        return {
+          roomId,
+          roomNumber: room.roomNumber || roomId,
+          status,
+          maintenanceNote: status === 'maintenance' ? maintenanceNote : '',
+          assignedHousekeeperUid: status === 'cleaning' ? selectedHousekeeper?.uid || '' : '',
+          assignedHousekeeperName: status === 'cleaning' ? selectedHousekeeper?.name || '' : '',
+        };
       });
     });
     if (!result.alreadySaved) {
       if (staff.role !== 'housekeeper' && status === 'cleaning') {
         await sendStaffPush({
           roles: ['housekeeper'],
+          userIds: [selectedHousekeeper.uid],
           title: `Room ${result.roomNumber} needs cleaning`,
           body: 'Please clean and inspect this room, then mark it Available.',
           url: '/housekeeper/housekeeping',
