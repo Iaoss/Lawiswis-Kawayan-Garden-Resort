@@ -20,7 +20,7 @@ export function printStatementOfAccount(reservation, payments = []) {
   const terms = agencyPaymentDue(r, { balance: due });
   const issued = new Date().toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
   const event = r.type === 'corporate'
-    ? `${r.packageName || 'Group package'} · ${Number(r.totalGuests || 0)} guests${r.packageRate ? ` × ${peso(r.packageRate)}` : ''}`
+    ? `${r.packageName || 'Group package'} · ${Number(r.totalGuests || 0)} guests${r.packageBundleFee ? ' · flat group bundle' : r.packageRate ? ` × ${peso(r.packageRate)}` : ''}`
     : r.roomName || `Room ${r.roomNumber || ''}`;
   const dates = r.checkOut && r.checkOut !== r.checkIn ? `${longDate(r.checkIn)} to ${longDate(r.checkOut)}` : longDate(r.checkIn);
 

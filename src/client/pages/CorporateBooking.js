@@ -4,8 +4,8 @@ import { getRoomDisplayRates, getRoomMaximumGuests, getStayDurationError } from 
 import { createPayMongoCheckout } from '../../lib/paymongo';
 import { getOnlinePaymentAmount, RESERVATION_DEPOSIT_PERCENTAGE } from '../../lib/paymentPolicy';
 import {
-  formatCorporateGuestRange, formatLongDate, getCorporateNights, getCorporatePackage, getCorporateStayDurationError, getEarliestGroupDate, getGroupAdvanceNoticeError, getGroupGuestError,
-  CORPORATE_FEATURE_ROWS, CORPORATE_MEAL_PLANS, CORPORATE_PACKAGES, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
+  formatCorporateGuestRange, formatLongDate, getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomExtensionFee, getCorporateScheduleHours, getCorporateStayDurationError, getEarliestGroupDate, getGroupAdvanceNoticeError, getGroupGuestError,
+  CORPORATE_FEATURE_ROWS, CORPORATE_MEAL_PLANS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
 } from '../../lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
@@ -26,13 +26,9 @@ const formatDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).
 const formatPreferredTime = value => {
   const [hours, minutes] = String(value || '').split(':').map(Number);
   if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value;
+  if (hours === 0 && minutes === 0) return '12:00 MN';
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
 };
-const OVERNIGHT_TIME_CHOICES = [
-  { id: 'morning', label: '11:00 AM – 8:00 AM', checkIn: '11:00', checkOut: '08:00' },
-  { id: 'afternoon', label: '3:00 PM – 12:00 NN', checkIn: '15:00', checkOut: '12:00' },
-  { id: 'evening', label: '7:00 PM – 4:00 PM', checkIn: '19:00', checkOut: '16:00' },
-];
 const addMonths = (date, months) => {
   const result = new Date(date.getFullYear(), date.getMonth() + months, 1);
   result.setDate(Math.min(date.getDate(), new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()));
@@ -54,10 +50,12 @@ export default function CorporateBooking() {
     contactLink: '',
     totalGuests: 15,
     bookingType: 'overnight',
+    tourPeriod: 'day',
     checkIn: '',
     checkOut: '',
-    preferredCheckInTime: '',
-    preferredCheckOutTime: '',
+    scheduleOption: 'morning',
+    preferredCheckInTime: '11:00',
+    preferredCheckOutTime: '08:00',
     mealPlan: 'none',
     wholePropertyRental: false,
     notes: '',
@@ -77,16 +75,39 @@ export default function CorporateBooking() {
   const [savedReservationId, setSavedReservationId] = useState('');
 
   const totalGuests = Number(form.totalGuests);
-  // Nights from the dates (a day tour is 1). Until check-out is picked, the
+  const isTour = form.bookingType === 'daytour';
+  const stayType = isTour ? (form.tourPeriod === 'night' ? 'nighttour' : 'daytour') : 'overnight';
+  const stayTypeLabel = stayType === 'daytour' ? 'Day Tour' : stayType === 'nighttour' ? 'Night Tour' : 'Overnight Stay';
+  // Nights from the dates (tours count as 1). Until check-out is picked, the
   // price shows for 1 night.
   const nights = getCorporateNights(form.bookingType, form.checkIn, form.checkOut) || 1;
   const corporateStayError = form.bookingType === 'overnight'
     ? getCorporateStayDurationError(form.checkIn, form.checkOut)
     : '';
   const selectedPackage = getCorporatePackage(totalGuests, nights);
-  const nightLabel = form.bookingType === 'daytour' ? 'day tour' : `${nights} night${nights === 1 ? '' : 's'}`;
+  const groupPackageTotal = selectedPackage?.bundleFee || 0;
   const guestName = joinGuestName(form.firstName, form.lastName);
-  const depositAmount = selectedPackage ? getOnlinePaymentAmount(selectedPackage.totalAmount, 'deposit') : 0;
+  const depositAmount = selectedPackage ? getOnlinePaymentAmount(groupPackageTotal, 'deposit') : 0;
+  const scheduleDurationHours = getCorporateScheduleHours({
+    checkIn: form.checkIn,
+    checkInTime: form.preferredCheckInTime,
+    checkOut: isTour ? form.checkIn : form.checkOut,
+    checkOutTime: form.preferredCheckOutTime,
+  });
+  const roomExtensionHours = getCorporateExtraHours({
+    bookingType: form.bookingType,
+    checkIn: form.checkIn,
+    checkOut: isTour ? form.checkIn : form.checkOut,
+    checkInTime: form.preferredCheckInTime,
+    checkOutTime: form.preferredCheckOutTime,
+  });
+  const customSchedule = form.bookingType === 'overnight' && form.scheduleOption === 'custom';
+  const scheduleLabel = isTour
+    ? CORPORATE_TOUR_TIME_SLOTS[form.tourPeriod === 'night' ? 'night' : 'day'].label
+    : customSchedule
+      ? `Custom Time · ${formatPreferredTime(form.preferredCheckInTime)} – ${formatPreferredTime(form.preferredCheckOutTime)}`
+      : CORPORATE_OVERNIGHT_TIME_SLOTS.find(slot => slot.id === form.scheduleOption)?.label || CORPORATE_OVERNIGHT_TIME_SLOTS[0].label;
+  const formatHours = hours => Number.isInteger(hours) ? String(hours) : Number(hours.toFixed(2)).toString();
   const dateValid = Boolean(form.checkIn && (form.bookingType === 'daytour'
     ? form.checkIn >= earliestDate && form.checkIn <= maxDate
     : form.checkOut > form.checkIn && form.checkIn >= earliestDate && form.checkOut <= maxDate && !corporateStayError));
@@ -112,13 +133,15 @@ export default function CorporateBooking() {
       : form.checkIn && form.checkOut <= form.checkIn ? 'Check-out must be after check-in.'
         : form.checkOut > maxDate ? `Choose a date up to ${formatLongDate(maxDate)}.`
           : corporateStayError || (form.checkIn && getStayDurationError(form.checkIn, form.checkOut)) || '',
+    preferredCheckInTime: customSchedule && !form.preferredCheckInTime ? 'Choose a custom check-in time.' : '',
+    preferredCheckOutTime: customSchedule && !form.preferredCheckOutTime ? 'Choose a custom check-out time.' : '',
   };
   const touch = event => { const { name } = event.target; setTouched(previous => ({ ...previous, [name]: true })); };
   const visibleError = name => (touched[name] ? fieldErrors[name] : '');
   const fieldError = name => (visibleError(name)
     ? <span role="alert" style={{ color: '#b42318', font: `500 11px/1.5 ${SANS}`, letterSpacing: 0, textTransform: 'none' }}>{visibleError(name)}</span>
     : null);
-  const STEP_FIELDS = [['companyName', 'totalGuests', 'firstName', 'lastName', 'email', 'phone', 'preferredContactMethod', 'contactLink'], ['checkIn', 'checkOut'], [], []];
+  const STEP_FIELDS = [['companyName', 'totalGuests', 'firstName', 'lastName', 'email', 'phone', 'preferredContactMethod', 'contactLink'], ['checkIn', 'checkOut', 'preferredCheckInTime', 'preferredCheckOutTime'], [], []];
   const scrollToForm = () => document.getElementById('group-booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const goToGroupStep = step => { setErrorMessage(''); setGroupStep(step); setTimeout(scrollToForm, 0); };
   const nextGroupStep = () => {
@@ -133,7 +156,7 @@ export default function CorporateBooking() {
     goToGroupStep(groupStep + 1);
   };
 
-  const fit = isGovernment && selectedPackage ? perDiemFit(selectedPackage.ratePerGuest, form.perDiemRate) : null;
+  const fit = isGovernment && selectedPackage ? perDiemFit(selectedPackage.averagePerGuestPerNight, form.perDiemRate) : null;
 
   // Rooms the group can pick (optional): free on the chosen dates.
   const [allRooms, setAllRooms] = useState([]);
@@ -184,6 +207,12 @@ export default function CorporateBooking() {
   const roomChargeEstimate = roomRateDetails.every(item => item.unitRate > 0)
     ? roomRateDetails.reduce((sum, item) => sum + item.unitRate * nights, 0)
     : null;
+  const roomExtensionEstimate = pickedRooms.length === 0
+    ? 0
+    : roomChargeEstimate === null ? null : getCorporateRoomExtensionFee(roomChargeEstimate, roomExtensionHours);
+  const roomTotalEstimate = roomChargeEstimate === null || roomExtensionEstimate === null
+    ? null
+    : roomChargeEstimate + roomExtensionEstimate;
   const toggleRoom = id => {
     setRoomIds(current => current.includes(id)
       ? current.filter(roomId => roomId !== id)
@@ -224,12 +253,40 @@ export default function CorporateBooking() {
     }));
   };
   const selectOvernightTimeChoice = event => {
-    const choice = OVERNIGHT_TIME_CHOICES.find(option => option.id === event.target.value);
+    const choice = CORPORATE_OVERNIGHT_TIME_SLOTS.find(option => option.id === event.target.value);
     setForm(previous => ({
       ...previous,
-      preferredCheckInTime: choice?.checkIn || '',
-      preferredCheckOutTime: choice?.checkOut || '',
+      scheduleOption: event.target.value,
+      preferredCheckInTime: choice?.checkIn || previous.preferredCheckInTime || '11:00',
+      preferredCheckOutTime: choice?.checkOut || previous.preferredCheckOutTime || '08:00',
     }));
+  };
+  const selectStayType = event => {
+    const value = event.target.value;
+    setForm(previous => {
+      if (value === 'daytour' || value === 'nighttour') {
+        const period = value === 'nighttour' ? 'night' : 'day';
+        const schedule = CORPORATE_TOUR_TIME_SLOTS[period];
+        return {
+          ...previous,
+          bookingType: 'daytour',
+          tourPeriod: period,
+          checkOut: previous.checkIn,
+          preferredCheckInTime: schedule.checkIn,
+          preferredCheckOutTime: schedule.checkOut,
+        };
+      }
+      const standard = CORPORATE_OVERNIGHT_TIME_SLOTS[0];
+      return {
+        ...previous,
+        bookingType: 'overnight',
+        tourPeriod: 'day',
+        checkOut: previous.checkOut && previous.checkOut > previous.checkIn ? previous.checkOut : '',
+        scheduleOption: standard.id,
+        preferredCheckInTime: standard.checkIn,
+        preferredCheckOutTime: standard.checkOut,
+      };
+    });
   };
 
   const startPayment = async reservationId => {
@@ -302,8 +359,10 @@ export default function CorporateBooking() {
             contactLink: form.preferredContactMethod === FACEBOOK_CONTACT_METHOD ? form.contactLink.trim() : '',
             totalGuests,
             bookingType: form.bookingType,
+            tourPeriod: form.tourPeriod,
             checkIn: form.checkIn,
             checkOut: form.bookingType === 'daytour' ? form.checkIn : form.checkOut,
+            scheduleOption: form.bookingType === 'overnight' ? form.scheduleOption : form.tourPeriod,
             preferredCheckInTime: form.preferredCheckInTime,
             preferredCheckOutTime: form.preferredCheckOutTime,
             mealPlan: form.mealPlan,
@@ -363,7 +422,7 @@ export default function CorporateBooking() {
           <button type="button" onClick={openBookingTypeModal} style={{ border: 0, background: 'transparent', color: '#e4d4a7', padding: 0, marginBottom: '24px', cursor: 'pointer', font: `600 11px ${SANS}` }}>← CHANGE BOOKING TYPE</button>
           <div style={{ color: '#e4d4a7', font: `600 11px ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: '12px' }}>Big Group Booking · Families, companies & agencies · {MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS} Guests</div>
           <h1 style={{ margin: '0 0 12px', font: `500 clamp(38px, 6vw, 64px)/1.05 ${SERIF}` }}>Bring the whole group.</h1>
-          <p style={{ maxWidth: '650px', color: 'rgba(255,255,255,.76)', font: `14px/1.8 ${SANS}`, margin: 0 }}>For family reunions, celebrations, company outings and government events. Select your group size and dates to see the per-person package price. Room arrangements depend on your group’s requirements and the specific rooms requested; choose available rooms or ask the resort to assign them.</p>
+          <p style={{ maxWidth: '650px', color: 'rgba(255,255,255,.76)', font: `14px/1.8 ${SANS}`, margin: 0 }}>For family reunions, celebrations, company outings and government events. Select your group size to see its flat, one-time bundle fee. Room arrangements depend on your group’s requirements and the specific rooms requested; choose available rooms or ask the resort to assign them.</p>
         </div>
       </header>
 
@@ -372,8 +431,8 @@ export default function CorporateBooking() {
         <section style={{ background: '#fff', border: `1px solid ${LINE}`, padding: '24px' }}>
           <h2 style={{ color: FOREST_DEEP, font: `500 28px ${SERIF}`, margin: '0 0 8px' }}>Compare packages</h2>
           <p style={{ color: '#6b6a5c', font: `12px/1.7 ${SANS}`, margin: '0 0 16px' }}>
-            Your package depends on the number of guests. Prices are per guest, per night (a day tour counts as one).
-            Inclusions shown for {form.bookingType === 'daytour' ? 'a day tour' : `${nights} night${nights === 1 ? '' : 's'}`}. Availability of accommodation and whole-property rental is confirmed by the resort.
+            Your tier depends on the number of guests. The bundle fee is a one-time flat price for the whole group and does not increase with guest count or nights.
+            Inclusions shown for {isTour ? stayTypeLabel.toLowerCase() : `${nights} night${nights === 1 ? '' : 's'}`}. Availability of accommodation and whole-property rental is confirmed by the resort.
           </p>
           <div className="pkg-table" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', minWidth: '620px', borderCollapse: 'collapse', font: `12px/1.5 ${SANS}`, color: INK }}>
@@ -385,8 +444,8 @@ export default function CorporateBooking() {
                     return (
                       <th key={tier.id} scope="col" style={{ padding: '12px 8px', textAlign: 'center', background: yours ? FOREST : undefined, color: yours ? '#fff' : undefined, verticalAlign: 'top' }}>
                         <span style={{ display: 'block', fontWeight: 700, textTransform: 'uppercase' }}>{tier.name}</span>
-                        <span style={{ display: 'block', fontWeight: 700 }}>₱{tier.ratePerGuest.toLocaleString()}</span>
-                        <span style={{ display: 'block', fontWeight: 400, lineHeight: 1.3 }}>Special bundle for groups of {formatCorporateGuestRange(tier)} guests</span>
+                        <span style={{ display: 'block', fontWeight: 700 }}>₱{tier.bundleFee.toLocaleString()} flat group bundle</span>
+                        <span style={{ display: 'block', fontWeight: 400, lineHeight: 1.3 }}>One-time fee for {formatCorporateGuestRange(tier)} guests</span>
                         {yours && <span style={{ display: 'block', marginTop: '4px', font: `600 9px ${SANS}`, letterSpacing: '.12em', color: yours ? '#e4d4a7' : FOREST }}>YOUR GROUP</span>}
                       </th>
                     );
@@ -420,7 +479,7 @@ export default function CorporateBooking() {
                     {yours && <span style={{ background: FOREST, color: '#fff', font: `600 9px ${SANS}`, letterSpacing: '.12em', padding: '3px 8px' }}>YOUR GROUP</span>}
                   </div>
                   <div style={{ color: '#626355', font: `12px/1.6 ${SANS}`, margin: '2px 0 8px' }}>
-                    {formatCorporateGuestRange(tier)} guests · ₱{tier.ratePerGuest.toLocaleString()} per guest, per night
+                    {formatCorporateGuestRange(tier)} guests · ₱{tier.bundleFee.toLocaleString()} flat group bundle
                   </div>
                   <ul style={{ margin: 0, padding: 0, listStyle: 'none', color: INK, font: `12px/1.7 ${SANS}` }}>
                     {included.map(row => <li key={row.id}><span aria-hidden="true" style={{ color: FOREST, fontWeight: 700 }}>✓</span> {row.tableTitle || row.label}{row.details && <ul style={{ margin: '2px 0 8px', paddingLeft: '22px', listStyle: 'disc' }}>{row.details.map(detail => <li key={detail}>{detail}</li>)}</ul>}</li>)}
@@ -495,8 +554,12 @@ export default function CorporateBooking() {
           <section style={{ background: '#fff', border: `1px solid ${LINE}`, padding: '24px' }}>
             <h2 style={{ color: FOREST_DEEP, font: `500 28px ${SERIF}`, margin: '0 0 18px' }}>Dates and stay</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
-              <label style={labelStyle}>Booking format<select name="bookingType" value={form.bookingType} onChange={changeField} style={inputStyle}><option value="overnight">Overnight stay</option><option value="daytour">Day tour</option></select></label>
-              <label style={labelStyle}>{form.bookingType === 'daytour' ? 'Event date' : 'Check-in'}<input type="date" name="checkIn" min={earliestDate} max={maxDate} value={form.checkIn} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkIn'))} style={inputStyle} />{fieldError('checkIn')}</label>
+              <label style={labelStyle}>Stay type<select value={stayType} onChange={selectStayType} style={inputStyle}>
+                <option value="daytour">{CORPORATE_TOUR_TIME_SLOTS.day.label}</option>
+                <option value="nighttour">{CORPORATE_TOUR_TIME_SLOTS.night.label}</option>
+                <option value="overnight">Overnight Stay (21-hour standard blocks)</option>
+              </select></label>
+              <label style={labelStyle}>{isTour ? 'Event date' : 'Check-in'}<input type="date" name="checkIn" min={earliestDate} max={maxDate} value={form.checkIn} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkIn'))} style={inputStyle} />{fieldError('checkIn')}</label>
               {form.bookingType === 'overnight' && <label style={labelStyle}>Check-out (up to {MAX_CORPORATE_STAY_NIGHTS} nights)<input type="date" name="checkOut" min={form.checkIn || earliestDate} max={lastCheckOut} value={form.checkOut} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkOut'))} style={inputStyle} />{fieldError('checkOut')}</label>}
             </div>
             {form.bookingType === 'overnight' && form.checkIn && form.checkOut && form.checkOut > form.checkIn && (
@@ -505,27 +568,31 @@ export default function CorporateBooking() {
               </p>
             )}
             {form.bookingType === 'overnight' ? (
-              <label style={{ ...labelStyle, marginTop: '18px' }}>Preferred check-in / check-out time (optional)
-                <select value={OVERNIGHT_TIME_CHOICES.find(choice => choice.checkIn === form.preferredCheckInTime && choice.checkOut === form.preferredCheckOutTime)?.id || ''}
-                  onChange={selectOvernightTimeChoice} style={inputStyle}>
-                  <option value="">Choose a preferred time slot</option>
-                  {OVERNIGHT_TIME_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+              <>
+                <label style={{ ...labelStyle, marginTop: '18px' }}>Check-in / check-out time
+                <select value={form.scheduleOption} onChange={selectOvernightTimeChoice} style={inputStyle}>
+                  {CORPORATE_OVERNIGHT_TIME_SLOTS.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                  <option value="custom">Custom Time</option>
                 </select>
-              </label>
+                </label>
+                {customSchedule && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginTop: '14px' }}>
+                  <label style={labelStyle}>Custom check-in time
+                    <input type="time" name="preferredCheckInTime" value={form.preferredCheckInTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckInTime'))} style={inputStyle} required />
+                    {fieldError('preferredCheckInTime')}
+                  </label>
+                  <label style={labelStyle}>Custom check-out time
+                    <input type="time" name="preferredCheckOutTime" value={form.preferredCheckOutTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckOutTime'))} style={inputStyle} required />
+                    {fieldError('preferredCheckOutTime')}
+                  </label>
+                </div>}
+              </>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginTop: '18px' }}>
-                <label style={labelStyle}>Preferred arrival time (optional)
-                  <input type="time" name="preferredCheckInTime" value={form.preferredCheckInTime} onChange={changeField} style={inputStyle} />
-                </label>
-                <label style={labelStyle}>Preferred departure time (optional)
-                  <input type="time" name="preferredCheckOutTime" value={form.preferredCheckOutTime} onChange={changeField} style={inputStyle} />
-                </label>
-              </div>
+              <p style={{ margin: '14px 0 0', color: FOREST, font: `600 13px/1.6 ${SANS}` }}>{scheduleLabel}</p>
             )}
             <p style={{ margin: '8px 0 0', color: '#626355', font: `12px/1.6 ${SANS}` }}>
-              {form.bookingType === 'daytour'
-                ? 'These are preferred times only. The resort will confirm them based on availability and readiness.'
-                : 'Flexible check-in/check-out has no separate time fee. The package is priced per guest, per night; your preferred time slot is confirmed by the resort based on room availability and readiness.'}
+              {customSchedule
+                ? `Custom schedule is subject to resort availability confirmation. ${scheduleDurationHours === null ? '' : `${formatHours(scheduleDurationHours)} hours total${roomExtensionHours > 0 ? ` · ${formatHours(roomExtensionHours)} extra hours` : ''}.`}`
+                : 'The selected time block is subject to resort availability confirmation.'}
             </p>
             <p style={{ margin: '14px 0 0', padding: '10px 12px', background: CREAM, color: '#626355', font: `12px/1.6 ${SANS}` }}>
               {`Overnight group stays can be 1 to ${MAX_CORPORATE_STAY_NIGHTS} nights. Group and corporate bookings must be made at least ${GROUP_ADVANCE_DAYS} days before check-in, so the resort can inspect and prepare the areas. The earliest date you can choose is ${formatLongDate(earliestDate)}.`}
@@ -671,15 +738,20 @@ export default function CorporateBooking() {
                 ['Guests', totalGuests],
                 ['Contact', guestName],
                 ['Preferred contact', form.preferredContactMethod === 'Email' ? form.email.trim() : form.preferredContactMethod === 'Phone' ? form.phone.trim() : form.contactLink.trim()],
+                ['Stay type', stayTypeLabel],
+                ['Schedule', `${scheduleLabel}${customSchedule && roomExtensionHours > 0 ? ` · ${formatHours(roomExtensionHours)} extra hours` : ''}`],
                 [form.bookingType === 'daytour' ? 'Event date' : 'Stay', form.bookingType === 'daytour' ? formatLongDate(form.checkIn) : `${formatLongDate(form.checkIn)} to ${formatLongDate(form.checkOut)}`],
                 ...(form.preferredCheckInTime ? [[form.bookingType === 'daytour' ? 'Preferred arrival time' : 'Preferred check-in time', formatPreferredTime(form.preferredCheckInTime)]] : []),
                 ...(form.preferredCheckOutTime ? [[form.bookingType === 'daytour' ? 'Preferred departure time' : 'Preferred check-out time', formatPreferredTime(form.preferredCheckOutTime)]] : []),
                 ['Rooms', pickedRooms.length
                   ? pickedRooms.map(room => room.title || `Room ${room.roomNumber || room.id}`).join(', ')
                   : 'No rooms selected; assignment is optional'],
-                ['Room charges', pickedRooms.length
-                  ? roomChargeEstimate === null ? 'Rate confirmed by the resort' : `About ₱${roomChargeEstimate.toLocaleString()} (added to package fee)`
+                ['Base room total', pickedRooms.length
+                  ? roomChargeEstimate === null ? 'Rate confirmed by the resort' : `About ₱${roomChargeEstimate.toLocaleString()}`
                   : '₱0 (no rooms selected)'],
+                ...(form.bookingType === 'overnight' ? [['Custom time extension', pickedRooms.length
+                  ? roomExtensionEstimate === null ? 'Rate confirmed by the resort' : `₱${roomExtensionEstimate.toLocaleString()} (${formatHours(roomExtensionHours)} extra hours)`
+                  : '₱0 (no rooms selected)']] : []),
                 ['Meal plan', CORPORATE_MEAL_PLANS.find(plan => plan.id === form.mealPlan)?.label || 'No meals'],
                 ...(selectedPackage.id === 'flex' && form.wholePropertyRental ? [['Whole-property rental', 'Requested; availability and price to be confirmed']] : []),
               ].map(([term, value]) => <div key={term} style={{ minWidth: 0 }}><dt style={{ color: '#6b6a5c', fontSize: '11px' }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>)}
@@ -706,26 +778,44 @@ export default function CorporateBooking() {
           {selectedPackage ? (
             <>
               <h2 style={{ font: `500 30px ${SERIF}`, margin: '12px 0 5px' }}>{selectedPackage.name}</h2>
-              <div style={{ color: 'rgba(255,255,255,.7)', font: `12px ${SANS}` }}>{formatCorporateGuestRange(selectedPackage)} guests · ₱{selectedPackage.ratePerGuest.toLocaleString()} per guest</div>
+              <div style={{ color: 'rgba(255,255,255,.7)', font: `12px ${SANS}` }}>{totalGuests} guests · ₱{selectedPackage.bundleFee.toLocaleString()} flat group bundle</div>
               {form.checkIn && (form.bookingType === 'daytour' || form.checkOut) && (
-                // "Bamboo Core · 20 guests · 15 nights (Nov 22 – Dec 7, 2026)"
                 <div style={{ marginTop: '12px', background: 'rgba(255,255,255,.1)', padding: '10px 12px', font: `600 13px/1.5 ${SANS}` }}>
-                  {describeBooking({ type: 'corporate', packageName: selectedPackage.name, totalGuests, bookingType: form.bookingType, checkIn: form.checkIn, checkOut: form.bookingType === 'daytour' ? form.checkIn : form.checkOut })}
+                  {describeBooking({ type: 'corporate', packageName: selectedPackage.name, totalGuests, bookingType: form.bookingType, tourPeriod: form.tourPeriod, checkIn: form.checkIn, checkOut: form.bookingType === 'daytour' ? form.checkIn : form.checkOut })}
+                </div>
+              )}
+              {form.checkIn && (isTour || form.checkOut) && (
+                <div style={{ marginTop: '10px', color: 'rgba(255,255,255,.82)', font: `12px/1.6 ${SANS}` }}>
+                  <strong>Schedule:</strong> {scheduleLabel}
+                  {scheduleDurationHours !== null && ` · ${formatHours(scheduleDurationHours)} hours`}
+                  {customSchedule && roomExtensionHours > 0 && ` · ${formatHours(roomExtensionHours)} extra hours`}
                 </div>
               )}
               <div style={{ borderTop: '1px solid rgba(255,255,255,.2)', margin: '22px 0 10px', paddingTop: '16px', display: 'grid', gap: '6px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><span>{totalGuests} guests × ₱{selectedPackage.ratePerGuest.toLocaleString()}</span><span>₱{selectedPackage.perNightAmount.toLocaleString()}{form.bookingType === 'daytour' ? '' : ' / night'}</span></div>
-                {form.bookingType !== 'daytour' && <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><span>× {nightLabel}{form.checkOut ? '' : ' (pick check-out)'}</span></div>}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><span>Flat one-time bundle fee for the group</span><span>₱{selectedPackage.bundleFee.toLocaleString()}</span></div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px', font: `600 15px ${SANS}` }}><span>Group package total</span><span>₱{selectedPackage.totalAmount.toLocaleString()}</span></div>
-              {pickedRooms.length > 0 ? (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', marginBottom: '8px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
-                    <span>Selected room charges (estimate)</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px', font: `600 15px ${SANS}` }}><span>Group package total</span><span>₱{groupPackageTotal.toLocaleString()}</span></div>
+              {form.bookingType === 'overnight' && (
+                <div style={{ display: 'grid', gap: '8px', marginBottom: '12px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span>Base room total (estimate)</span>
                     <span>{roomChargeEstimate === null ? 'Rate confirmed by resort' : `₱${roomChargeEstimate.toLocaleString()}`}</span>
                   </div>
-                  {roomChargeEstimate !== null && <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', font: `600 13px ${SANS}` }}>
-                    <span>Package + room estimate</span><span>₱{(selectedPackage.totalAmount + roomChargeEstimate).toLocaleString()}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span>Custom time extension (+10%/hr · {formatHours(roomExtensionHours)} extra hours)</span>
+                    <span>{roomExtensionEstimate === null ? 'Rate confirmed by resort' : `₱${roomExtensionEstimate.toLocaleString()}`}</span>
+                  </div>
+                  {customSchedule && <p style={{ margin: 0, color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>Custom check-in/check-out is subject to resort availability confirmation.</p>}
+                </div>
+              )}
+              {pickedRooms.length > 0 ? (
+                <>
+                  {isTour && <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', marginBottom: '8px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
+                    <span>Selected room charges (estimate)</span>
+                    <span>{roomChargeEstimate === null ? 'Rate confirmed by resort' : `₱${roomChargeEstimate.toLocaleString()}`}</span>
+                  </div>}
+                  {roomTotalEstimate !== null && <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', font: `600 13px ${SANS}` }}>
+                    <span>Package + room estimate</span><span>₱{(groupPackageTotal + roomTotalEstimate).toLocaleString()}</span>
                   </div>}
                   <p style={{ margin: '-4px 0 14px', color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>
                     Room charges are added separately to your booking balance. The {RESERVATION_DEPOSIT_PERCENTAGE}% deposit is calculated on the group package only; the resort confirms any date-based room adjustments and meal-plan charges.
@@ -733,7 +823,7 @@ export default function CorporateBooking() {
                 </>
               ) : (
                 <p style={{ margin: '-6px 0 14px', color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>
-                  No rooms selected, so no room charge is added. Optional meal-plan prices are confirmed separately by the resort.
+                  No rooms selected, so room charges and room extension are ₱0. {customSchedule && 'The custom schedule is subject to resort availability confirmation. '}Optional meal-plan prices are confirmed separately by the resort.
                 </p>
               )}
               {isGovernment ? (
@@ -745,7 +835,7 @@ export default function CorporateBooking() {
               ) : (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#e4d4a7', font: `600 14px ${SANS}` }}><span>{RESERVATION_DEPOSIT_PERCENTAGE}% deposit</span><span>₱{depositAmount.toLocaleString()}</span></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', color: 'rgba(255,255,255,.7)', font: `12px ${SANS}` }}><span>Package balance after deposit (room charges added separately)</span><span>₱{(selectedPackage.totalAmount - depositAmount).toLocaleString()}</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', color: 'rgba(255,255,255,.7)', font: `12px ${SANS}` }}><span>Package balance after deposit (room charges added separately)</span><span>₱{(groupPackageTotal - depositAmount).toLocaleString()}</span></div>
                 </>
               )}
             </>

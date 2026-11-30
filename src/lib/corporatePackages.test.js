@@ -1,4 +1,9 @@
-import { CORPORATE_MEAL_PLANS, CORPORATE_PACKAGES, formatCorporateGuestRange, getCorporatePackage, getCorporateRoomCharge, getCorporateStayDurationError, isCorporateFeatureIncluded, isCorporateFeatureOffered } from './corporatePackages';
+import {
+  CORPORATE_MEAL_PLANS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS,
+  formatCorporateGuestRange, getCorporateExtraHours, getCorporatePackage, getCorporateRoomCharge, getCorporateRoomExtensionFee, getCorporateScheduleHours, getCorporateStayDurationError,
+  isCorporateFeatureIncluded, isCorporateFeatureOffered,
+} from './corporatePackages';
+import { getOnlinePaymentAmount } from './paymentPolicy';
 
 describe('corporate package matrix', () => {
   test('shows the Flex tier as 50+ while keeping its booking cap separate', () => {
@@ -15,14 +20,29 @@ describe('corporate package matrix', () => {
 
   test.each([
     [14, null],
-    [15, { id: 'core', ratePerGuest: 2000, totalAmount: 30000 }],
-    [29, { id: 'core', ratePerGuest: 2000, totalAmount: 58000 }],
-    [30, { id: 'grand', ratePerGuest: 2500, totalAmount: 75000 }],
-    [49, { id: 'grand', ratePerGuest: 2500, totalAmount: 122500 }],
-    [50, { id: 'flex', ratePerGuest: 3000, totalAmount: 150000 }],
+    [15, { id: 'core', bundleFee: 2000, totalAmount: 2000 }],
+    [29, { id: 'core', bundleFee: 2000, totalAmount: 2000 }],
+    [30, { id: 'grand', bundleFee: 2500, totalAmount: 2500 }],
+    [49, { id: 'grand', bundleFee: 2500, totalAmount: 2500 }],
+    [50, { id: 'flex', bundleFee: 3000, totalAmount: 3000 }],
   ])('selects the correct tier for %i guests', (guests, expected) => {
     const result = getCorporatePackage(guests);
     expect(result).toEqual(expected === null ? null : expect.objectContaining(expected));
+  });
+
+  test('keeps the bundle fee flat across guest counts and stay lengths', () => {
+    expect(getCorporatePackage(15, 1).totalAmount).toBe(2000);
+    expect(getCorporatePackage(15, 24).totalAmount).toBe(2000);
+    expect(getCorporatePackage(29, 24).totalAmount).toBe(2000);
+  });
+
+  test('calculates a 15-person Bamboo Core total, deposit, and balance from the flat fee', () => {
+    const packageDetails = getCorporatePackage(15, 1);
+    const deposit = getOnlinePaymentAmount(packageDetails.bundleFee, 'deposit');
+
+    expect(packageDetails.totalAmount).toBe(2000);
+    expect(deposit).toBe(1000);
+    expect(packageDetails.totalAmount - deposit).toBe(1000);
   });
 
   test('limits overnight group stays to 24 nights', () => {
@@ -46,6 +66,40 @@ describe('corporate package matrix', () => {
     const room = { type: 'FamilyRoom', baseCapacity: 4, price: 4600, dayTourPrice: 3600 };
     expect(getCorporateRoomCharge(room, { bookingType: 'overnight', nights: 2 })).toBe(9200);
     expect(getCorporateRoomCharge(room, { bookingType: 'daytour', nights: 1 })).toBe(3600);
+  });
+
+  test('provides the specified tour and overnight time presets', () => {
+    expect(CORPORATE_TOUR_TIME_SLOTS.day).toMatchObject({ checkIn: '08:00', checkOut: '17:00' });
+    expect(CORPORATE_TOUR_TIME_SLOTS.night).toMatchObject({ checkIn: '17:00', checkOut: '00:00' });
+    expect(CORPORATE_OVERNIGHT_TIME_SLOTS.map(({ checkIn, checkOut }) => [checkIn, checkOut])).toEqual([
+      ['11:00', '08:00'],
+      ['15:00', '12:00'],
+      ['19:00', '16:00'],
+    ]);
+  });
+
+  test('calculates only custom hours beyond the standard overnight schedule', () => {
+    expect(getCorporateScheduleHours({
+      checkIn: '2026-01-01', checkInTime: '11:00', checkOut: '2026-01-02', checkOutTime: '10:00',
+    })).toBe(23);
+    expect(getCorporateExtraHours({
+      bookingType: 'overnight', checkIn: '2026-01-01', checkInTime: '11:00', checkOut: '2026-01-02', checkOutTime: '10:00',
+    })).toBe(2);
+    expect(getCorporateExtraHours({
+      bookingType: 'overnight', checkIn: '2026-01-01', checkInTime: '11:00', checkOut: '2026-01-03', checkOutTime: '08:00',
+    })).toBe(0);
+    expect(getCorporateExtraHours({
+      bookingType: 'overnight', checkIn: '2026-01-01', checkInTime: '11:00', checkOut: '2026-01-03', checkOutTime: '10:00',
+    })).toBe(2);
+    expect(getCorporateExtraHours({
+      bookingType: 'daytour', checkIn: '2026-01-01', checkInTime: '08:00', checkOut: '2026-01-01', checkOutTime: '17:00',
+    })).toBe(0);
+  });
+
+  test('prices room time extensions at 10% per extra hour and gives no-room bookings zero', () => {
+    expect(getCorporateRoomExtensionFee(4600, 2)).toBe(920);
+    expect(getCorporateRoomExtensionFee(0, 2)).toBe(0);
+    expect(getCorporateRoomExtensionFee(4600, 0)).toBe(0);
   });
 
   test('shows all duration-specific bundles for each package tier in the comparison table', () => {

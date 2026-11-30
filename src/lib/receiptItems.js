@@ -38,8 +38,11 @@ export function getReceiptLineItems(reservation = {}) {
     const nights = Number(reservation.nights || 1);
     const rate = Number(reservation.packageRate || 0);
     const stay = nights > 1 ? ` × ${nights} nights` : '';
+    const bundleFee = Number(reservation.packageBundleFee || 0);
     booking.push({
-      label: `${reservation.packageName || 'Group package'}${guests ? ` · ${guests} guests` : ''}${rate ? ` × ₱${rate.toLocaleString()}` : ''}${stay}`,
+      label: bundleFee > 0
+        ? `${reservation.packageName || 'Group package'}${guests ? ` · ${guests} guests` : ''} · flat group bundle`
+        : `${reservation.packageName || 'Group package'}${guests ? ` · ${guests} guests` : ''}${rate ? ` × ₱${rate.toLocaleString()}` : ''}${stay}`,
       amount: money(total + discount),
     });
   } else if (reservation.cottageOnly) {

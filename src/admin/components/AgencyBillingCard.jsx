@@ -53,7 +53,7 @@ export default function AgencyBillingCard({ reservation, balance = null, t, onSa
     }
   };
 
-  const fit = perDiemFit(r.packageRate, form.perDiemRate);
+  const fit = perDiemFit(r.packagePerDiemRate ?? r.packageRate, form.perDiemRate);
   // Due date as saved on the booking (changes show after Save).
   const due = isAgencyBilled(r) ? agencyPaymentDue(r, { balance }) : null;
   const label = { display: 'grid', gap: 4, fontSize: 11, fontWeight: 600, color: t.SUBTEXT, minWidth: 0 };

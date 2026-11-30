@@ -9,14 +9,13 @@ import { buildBookingNotifications } from '../admin/lib/bookingNotifications';
 const now = new Date('2026-10-27T07:00:00Z');
 
 describe('group booking price', () => {
-  test('multiplies guests × rate per guest × nights', () => {
-    // 11/04 to 11/30 is 26 nights: 15 × ₱2,000 × 26 = ₱780,000.
+  test('uses the flat group bundle fee regardless of nights', () => {
     expect(getCorporateNights('overnight', '2026-11-04', '2026-11-30')).toBe(26);
-    expect(getCorporatePackage(15, 26)).toMatchObject({ id: 'core', perNightAmount: 30000, totalAmount: 780000, nights: 26 });
+    expect(getCorporatePackage(15, 26)).toMatchObject({ id: 'core', bundleFee: 2000, totalAmount: 2000, nights: 26 });
   });
   test('counts a day tour as one', () => {
     expect(getCorporateNights('daytour', '2026-11-04', '2026-11-04')).toBe(1);
-    expect(getCorporatePackage(15, 1).totalAmount).toBe(30000);
+    expect(getCorporatePackage(15, 1).totalAmount).toBe(2000);
   });
   test('gives 0 nights until the dates are valid', () => {
     expect(getCorporateNights('overnight', '2026-11-04', '')).toBe(0);
@@ -27,7 +26,7 @@ describe('group booking price', () => {
 describe('group bookings', () => {
   test('allow 15 to 250 guests', () => {
     expect(MAX_GROUP_GUESTS).toBe(250);
-    expect(getCorporatePackage(250)).toMatchObject({ id: 'flex', totalAmount: 750000 });
+    expect(getCorporatePackage(250)).toMatchObject({ id: 'flex', totalAmount: 3000 });
     expect(getCorporatePackage(251)).toBeNull();
     expect(getGroupGuestError(250)).toBe('');
     expect(getGroupGuestError(251)).toMatch(/up to 250/);
@@ -101,6 +100,11 @@ describe('itemized receipts', () => {
   test('show group packages as one line', () => {
     const items = getReceiptLineItems({ type: 'corporate', packageName: 'Bamboo Grand', totalGuests: 40, packageRate: 2500, nights: 2, totalAmount: 200000 });
     expect(items.booking).toEqual([{ label: 'Bamboo Grand · 40 guests × ₱2,500 × 2 nights', amount: 200000 }]);
+  });
+
+  test('labels new corporate bookings with a flat group bundle fee', () => {
+    const items = getReceiptLineItems({ type: 'corporate', packageName: 'Bamboo Core', totalGuests: 15, packageBundleFee: 2000, nights: 2, totalAmount: 2000 });
+    expect(items.booking).toEqual([{ label: 'Bamboo Core · 15 guests · flat group bundle', amount: 2000 }]);
   });
 });
 

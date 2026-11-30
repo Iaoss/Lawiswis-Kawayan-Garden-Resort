@@ -131,7 +131,7 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
         {pkg ? (
           <>
             <div style={{ fontSize: 15, fontWeight: 800, color: TEXT, marginTop: 6 }}>{pkg.name}</div>
-            <div style={{ fontSize: 12, color: MUTED }}>{guests} guests × ₱{pkg.ratePerGuest.toLocaleString()}{nights > 1 ? ` × ${nights} nights` : ''}</div>
+            <div style={{ fontSize: 12, color: MUTED }}>{guests} guests · ₱{pkg.bundleFee.toLocaleString()} flat group bundle</div>
             <div style={{ fontSize: 20, fontWeight: 800, color: ACCENT, margin: '8px 0' }}>₱{pkg.totalAmount.toLocaleString()}</div>
             <div style={{ background: CARD2, borderRadius: 10, padding: 10, fontSize: 11.5, color: TEXT }}>
               {inclusions.map(row => <div key={row.id}>✓ {row.label}</div>)}

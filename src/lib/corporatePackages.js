@@ -9,9 +9,9 @@ export const MAX_CORPORATE_STAY_NIGHTS = 24;
 export const GROUP_ADVANCE_DAYS = 7;
 
 export const CORPORATE_PACKAGES = [
-  { id: 'core', name: 'Bamboo Core', minGuests: 15, maxGuests: 29, ratePerGuest: 2000 },
-  { id: 'grand', name: 'Bamboo Grand', minGuests: 30, maxGuests: 49, ratePerGuest: 2500 },
-  { id: 'flex', name: 'Bamboo Flex', minGuests: 50, maxGuests: MAX_GROUP_GUESTS, ratePerGuest: 3000 },
+  { id: 'core', name: 'Bamboo Core', minGuests: 15, maxGuests: 29, bundleFee: 2000 },
+  { id: 'grand', name: 'Bamboo Grand', minGuests: 30, maxGuests: 49, bundleFee: 2500 },
+  { id: 'flex', name: 'Bamboo Flex', minGuests: 50, maxGuests: MAX_GROUP_GUESTS, bundleFee: 3000 },
 ];
 
 export function formatCorporateGuestRange(tier) {
@@ -24,6 +24,17 @@ export const CORPORATE_MEAL_PLANS = [
   { id: 'none', label: 'No meals' },
   { id: 'plated', label: 'Plated meals' },
   { id: 'managed-buffet', label: 'Managed buffet' },
+];
+
+export const CORPORATE_TOUR_TIME_SLOTS = {
+  day: { id: 'daytour', label: 'Day Tour · 8:00 AM – 5:00 PM', checkIn: '08:00', checkOut: '17:00' },
+  night: { id: 'nighttour', label: 'Night Tour · 5:00 PM – 12:00 MN', checkIn: '17:00', checkOut: '00:00' },
+};
+
+export const CORPORATE_OVERNIGHT_TIME_SLOTS = [
+  { id: 'morning', label: '11:00 AM – 8:00 AM next day', checkIn: '11:00', checkOut: '08:00' },
+  { id: 'afternoon', label: '3:00 PM – 12:00 NN next day', checkIn: '15:00', checkOut: '12:00' },
+  { id: 'evening', label: '7:00 PM – 4:00 PM next day', checkIn: '19:00', checkOut: '16:00' },
 ];
 
 export const CORPORATE_FEATURE_ROWS = [
@@ -81,7 +92,41 @@ export function getCorporateStayDurationError(checkIn, checkOut) {
     : '';
 }
 
-// Group price: guests × rate per guest × nights (a day tour is 1).
+export function getCorporateScheduleHours({ checkIn, checkInTime, checkOut, checkOutTime }) {
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!datePattern.test(String(checkIn)) || !datePattern.test(String(checkOut))
+    || !timePattern.test(String(checkInTime)) || !timePattern.test(String(checkOutTime))) return null;
+  const toTimestamp = (date, time) => {
+    const [year, month, day] = date.split('-').map(Number);
+    const [hours, minutes] = time.split(':').map(Number);
+    const timestamp = Date.UTC(year, month - 1, day, hours, minutes);
+    return new Date(timestamp).toISOString().slice(0, 10) === date ? timestamp : NaN;
+  };
+  const start = toTimestamp(checkIn, checkInTime);
+  const end = toTimestamp(checkOut, checkOutTime);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  return (end - start) / 3600000;
+}
+
+export function getCorporateExtraHours({ bookingType, checkIn, checkOut, checkInTime, checkOutTime }) {
+  if (bookingType !== 'overnight') return 0;
+  const nights = getCorporateNights(bookingType, checkIn, checkOut);
+  const totalHours = getCorporateScheduleHours({ checkIn, checkOut, checkInTime, checkOutTime });
+  if (nights < 1 || totalHours === null) return 0;
+  const standardHours = 21 + (nights - 1) * 24;
+  return Math.max(0, totalHours - standardHours);
+}
+
+export function getCorporateRoomExtensionFee(baseRoomTotal, extraHours) {
+  const base = Number(baseRoomTotal);
+  const hours = Number(extraHours);
+  if (!Number.isFinite(base) || base <= 0 || !Number.isFinite(hours) || hours <= 0) return 0;
+  return Math.round(base * 0.1 * hours * 100) / 100;
+}
+
+// The tier price is a one-time fee for the whole group, regardless of guests
+// or nights. The per-guest average is used only to compare with agency per diem.
 export function getCorporatePackage(totalGuests, nights = 1) {
   if (!Number.isSafeInteger(totalGuests) || totalGuests < MIN_GROUP_GUESTS || totalGuests > MAX_GROUP_GUESTS) return null;
   const tier = CORPORATE_PACKAGES.find(({ minGuests, maxGuests }) =>
@@ -91,21 +136,21 @@ export function getCorporatePackage(totalGuests, nights = 1) {
   return {
     ...tier,
     nights: stayNights,
-    perNightAmount: totalGuests * tier.ratePerGuest,
-    totalAmount: totalGuests * tier.ratePerGuest * stayNights,
+    averagePerGuestPerNight: tier.bundleFee / (totalGuests * stayNights),
+    totalAmount: tier.bundleFee,
   };
 }
 
 // Charge a selected corporate room at its own room rate, not as part of the
-// per-guest group package. One guest is enough to apply the room's base rate.
-export function getCorporateRoomCharge(room, { bookingType, nights, season }) {
+// flat group package. One guest is enough to apply the room's base rate.
+export function getCorporateRoomCharge(room, { bookingType, nights, season, tourPeriod = 'day' }) {
   return calculateBookingPrice({
     room,
     bookingType: bookingType === 'daytour' ? 'daytour' : 'overnight',
     nights,
     adults: 1,
     children: 0,
-    tourPeriod: 'day',
+    tourPeriod: tourPeriod === 'night' ? 'night' : 'day',
     season,
   }).subtotalAmount;
 }

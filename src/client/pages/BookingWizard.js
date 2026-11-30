@@ -364,7 +364,7 @@ export default function BookingWizard() {
               <button type="button" onClick={() => navigate('/corporate-booking')} style={{ ...choice(false), background: FOREST, color: '#fff', borderColor: FOREST }}>
                 <span style={{ display: 'block', color: '#e4d4a7', font: `600 11px ${SANS}`, letterSpacing: '.1em', textTransform: 'uppercase', marginBottom: 10 }}>Corporate / big group</span>
                 <strong style={{ display: 'block', font: `500 24px ${SERIF}`, marginBottom: 6 }}>{MIN_GROUP_GUESTS}–250 guests</strong>
-                <span style={{ color: 'rgba(255,255,255,.8)', font: `13px/1.6 ${SANS}` }}>Group packages priced per guest. Book at least 1 week ahead.</span>
+                <span style={{ color: 'rgba(255,255,255,.8)', font: `13px/1.6 ${SANS}` }}>Group packages have a flat one-time bundle fee for the whole group. Book at least 1 week ahead.</span>
               </button>
             </div>
           </section>

@@ -1,6 +1,10 @@
 import { adminDb, FieldValue } from '../lib/firebaseAdmin';
 import { sendReservationPendingEmail } from '../lib/email';
-import { CORPORATE_MEAL_PLANS, getCorporateNights, getCorporatePackage, getCorporateRoomCharge, getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError } from '../src/lib/corporatePackages';
+import {
+  CORPORATE_MEAL_PLANS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_TOUR_TIME_SLOTS,
+  getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomCharge, getCorporateRoomExtensionFee, getCorporateScheduleHours,
+  getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError,
+} from '../src/lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName, splitGuestName } from '../src/lib/nameValidation';
 import { getResortNow, getStayDurationError } from '../src/lib/bookingPricing';
 import { getContactDetailsError } from '../src/lib/preferredContactMethods';
@@ -64,8 +68,10 @@ export async function createCorporateReservation(body, staff = null) {
       contactLink,
       totalGuests,
       bookingType,
+      tourPeriod: requestedTourPeriod,
       checkIn,
       checkOut,
+      scheduleOption: requestedScheduleOption,
       preferredCheckInTime,
       preferredCheckOutTime,
       accommodationInterest,
@@ -117,6 +123,8 @@ export async function createCorporateReservation(body, staff = null) {
       || (phone !== undefined && typeof phone !== 'string')
       || !Number.isSafeInteger(totalGuests) || !getCorporatePackage(totalGuests)
       || !['daytour', 'overnight'].includes(bookingType)
+      || (requestedTourPeriod !== undefined && !['day', 'night'].includes(requestedTourPeriod))
+      || (requestedScheduleOption !== undefined && typeof requestedScheduleOption !== 'string')
       || typeof checkIn !== 'string' || typeof checkOut !== 'string'
       || !validPreferredTime(preferredCheckInTime) || !validPreferredTime(preferredCheckOutTime)
       || (notes !== undefined && (typeof notes !== 'string' || notes.length > 1000))
@@ -142,12 +150,70 @@ export async function createCorporateReservation(body, staff = null) {
     const checkInDate = new Date(`${checkIn}T00:00:00`);
     const checkOutDate = new Date(`${checkOut}T00:00:00`);
     const isDayTour = bookingType === 'daytour';
+    const tourPeriod = isDayTour && requestedTourPeriod === 'night' ? 'night' : 'day';
     if (!datePattern.test(checkIn) || !datePattern.test(checkOut)
       || Number.isNaN(checkInDate.getTime()) || Number.isNaN(checkOutDate.getTime())
       || dateKey(checkInDate) !== checkIn || dateKey(checkOutDate) !== checkOut
       || (isDayTour ? checkOut !== checkIn : checkOut <= checkIn)) {
       return reply(400, { error: 'Choose a valid event date or check-in and check-out dates.' });
     }
+
+    let normalizedScheduleOption;
+    let normalizedCheckInTime;
+    let normalizedCheckOutTime;
+    if (isDayTour) {
+      const tourSchedule = CORPORATE_TOUR_TIME_SLOTS[tourPeriod];
+      normalizedScheduleOption = tourPeriod;
+      normalizedCheckInTime = tourSchedule.checkIn;
+      normalizedCheckOutTime = tourSchedule.checkOut;
+      if (requestedScheduleOption && requestedScheduleOption !== tourPeriod) {
+        return reply(400, { error: 'Choose a valid time block for the selected tour.' });
+      }
+      if ((preferredCheckInTime && preferredCheckInTime !== normalizedCheckInTime)
+        || (preferredCheckOutTime && preferredCheckOutTime !== normalizedCheckOutTime)) {
+        return reply(400, { error: 'Day and night tours use their standard time blocks.' });
+      }
+    } else {
+      const preset = CORPORATE_OVERNIGHT_TIME_SLOTS.find(slot => slot.id === requestedScheduleOption)
+        || (!requestedScheduleOption && CORPORATE_OVERNIGHT_TIME_SLOTS.find(slot => (
+          slot.checkIn === preferredCheckInTime && slot.checkOut === preferredCheckOutTime
+        )));
+      const custom = requestedScheduleOption === 'custom'
+        || (!requestedScheduleOption && Boolean(preferredCheckInTime || preferredCheckOutTime) && !preset);
+      if (requestedScheduleOption && requestedScheduleOption !== 'custom' && !preset) {
+        return reply(400, { error: 'Choose a valid overnight time block.' });
+      }
+      if (custom) {
+        if (!preferredCheckInTime || !preferredCheckOutTime) {
+          return reply(400, { error: 'Choose both a custom check-in and check-out time.' });
+        }
+        normalizedScheduleOption = 'custom';
+        normalizedCheckInTime = preferredCheckInTime;
+        normalizedCheckOutTime = preferredCheckOutTime;
+      } else {
+        const standard = preset || CORPORATE_OVERNIGHT_TIME_SLOTS[0];
+        if ((preferredCheckInTime && preferredCheckInTime !== standard.checkIn)
+          || (preferredCheckOutTime && preferredCheckOutTime !== standard.checkOut)) {
+          return reply(400, { error: 'The selected overnight time block does not match its times.' });
+        }
+        normalizedScheduleOption = standard.id;
+        normalizedCheckInTime = standard.checkIn;
+        normalizedCheckOutTime = standard.checkOut;
+      }
+    }
+    const totalStayHours = getCorporateScheduleHours({
+      checkIn,
+      checkInTime: normalizedCheckInTime,
+      checkOut: isDayTour ? checkIn : checkOut,
+      checkOutTime: normalizedCheckOutTime,
+    });
+    const roomExtensionHours = getCorporateExtraHours({
+      bookingType,
+      checkIn,
+      checkInTime: normalizedCheckInTime,
+      checkOut,
+      checkOutTime: normalizedCheckOutTime,
+    });
 
     const stayError = isDayTour ? '' : getCorporateStayDurationError(checkIn, checkOut) || getStayDurationError(checkIn, checkOut);
     if (stayError) return reply(400, { error: stayError });
@@ -163,7 +229,7 @@ export async function createCorporateReservation(body, staff = null) {
     const noticeError = staff ? '' : getGroupAdvanceNoticeError(checkIn);
     if (noticeError) return reply(400, { error: noticeError, code: 'GROUP_ADVANCE_NOTICE' });
 
-    // Priced per night: guests × rate per guest × nights (day tour = 1).
+    // The selected tier is a one-time flat fee for the whole group.
     const nights = getCorporateNights(bookingType, checkIn, checkOut);
     if (nights < 1) return reply(400, { error: 'Choose a check-out date after check-in.' });
     const packageDetails = getCorporatePackage(totalGuests, nights);
@@ -193,7 +259,8 @@ export async function createCorporateReservation(body, staff = null) {
       companyName: String(companyName || '').trim() || (isFamily ? `${contactLastName} family` : ''),
       packageId: packageDetails.id,
       packageName: packageDetails.name,
-      packageRate: packageDetails.ratePerGuest,
+      packageBundleFee: packageDetails.bundleFee,
+      packagePerDiemRate: packageDetails.averagePerGuestPerNight,
       roomNumber: packageDetails.name,
       roomType: 'Corporate / Big Group Booking',
       guestName: normalizedGuestName,
@@ -206,8 +273,13 @@ export async function createCorporateReservation(body, staff = null) {
       contactLink: preferredContactMethod === 'Facebook Messenger' ? String(contactLink).trim() : '',
       checkIn,
       checkOut,
-      preferredCheckInTime: preferredCheckInTime || '',
-      preferredCheckOutTime: preferredCheckOutTime || '',
+      scheduleOption: normalizedScheduleOption,
+      tourPeriod,
+      totalStayHours,
+      roomExtensionHours,
+      roomExtensionFee: 0,
+      preferredCheckInTime: normalizedCheckInTime,
+      preferredCheckOutTime: normalizedCheckOutTime,
       checkInTime: isDayTour ? 'Flexible day-tour arrival' : 'Flexible check-in',
       checkOutTime: isDayTour ? 'Flexible day-tour departure' : 'Flexible check-out',
       adults: totalGuests,
@@ -276,6 +348,7 @@ export async function createCorporateReservation(body, staff = null) {
               bookingType: bookingType === 'daytour' ? 'daytour' : 'overnight',
               nights,
               season: { periods: seasonPeriods, checkIn, checkOut },
+              tourPeriod,
             });
             return {
               id: `corporate-room-${roomId}`,
@@ -286,6 +359,17 @@ export async function createCorporateReservation(body, staff = null) {
               addedAt: new Date().toISOString(),
             };
           });
+          const baseRoomTotal = roomChargeItems.reduce((sum, item) => sum + item.amount, 0);
+          const roomExtensionFee = getCorporateRoomExtensionFee(baseRoomTotal, roomExtensionHours);
+          if (roomExtensionFee > 0) {
+            roomChargeItems.push({
+              id: 'corporate-room-time-extension',
+              kind: 'corporate-time-extension',
+              description: `Custom schedule extension · ${roomExtensionHours} extra hours at 10% per hour`,
+              amount: roomExtensionFee,
+              addedAt: new Date().toISOString(),
+            });
+          }
           const extraCharges = roomChargeItems.reduce((sum, item) => sum + item.amount, 0);
           const groupName = reservation.companyName || normalizedGuestName;
           const assignedRooms = picked.map(({ roomId, room, blockRef }) => ({
@@ -300,6 +384,7 @@ export async function createCorporateReservation(body, staff = null) {
           transaction.create(reservationRef, {
             ...reservation,
             extraCharges,
+            roomExtensionFee,
             extraChargeItems: roomChargeItems,
             assignedRooms,
             assignedRoomCount: assignedRooms.length,
@@ -329,10 +414,11 @@ export async function createCorporateReservation(body, staff = null) {
             notes: `Room for the ${groupName} group (booking #${reservationRef.id.slice(0, 8).toUpperCase()}).`,
             createdAt: FieldValue.serverTimestamp(),
           }));
-          return { extraCharges, extraChargeItems: roomChargeItems, assignedRooms };
+          return { extraCharges, extraChargeItems: roomChargeItems, assignedRooms, roomExtensionFee };
         });
         if (assigned) {
           reservation.extraCharges = assigned.extraCharges;
+          reservation.roomExtensionFee = assigned.roomExtensionFee;
           reservation.extraChargeItems = assigned.extraChargeItems;
           reservation.assignedRooms = assigned.assignedRooms;
         }
@@ -350,6 +436,9 @@ export async function createCorporateReservation(body, staff = null) {
       url: '/admin/reservations',
     });
 
+    const baseRoomCharges = (reservation.extraChargeItems || [])
+      .filter(item => item.kind === 'corporate-room')
+      .reduce((sum, item) => sum + item.amount, 0);
     try {
       if (cleanEmail) await sendReservationPendingEmail({
         guestName: normalizedGuestName,
@@ -361,11 +450,13 @@ export async function createCorporateReservation(body, staff = null) {
         totalAmount: reservation.totalAmount + reservation.extraCharges,
         nights,
         paymentMethod: isGovernment ? 'agency' : staff ? 'cash' : 'online',
-        preferredCheckInTime,
-        preferredCheckOutTime,
+        preferredCheckInTime: normalizedCheckInTime,
+        preferredCheckOutTime: normalizedCheckOutTime,
         selectedRooms: (reservation.assignedRooms || []).map(room => room.roomNumber),
         packageAmount: reservation.totalAmount,
-        roomCharges: reservation.extraCharges,
+        roomCharges: baseRoomCharges,
+        roomExtensionHours: reservation.roomExtensionHours,
+        roomExtensionFee: reservation.roomExtensionFee,
         mealPlan: reservation.mealPlanLabel,
         wholePropertyRental: reservation.wholePropertyRental,
       }, reservationRef.id.slice(0, 8).toUpperCase());
@@ -378,6 +469,9 @@ export async function createCorporateReservation(body, staff = null) {
       totalAmount: reservation.totalAmount + reservation.extraCharges,
       packageAmount: reservation.totalAmount,
       roomCharges: reservation.extraCharges,
+      baseRoomCharges,
+      roomExtensionHours: reservation.roomExtensionHours,
+      roomExtensionFee: reservation.roomExtensionFee,
       mealPlan: selectedMealPlan,
       wholePropertyRental: reservation.wholePropertyRental,
       packageName: packageDetails.name,
