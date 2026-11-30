@@ -325,6 +325,8 @@ export default function BookRoom() {
     ? { adults: Number(form.dayVisitorAdults), children: Number(form.dayVisitorChildren), tourPeriod: form.dayVisitorPeriod }
     : null), [form.bookingType, form.hasDayVisitors, form.dayVisitorAdults, form.dayVisitorChildren, form.dayVisitorPeriod]);
   const visitorRate = getSwimmingRate(form.dayVisitorPeriod);
+  const extraGuestRate = form.bookingType === 'overnight' ? 800 : getSwimmingRate(form.tourPeriod).adult;
+  const extraGuestRateUnit = form.bookingType === 'overnight' || form.tourPeriod === 'night' ? 'night' : 'day';
   // Arriving after 9:00 PM adds 10% of the room rate.
   const lateArrivalChosen = form.bookingType === 'overnight'
     && Boolean(OVERNIGHT_TIME_SLOTS.find(slot => slot.id === form.overnightTimeSlot)?.lateArrival);
@@ -1269,9 +1271,6 @@ export default function BookRoom() {
                 </div>
                 <div>
                   <label htmlFor="booking-type" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Booking Type</label>
-                  {/* Picking Day tour / Night tour also sets the Swimming Tour below.
-                      Changing the Swimming Tour by hand updates this to match, since
-                      both read the same booking type + tour period. */}
                   <select id="booking-type"
                     value={form.bookingType === 'daytour' ? (form.tourPeriod === 'night' ? 'night' : 'day') : 'overnight'}
                     onChange={e => changeBookingType(e.target.value)}
@@ -1311,24 +1310,14 @@ export default function BookRoom() {
                     {form.tourPeriod === 'night' ? NIGHTTOUR_TIME_SLOT.label : DAYTOUR_TIME_SLOT.label}
                   </div>
                 )}
-                {form.bookingType === 'daytour' && (
-                  <div>
-                    <label htmlFor="tour-period" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Swimming Tour</label>
-                    <select id="tour-period" value={form.tourPeriod} onChange={e => setForm(previous => ({ ...previous, tourPeriod: e.target.value }))}
-                      style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '11px 14px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none', boxSizing: 'border-box' }}>
-                      <option value="day" disabled={dayTourClosed}>Day swimming (8:00 AM–5:00 PM){dayTourClosed ? ' — closed for today' : ''}</option>
-                      <option value="night" disabled={nightTourClosed}>Night swimming (5:00 PM–10:00 PM){nightTourClosed ? ' — closed for today' : ''}</option>
-                    </select>
-                  </div>
-                )}
                 {tourCutoffError && (
                   <div role="alert" style={{ gridColumn: '1 / -1', background: '#fef2f2', color: '#991b1b', padding: '12px', borderRadius: '8px', fontSize: '12px' }}>
                     {tourCutoffError}
                   </div>
                 )}
                 {[
-                  { key: 'adults', label: 'Adults', min: 1, rate: 800 },
-                  { key: 'children', label: 'Children (under 10)', min: 0, rate: 800 },
+                  { key: 'adults', label: 'Adults', min: 1, rate: extraGuestRate },
+                  { key: 'children', label: 'Children (under 10)', min: 0, rate: extraGuestRate },
                 ].map(guestType => {
                   const count = Number(form[guestType.key]);
                   return (
@@ -1343,7 +1332,7 @@ export default function BookRoom() {
                           style={{ width: '38px', height: '40px', border: '1px solid #e5e7eb', borderRadius: '9px', background: '#fff', color: DARK, fontSize: '20px', cursor: 'pointer' }}>+</button>
                       </div>
                       <div style={{ color: '#6b7280', fontSize: '10px', lineHeight: 1.6, marginTop: '6px' }}>
-                        Base capacity: {baseCapacity} guests · Extra {guestType.key === 'adults' ? 'adult' : 'child'}: ₱{guestType.rate.toLocaleString()} / person / night
+                        Base capacity: {baseCapacity} guests · Extra {guestType.key === 'adults' ? 'adult' : 'child'}: ₱{guestType.rate.toLocaleString()} / person / {extraGuestRateUnit}
                         {roomCapacity && <span> · Maximum: {roomCapacity.maxAdults} adults, {roomCapacity.maxChildren} children, {roomCapacity.maxGuests} guests total</span>}
                       </div>
                     </div>
