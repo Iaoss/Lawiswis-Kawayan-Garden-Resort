@@ -299,8 +299,14 @@ export default function Settings() {
             <SettingRow t={t} icon="ti-bell" label="Bell notifications" desc="Show alerts for new bookings, payments and messages">
               <Toggle t={t} value={local.notifications} onChange={v => set('notifications', v)} />
             </SettingRow>
-            <SettingRow t={t} icon="ti-volume" label="Sound alerts" desc="A soft chime for new notifications and a click when switching dark / light mode" last>
-              <Toggle t={t} value={local.soundAlerts} onChange={v => { set('soundAlerts', v); if (v) playSoundPreview(); }} />
+            <SettingRow t={t} icon="ti-volume" label="Sound alerts" desc="In-app chime; background sound follows your phone’s notification settings" last>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button type="button" onClick={playSoundPreview}
+                  style={{ padding: '7px 10px', border: `1px solid ${t.BORDER}`, borderRadius: 9, background: t.CARD, color: t.TEXT, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  Test sound
+                </button>
+                <Toggle t={t} value={local.soundAlerts} onChange={v => { setLive('soundAlerts', v); if (v) playSoundPreview(); }} />
+              </div>
             </SettingRow>
           </Section>
         )}

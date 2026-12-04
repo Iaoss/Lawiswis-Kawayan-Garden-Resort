@@ -278,13 +278,23 @@ export default async function handler(req, res) {
     });
     if (!result.alreadySaved) {
       if (staff.role !== 'housekeeper' && status === 'cleaning') {
-        await sendStaffPush({
-          roles: ['housekeeper'],
-          ...(!notifyAllHousekeepers ? { userIds: [selectedHousekeeper.uid] } : {}),
-          title: `Room ${result.roomNumber} needs cleaning`,
-          body: 'Please clean and inspect this room, then mark it Available.',
-          url: '/housekeeper/housekeeping',
-        });
+        const title = `Room ${result.roomNumber} needs cleaning`;
+        const bodyText = 'Please clean and inspect this room, then mark it Available.';
+        await Promise.all([
+          sendStaffPush({
+            roles: ['housekeeper'],
+            ...(!notifyAllHousekeepers ? { userIds: [selectedHousekeeper.uid] } : {}),
+            title,
+            body: bodyText,
+            url: '/housekeeper/housekeeping',
+          }),
+          sendStaffPush({
+            roles: ['admin', 'receptionist'],
+            title,
+            body: bodyText,
+            url: '/admin/housekeeping',
+          }),
+        ]);
       }
       await logActivity(staff, {
         action: 'room_status_changed',

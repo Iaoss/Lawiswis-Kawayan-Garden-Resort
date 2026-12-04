@@ -38,7 +38,7 @@ export function formatClockLabel(value, fallback = '2:00 PM') {
 
 export function roomNotReadyNotifications(rooms, reservations, { todayKey, prefix = '/admin', now = Date.now() } = {}) {
   return getRoomsNotReadyForArrivals(rooms, reservations, todayKey).map(({ room, arrivals, first }) => ({
-    id: `room-not-ready_${room.id}_${todayKey}`,
+    id: `room-not-ready_${room.id}_${todayKey}_${timestampMillis(room.statusUpdatedAt) || 'legacy'}`,
     roomId: room.id,
     icon: 'ti-bucket-droplet',
     badge: 'Room Not Ready',

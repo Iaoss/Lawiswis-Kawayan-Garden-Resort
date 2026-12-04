@@ -20,6 +20,17 @@ test('only rooms still being cleaned with a guest arriving today', () => {
   expect(note.details).toMatch(/Ana checks in at 3:00 PM/);
 });
 
+test('a same-day room alert is new when its status changes', () => {
+  const [first] = roomNotReadyNotifications([
+    { ...rooms[0], statusUpdatedAt: { seconds: 100 } },
+  ], reservations, { todayKey: '2026-11-06' });
+  const [updated] = roomNotReadyNotifications([
+    { ...rooms[0], statusUpdatedAt: { seconds: 200 } },
+  ], reservations, { todayKey: '2026-11-06' });
+
+  expect(first.id).not.toBe(updated.id);
+});
+
 test('creates a new notification when a room is assigned for cleaning', () => {
   const [notification] = roomCleaningNotifications([
     { id: 'a', roomNumber: '1', status: 'cleaning', statusUpdatedAt: { seconds: 100 }, assignedHousekeeperName: 'Alex' },

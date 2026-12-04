@@ -282,12 +282,11 @@ export default function NotificationBell({ dark, accent, soundAlerts, prefix = '
   // Arm Web Audio on the first user gesture so the next alert can chime on
   // mobile browsers, which block audio until the page has been interacted with.
   useEffect(() => {
+    const events = ['pointerdown', 'touchend', 'keydown'];
     const unlock = () => unlockUiSounds();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+    events.forEach(event => window.addEventListener(event, unlock, { passive: true }));
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      events.forEach(event => window.removeEventListener(event, unlock));
     };
   }, []);
 

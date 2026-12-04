@@ -805,6 +805,10 @@
   .housekeeping-room-copy { gap: 12px; padding: 18px; }
   .housekeeping-icon-button { width: 44px; height: 44px; }
   .housekeeping-housekeeper-menu {
+    box-sizing: border-box;
+    right: auto;
+    left: 0;
+    width: min(310px, calc(100vw - 48px));
     max-height: calc(100vh - 180px);
     max-height: min(320px, calc(100dvh - 180px));
     overscroll-behavior: contain;

@@ -257,6 +257,11 @@ test('a broadcast cleaning request notifies every housekeeper with an active dev
     roles: ['housekeeper'],
     title: 'Room Ground 1 needs cleaning',
   }));
+  expect(sendStaffPush).toHaveBeenCalledWith(expect.objectContaining({
+    roles: ['admin', 'receptionist'],
+    title: 'Room Ground 1 needs cleaning',
+    url: '/admin/housekeeping',
+  }));
   expect(sendStaffPush.mock.calls[0][0]).not.toHaveProperty('userIds');
 });
 
