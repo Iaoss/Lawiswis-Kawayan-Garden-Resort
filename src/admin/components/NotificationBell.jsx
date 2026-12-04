@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { playNotificationSound } from '../lib/uiSounds';
+import { playNotificationSound, unlockUiSounds } from '../lib/uiSounds';
 import { Timestamp, collection, query, where } from 'firebase/firestore';
 import { db } from '../../firebase/firebase';
 import NotificationButton from '../../components/ui/notification-button';
@@ -14,7 +14,7 @@ import {
   buildChatNotifications,
   buildPaymentNotifications,
 } from '../lib/bookingNotifications';
-import { roomNotReadyNotifications } from '../lib/roomReadiness';
+import { roomCleaningNotifications, roomNotReadyNotifications } from '../lib/roomReadiness';
 import { manilaDateKey } from '../../lib/reservationStatus';
 import { subscribeCollection, subscribeLive } from '../lib/liveCollection';
 
@@ -279,6 +279,18 @@ export default function NotificationBell({ dark, accent, soundAlerts, prefix = '
   const knownRef = useRef(new Set());
   const dotRef = useRef(new Set());
 
+  // Arm Web Audio on the first user gesture so the next alert can chime on
+  // mobile browsers, which block audio until the page has been interacted with.
+  useEffect(() => {
+    const unlock = () => unlockUiSounds();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
   // Keeps "5 min ago" labels and the 7-day window current.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -294,17 +306,19 @@ export default function NotificationBell({ dark, accent, soundAlerts, prefix = '
   const payments = usePaymentFeed();
   const capacityItems = useCapacityAlerts(prefix);
   const { conversations, unreadSince } = useUnreadChats();
-  const notifications = useMemo(
-    () => [
-      ...roomNotReadyNotifications(rooms, reservations, { todayKey: manilaDateKey(new Date(now)), prefix, now }),
+  const notifications = useMemo(() => {
+    const notReadyRooms = roomNotReadyNotifications(rooms, reservations, { todayKey: manilaDateKey(new Date(now)), prefix, now });
+    const roomsWithArrivals = new Set(notReadyRooms.map(item => item.roomId));
+    return [
+      ...notReadyRooms,
+      ...roomCleaningNotifications(rooms, { prefix, now }).filter(item => !roomsWithArrivals.has(item.roomId)),
       ...buildBookingNotifications(reservations, { prefix, now }),
       ...buildPaymentNotifications(payments, { prefix, now }),
       ...buildChatNotifications(conversations, unreadSince, { prefix }),
       ...capacityItems,
       ...messageItems,
-    ].sort((a, b) => (b.timeMs || 0) - (a.timeMs || 0)),
-    [reservations, rooms, prefix, now, messageItems, payments, conversations, unreadSince, capacityItems],
-  );
+    ].sort((a, b) => (b.timeMs || 0) - (a.timeMs || 0));
+  }, [reservations, rooms, prefix, now, messageItems, payments, conversations, unreadSince, capacityItems]);
   const unread = notifications.filter(n => !readIds.includes(n.id)).length;
 
   // Chime only for items that arrive after the first full load and haven't

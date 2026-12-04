@@ -778,10 +778,42 @@
 @media (max-width: 540px) {
   .housekeeping-page { padding: 16px 12px; }
   .housekeeping-header { display: block; }
-  .housekeeping-connection { width: fit-content; margin-top: 12px; }
-  .housekeeping-header h1 { font-size: 20px; }
-  .housekeeping-filters { margin-right: -12px; padding-right: 12px; }
-  .housekeeping-type-filter { margin-left: 0; }
+  .housekeeping-connection {
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 12px;
+    white-space: normal;
+  }
+  .housekeeping-header h1 { font-size: clamp(18px, 5vw, 20px); }
+  .housekeeping-filters {
+    margin-right: -12px;
+    padding-right: 12px;
+    scroll-padding-inline: 12px;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .housekeeping-filter { min-height: 44px; flex: 0 0 auto; }
+  .housekeeping-type-filter { flex: 0 0 auto; margin-left: 0; }
+  .housekeeping-grid { gap: 10px; }
+  .housekeeping-card {
+    max-width: 420px;
+    min-height: 260px;
+    aspect-ratio: 1.35;
+    border-radius: 18px;
+  }
+  .housekeeping-room-copy { gap: 12px; padding: 18px; }
+  .housekeeping-icon-button { width: 44px; height: 44px; }
+  .housekeeping-housekeeper-menu {
+    max-height: calc(100vh - 180px);
+    max-height: min(320px, calc(100dvh - 180px));
+    overscroll-behavior: contain;
+  }
   .housekeeping-reports-heading { display: block; }
   .housekeeping-report-filters { margin-top: 10px; }
+  .housekeeping-report-filters .housekeeping-filter { min-height: 40px; }
+  .housekeeping-report-card-top { flex-wrap: wrap; }
+  .housekeeping-report-card-top > div:first-child { min-width: 0; }
+  .housekeeping-report-card-top h3 { overflow-wrap: anywhere; }
+  .housekeeping-resolve-button { width: 100%; }
 }

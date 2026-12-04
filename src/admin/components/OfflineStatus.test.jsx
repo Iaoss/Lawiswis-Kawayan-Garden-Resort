@@ -7,6 +7,7 @@ let mockListener;
 const mockDismissItem = jest.fn();
 const mockFlushOutbox = jest.fn();
 const mockRetryItem = jest.fn();
+const mockHasSavedOfflineReservation = jest.fn(() => false);
 
 jest.mock('../../firebase/firebase', () => ({ auth: { currentUser: { uid: 'staff-1' } } }));
 jest.mock('../lib/staffApi', () => ({ sendStaffRequest: jest.fn() }));
@@ -14,6 +15,7 @@ jest.mock('../lib/offlineOutbox', () => ({
   dismissItem: (...args) => mockDismissItem(...args),
   flushOutbox: (...args) => mockFlushOutbox(...args),
   getOutbox: () => mockItems,
+  hasSavedOfflineReservation: (...args) => mockHasSavedOfflineReservation(...args),
   retryItem: id => {
     mockRetryItem(id);
     mockItems = mockItems.map(item => item.id === id ? { ...item, status: 'pending', error: '' } : item);
@@ -40,6 +42,7 @@ beforeEach(() => {
   mockListener = null;
   mockDismissItem.mockReset();
   mockRetryItem.mockReset();
+  mockHasSavedOfflineReservation.mockReset().mockReturnValue(false);
   mockFlushOutbox.mockReset().mockImplementation(async () => {
     mockItems = [];
     mockListener?.(mockItems);
@@ -64,4 +67,21 @@ test('does not blindly retry a rejected clean request after the room state chang
   render(<OfflineStatus />);
   expect(screen.getByText(/room state changed/i)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry sync' })).not.toBeInTheDocument();
+});
+
+test('clarifies when a failed queued action belongs to a walk-in that was saved', () => {
+  mockItems[0] = {
+    ...mockItems[0],
+    path: 'staff-billing',
+    body: { action: 'record-payment', reservationId: 'offline-walk-in' },
+    label: 'Payment ₱500 (cash)',
+    error: 'Payment exceeds the balance.',
+  };
+  mockHasSavedOfflineReservation.mockReturnValue(true);
+
+  render(<OfflineStatus />);
+
+  expect(screen.getByText(/Needs attention: Payment ₱500/)).toBeInTheDocument();
+  expect(screen.getByText(/The walk-in booking was saved; only this change was not recorded/)).toBeInTheDocument();
+  expect(screen.queryByText(/Not saved: Payment/)).not.toBeInTheDocument();
 });

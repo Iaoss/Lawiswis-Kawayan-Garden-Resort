@@ -4,6 +4,13 @@
 const NOT_READY = ['cleaning', 'maintenance'];
 const ARRIVING = ['pending', 'confirmed'];
 
+const timestampMillis = value => {
+  if (typeof value?.toMillis === 'function') return value.toMillis();
+  if (typeof value?.seconds === 'number') return value.seconds * 1000;
+  const parsed = new Date(value || 0).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
 export function getRoomsNotReadyForArrivals(rooms = [], reservations = [], todayKey) {
   const arrivalsByRoom = new Map();
   reservations.forEach(r => {
@@ -32,6 +39,7 @@ export function formatClockLabel(value, fallback = '2:00 PM') {
 export function roomNotReadyNotifications(rooms, reservations, { todayKey, prefix = '/admin', now = Date.now() } = {}) {
   return getRoomsNotReadyForArrivals(rooms, reservations, todayKey).map(({ room, arrivals, first }) => ({
     id: `room-not-ready_${room.id}_${todayKey}`,
+    roomId: room.id,
     icon: 'ti-bucket-droplet',
     badge: 'Room Not Ready',
     message: `Room ${room.roomNumber || ''} is still ${String(room.status).toLowerCase()} · guest arriving today`,
@@ -39,4 +47,24 @@ export function roomNotReadyNotifications(rooms, reservations, { todayKey, prefi
     timeMs: now,
     path: `${prefix}/rooms`,
   }));
+}
+
+export function roomCleaningNotifications(rooms = [], { prefix = '/admin', now = Date.now() } = {}) {
+  return rooms
+    .filter(room => String(room.status || '').toLowerCase() === 'cleaning')
+    .map(room => {
+      const updatedAt = timestampMillis(room.statusUpdatedAt);
+      return {
+        id: `room-needs-cleaning_${room.id}_${updatedAt || 'legacy'}`,
+        roomId: room.id,
+        icon: 'ti-bucket-droplet',
+        badge: 'Needs Cleaning',
+        message: `Room ${room.roomNumber || ''} needs cleaning`,
+        details: room.assignedHousekeeperName
+          ? `Assigned to ${room.assignedHousekeeperName}.`
+          : 'Waiting for a housekeeper to take this room.',
+        timeMs: updatedAt || now,
+        path: `${prefix}/housekeeping`,
+      };
+    });
 }

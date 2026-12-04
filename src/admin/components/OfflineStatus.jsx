@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { dismissItem, flushOutbox, getOutbox, retryItem, subscribeOutbox } from '../lib/offlineOutbox';
+import { dismissItem, flushOutbox, getOutbox, hasSavedOfflineReservation, retryItem, subscribeOutbox } from '../lib/offlineOutbox';
 import { sendStaffRequest } from '../lib/staffApi';
 import { auth } from '../../firebase/firebase';
 
@@ -123,9 +123,11 @@ export default function OfflineStatus({ dark = false }) {
       )}
       {failed.map(item => (
         <div key={item.id} style={red}>
-          <strong><i className="ti ti-alert-triangle" aria-hidden="true" /> Not saved: {item.label}</strong> (made {timeLabel(Date.parse(item.createdAt))} while offline).{' '}
+          <strong><i className="ti ti-alert-triangle" aria-hidden="true" /> {hasSavedOfflineReservation(item) ? 'Needs attention' : 'Not saved'}: {item.label}</strong> (made {timeLabel(Date.parse(item.createdAt))} while offline).{' '}
           {item.error}{' '}
-          {item.path === 'housekeeping'
+          {hasSavedOfflineReservation(item)
+            ? 'The walk-in booking was saved; only this change was not recorded. Review the booking and record this change there if still needed. '
+            : item.path === 'housekeeping'
             ? Number(item.errorStatus) === 409 || /only an available room can be sent for cleaning/i.test(item.error || '')
               ? 'The server rejected this request because the room state changed. Check its current status and create a fresh request only if it still needs cleaning. '
               : <>

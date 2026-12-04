@@ -1,4 +1,4 @@
-import { enqueue, flushOutbox, getOutbox, isQueueable, OFFLINE_PREFIX, retryItem } from './offlineOutbox';
+import { enqueue, flushOutbox, getOutbox, hasSavedOfflineReservation, isQueueable, OFFLINE_PREFIX, retryItem } from './offlineOutbox';
 
 beforeEach(() => window.localStorage.clear());
 
@@ -28,6 +28,20 @@ describe('offline outbox', () => {
     expect(sent[1].reservationId).toBe('REAL123');
     expect(sent.every(body => body.offlineRequestId)).toBe(true);
     expect(getOutbox()).toEqual([]);
+  });
+
+  it('recognizes a failed follow-up action after its offline walk-in was saved', async () => {
+    const walkIn = enqueue('staff-billing', { action: 'create-walk-in', booking: {} });
+    enqueue('staff-billing', { action: 'record-payment', reservationId: `${OFFLINE_PREFIX}${walkIn.id}`, amount: 500 });
+
+    await flushOutbox(async (path, body) => {
+      if (body.action === 'create-walk-in') return { reservationId: 'REAL123' };
+      throw Object.assign(new Error('Payment exceeds the balance.'), { status: 409 });
+    });
+
+    const [failedPayment] = getOutbox();
+    expect(failedPayment).toMatchObject({ status: 'failed', body: { action: 'record-payment' } });
+    expect(hasSavedOfflineReservation(failedPayment)).toBe(true);
   });
 
   it('keeps changes for later when the connection drops, and flags ones the server refuses', async () => {

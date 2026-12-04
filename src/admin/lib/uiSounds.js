@@ -18,6 +18,10 @@ function audio() {
   }
 }
 
+export function unlockUiSounds() {
+  audio();
+}
+
 // One soft note: a quick fade-in, then a long gentle fade-out.
 function note(ctx, { frequency, start = 0, length = 0.35, volume = 0.08, type = 'sine' }) {
   const t = ctx.currentTime + start;

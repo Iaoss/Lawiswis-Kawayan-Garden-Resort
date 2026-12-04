@@ -117,6 +117,7 @@ async function setStatus({ transaction, reservationRef, reservation, staff, stat
 
   const roomRef = reservation.roomId ? adminDb.collection('rooms').doc(reservation.roomId) : null;
   const roomSnap = roomRef ? await transaction.get(roomRef) : null;
+  const room = roomSnap?.exists ? roomSnap.data() || {} : {};
 
   const updates = {
     status,
@@ -160,7 +161,11 @@ async function setStatus({ transaction, reservationRef, reservation, staff, stat
   // Closing out a no-show (never checked in) leaves a vacant room as it is.
   const noShowClose = status === 'checked-out' && current !== 'checked-in' && roomSnap?.data()?.status !== 'occupied';
   if (roomSnap?.exists && ROOM_STATUS_AFTER[status] && !noShowClose) {
-    transaction.update(roomRef, { status: ROOM_STATUS_AFTER[status] });
+    const hasOpenMaintenanceReports = Array.isArray(room.openMaintenanceReportIds) && room.openMaintenanceReportIds.length > 0;
+    const roomStatus = status === 'checked-out' && hasOpenMaintenanceReports
+      ? 'maintenance'
+      : ROOM_STATUS_AFTER[status];
+    transaction.update(roomRef, { status: roomStatus });
   }
   return { status, previousStatus: current, overstayMinutes: overstay?.minutes || 0 };
 }

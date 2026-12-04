@@ -96,50 +96,93 @@ test('confirms the cleaning-to-available update', async () => {
   });
 });
 
-test('housekeepers only see rooms needing attention without staff filters', () => {
+test('housekeepers can browse every room and report an issue outside their assignment', async () => {
   mockRooms = [
-    { ...mockRoom, status: 'cleaning' },
+    { ...mockRoom, status: 'cleaning', assignedHousekeeperUid: 'another-housekeeper', assignedHousekeeperName: 'Another Housekeeper' },
     { ...mockRoom, id: 'room-2', roomNumber: 'Room 2', type: 'Deluxe', status: 'available' },
     { ...mockRoom, id: 'room-3', roomNumber: 'Room 3', status: 'maintenance', maintenanceNote: 'Leaking pipe' },
+    { ...mockRoom, id: 'room-4', roomNumber: 'Room 4', type: 'Suite', status: 'occupied' },
   ];
   window.history.pushState({}, '', '/housekeeper/housekeeping');
   render(<Housekeeping />);
-  expect(screen.getByRole('heading', { name: 'Rooms to clean' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'All rooms' })).toBeInTheDocument();
   expect(screen.getByText('Room Ground 1')).toBeInTheDocument();
-  expect(screen.queryByText('Room Room 2')).not.toBeInTheDocument();
+  expect(screen.getByText('Room Room 2')).toBeInTheDocument();
   expect(screen.getByText('Room Room 3')).toBeInTheDocument();
+  expect(screen.getByText('Room Room 4')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /All rooms/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: 'Mark Room Ground 1 available' })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'More room actions for Room Room 2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Report issue' }));
+  fireEvent.change(screen.getByLabelText('Maintenance issue type for Room Room 2'), { target: { value: 'plumbing' } });
+  fireEvent.change(screen.getByLabelText('Maintenance note for Room Room 2'), { target: { value: 'Leaking tap' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Report & Block Room' }));
+  });
+  expect(mockEnqueued[0]).toMatchObject({
+    path: 'housekeeping',
+    body: { action: 'report-issue', roomId: 'room-2', issueType: 'plumbing', note: 'Leaking tap' },
+  });
+
   fireEvent.click(screen.getByRole('button', { name: 'More room actions for Room Room 3' }));
   expect(screen.getByText('Leaking pipe')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /All rooms/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Report issue' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'More room actions for Room Room 4' }));
+  expect(screen.getByText(/stay marked Occupied/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Report issue' }));
+  fireEvent.change(screen.getByLabelText('Maintenance issue type for Room Room 4'), { target: { value: 'electrical' } });
+  fireEvent.change(screen.getByLabelText('Maintenance note for Room Room 4'), { target: { value: 'Light is flickering' } });
+  expect(screen.getByRole('button', { name: 'Report issue to staff' })).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Report issue to staff' }));
+  });
+  expect(mockEnqueued[1]).toMatchObject({
+    path: 'housekeeping',
+    body: { action: 'report-issue', roomId: 'room-4', issueType: 'electrical', note: 'Light is flickering' },
+  });
   expect(screen.queryByLabelText('Filter by room type')).not.toBeInTheDocument();
   window.history.pushState({}, '', '/');
 });
 
-test('allows staff to notify housekeeping that an available room needs cleaning', async () => {
+test('the bell notifies all housekeepers that an available room needs cleaning', async () => {
   mockRoom.status = 'available';
-  let resolveHousekeepers;
-  const housekeeperList = [{
-    uid: 'housekeeper-1',
-    name: 'Housekeeper One',
-    email: 'one@test.invalid',
-    notificationsEnabled: true,
-  }];
+  render(<Housekeeping />);
+  fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Notify all housekeepers to clean Room Ground 1' }));
+  });
+  expect(mockSendStaffRequest).toHaveBeenCalledWith('housekeeping', {
+    action: 'set-room-status',
+    roomId: 'ground-1',
+    status: 'cleaning',
+    notifyAllHousekeepers: true,
+  });
+  expect(mockEnqueued).toHaveLength(0);
+});
+
+test('the three-dot menu can notify only a selected housekeeper', async () => {
+  mockRoom.status = 'available';
   mockSendStaffRequest.mockImplementation((_path, body) => (
     body.action === 'list-housekeepers-get'
-      ? new Promise(resolve => { resolveHousekeepers = resolve; })
+      ? Promise.resolve({ housekeepers: [{
+        uid: 'housekeeper-1',
+        name: 'Housekeeper One',
+        email: 'one@test.invalid',
+        notificationsEnabled: true,
+      }] })
       : Promise.resolve({})
   ));
   render(<Housekeeping />);
   fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
   await act(async () => {
     openRoomMenu();
-    resolveHousekeepers({ housekeepers: housekeeperList });
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await Promise.resolve();
   });
-  fireEvent.click(screen.getByRole('radio', { name: /Housekeeper One/ }));
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Notify Housekeeper One to clean Room Ground 1' }));
   });
+
   expect(mockSendStaffRequest).toHaveBeenCalledWith('housekeeping', {
     action: 'set-room-status',
     roomId: 'ground-1',
@@ -147,7 +190,6 @@ test('allows staff to notify housekeeping that an available room needs cleaning'
     housekeeperUid: 'housekeeper-1',
     housekeeperName: 'Housekeeper One',
   });
-  expect(mockEnqueued).toHaveLength(0);
 });
 
 test('loads maintenance reports through the staff service when Firestore denies the live feed', async () => {
@@ -170,7 +212,7 @@ test('does not queue a cleaning notification when offline', async () => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
   render(<Housekeeping />);
   fireEvent.click(screen.getByRole('button', { name: /All rooms/ }));
-  expect(screen.getByRole('button', { name: 'Notify a housekeeper to clean Room Ground 1' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Notify all housekeepers to clean Room Ground 1' })).toBeDisabled();
   expect(mockEnqueued).toHaveLength(0);
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });

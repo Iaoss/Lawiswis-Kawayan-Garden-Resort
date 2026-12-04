@@ -43,6 +43,12 @@ const notify = () => listeners.forEach(listener => { try { listener(getOutbox())
 export const getOutbox = () => read(STORAGE_KEY, []);
 const saveOutbox = items => { write(STORAGE_KEY, items); notify(); };
 
+export function hasSavedOfflineReservation(item) {
+  const reservationId = item?.body?.reservationId;
+  if (typeof reservationId !== 'string' || !reservationId.startsWith(OFFLINE_PREFIX)) return false;
+  return Boolean(read(IDS_KEY, {})[reservationId.slice(OFFLINE_PREFIX.length)]);
+}
+
 // Watch the outbox (pending and failed items). Returns an unsubscribe function.
 export function subscribeOutbox(listener) {
   listeners.add(listener);

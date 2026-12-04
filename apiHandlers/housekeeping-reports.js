@@ -68,14 +68,13 @@ export default async function handler(req, res) {
       if (roomSnapshot?.exists) {
         if (remainingIds.length) {
           const nextReport = nextReportSnapshot?.exists ? nextReportSnapshot.data() || {} : {};
-          roomStatus = 'maintenance';
+          roomStatus = room.status === 'occupied' ? 'occupied' : 'maintenance';
           transaction.update(roomRef, {
-            status: 'maintenance',
+            ...(room.status === 'occupied' ? {} : { status: 'maintenance' }),
             maintenanceNote: String(nextReport.note || room.maintenanceNote || ''),
             maintenanceReportId: remainingIds[0],
             openMaintenanceReportIds: FieldValue.arrayRemove(reportId),
-            assignedHousekeeperUid: '',
-            assignedHousekeeperName: '',
+            ...(room.status === 'occupied' ? {} : { assignedHousekeeperUid: '', assignedHousekeeperName: '' }),
             statusUpdatedAt: FieldValue.serverTimestamp(),
             statusUpdatedBy: staff.uid,
           });
@@ -83,8 +82,8 @@ export default async function handler(req, res) {
           roomStatus = room.status === 'maintenance' ? 'available' : room.status;
           transaction.update(roomRef, {
             ...(room.status === 'maintenance' ? { status: 'available', maintenanceNote: '', maintenanceReportId: '' } : {}),
-            assignedHousekeeperUid: '',
-            assignedHousekeeperName: '',
+            ...(room.maintenanceReportId === reportId ? { maintenanceNote: '', maintenanceReportId: '' } : {}),
+            ...(room.status === 'occupied' ? {} : { assignedHousekeeperUid: '', assignedHousekeeperName: '' }),
             openMaintenanceReportIds: FieldValue.arrayRemove(reportId),
             statusUpdatedAt: FieldValue.serverTimestamp(),
             statusUpdatedBy: staff.uid,

@@ -24,6 +24,7 @@ onBackgroundMessage(messaging, payload => {
     body: payload.notification?.body || '',
     icon: '/logo192.png',
     badge: '/favicon.ico',
+    silent: false,
     vibrate: [250, 120, 250],
     data: { url: payload.data?.url || '/' },
   });

@@ -54,7 +54,7 @@ export default function Housekeeping({ embedded = false }) {
   const shouldAnimate = useReducedMotion() !== true;
   const dark = settings?.darkMode;
   const isHousekeeper = window.location.pathname.startsWith('/housekeeper');
-  const [filter, setFilter] = useState('attention');
+  const [filter, setFilter] = useState(() => window.location.pathname.startsWith('/housekeeper') ? 'all' : 'attention');
   const [rooms, setRooms] = useState([]);
   const [reports, setReports] = useState([]);
   const [roomType, setRoomType] = useState('all');
@@ -71,7 +71,6 @@ export default function Housekeeping({ embedded = false }) {
   const [housekeepersLoading, setHousekeepersLoading] = useState(false);
   const [housekeepersError, setHousekeepersError] = useState('');
   const [housekeeperMenuRoomId, setHousekeeperMenuRoomId] = useState('');
-  const [selectedHousekeeperByRoom, setSelectedHousekeeperByRoom] = useState({});
   const [busyRoom, setBusyRoom] = useState('');
   const [error, setError] = useState('');
   const [reportError, setReportError] = useState('');
@@ -212,12 +211,17 @@ export default function Housekeeping({ embedded = false }) {
     const pending = new Map();
     outbox.filter(item => item.path === 'housekeeping' && item.body?.roomId)
       .forEach(item => {
-        const status = item.body.action === 'report-issue' ? 'maintenance' : normalizeStatus(item.body.status);
+        const reportedRoom = item.body.action === 'report-issue'
+          ? rooms.find(room => room.id === item.body.roomId)
+          : null;
+        const status = item.body.action === 'report-issue'
+          ? (normalizeStatus(reportedRoom?.status) === 'occupied' ? 'occupied' : 'maintenance')
+          : normalizeStatus(item.body.status);
         const maintenanceNote = item.body.action === 'report-issue' ? item.body.note : item.body.maintenanceNote;
         pending.set(item.body.roomId, { ...item, displayStatus: status, displayMaintenanceNote: maintenanceNote || '' });
       });
     return pending;
-  }, [outbox]);
+  }, [outbox, rooms]);
 
   const counts = useMemo(() => rooms.reduce((total, room) => {
     const queued = queuedByRoom.get(room.id);
@@ -258,24 +262,21 @@ export default function Housekeeping({ embedded = false }) {
     }), [rooms, queuedByRoom, overrides]);
 
   const visibleRooms = useMemo(() => roomViews
-    .filter(room => isHousekeeper
-      ? ['cleaning', 'maintenance'].includes(room.displayStatus)
-        && (!room.assignedHousekeeperUid || room.assignedHousekeeperUid === auth.currentUser?.uid)
-      : filter === 'all'
-        || (filter === 'attention' && ['cleaning', 'maintenance'].includes(room.displayStatus))
-        || room.displayStatus === filter)
+    .filter(room => filter === 'all'
+      || (filter === 'attention' && ['cleaning', 'maintenance'].includes(room.displayStatus))
+      || room.displayStatus === filter)
     .filter(room => roomType === 'all' || room.type === roomType)
-    .sort((a, b) => String(a.roomNumber || '').localeCompare(String(b.roomNumber || ''), undefined, { numeric: true })), [roomViews, filter, roomType, isHousekeeper]);
+    .sort((a, b) => String(a.roomNumber || '').localeCompare(String(b.roomNumber || ''), undefined, { numeric: true })), [roomViews, filter, roomType]);
   const roomTypes = useMemo(() => [...new Set(rooms.map(room => String(room.type || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b)), [rooms]);
 
-  const setRoomStatus = async (room, status, housekeeperUid = '') => {
+  const setRoomStatus = async (room, status, housekeeperUid = '', notifyAllHousekeepers = false) => {
     if (busyRoom || room.displayStatus === 'occupied') return;
     if (status === 'cleaning' && navigator.onLine === false) {
-      setError('Connect to the internet to notify a housekeeper. Cleaning requests are not queued while offline.');
+      setError('Connect to the internet to notify housekeepers. Cleaning requests are not queued while offline.');
       return;
     }
-    if (status === 'cleaning' && !housekeeperUid) {
+    if (status === 'cleaning' && !housekeeperUid && !notifyAllHousekeepers) {
       setError('Choose an active housekeeper with notifications enabled before sending a cleaning request.');
       return;
     }
@@ -301,13 +302,13 @@ export default function Housekeeping({ embedded = false }) {
         roomId: room.id,
         status,
         ...(status === 'cleaning' ? {
-          housekeeperUid,
-          housekeeperName: assignedHousekeeper?.name || '',
+          ...(notifyAllHousekeepers
+            ? { notifyAllHousekeepers: true }
+            : { housekeeperUid, housekeeperName: assignedHousekeeper?.name || '' }),
         } : {}),
       };
       if (status === 'cleaning') {
         await sendStaffRequest('housekeeping', body);
-        setSelectedHousekeeperByRoom(current => ({ ...current, [room.id]: housekeeperUid }));
       } else {
         const queued = enqueue('housekeeping', body, 'POST', auth.currentUser?.uid || '');
         if (!getOutbox().some(item => item.id === queued.id)) {
@@ -316,11 +317,6 @@ export default function Housekeeping({ embedded = false }) {
         if (navigator.onLine !== false) {
           await flushRoomChanges([room.id]);
         }
-        setSelectedHousekeeperByRoom(current => {
-          const next = { ...current };
-          delete next[room.id];
-          return next;
-        });
       }
       setHousekeeperMenuRoomId('');
       setReportRoomId('');
@@ -371,13 +367,9 @@ export default function Housekeeping({ embedded = false }) {
 
   const primaryRoomAction = room => {
     if (room.displayStatus === 'available' && !isHousekeeper) {
-      const housekeeperUid = selectedHousekeeperByRoom[room.id] || room.assignedHousekeeperUid || '';
-      if (!housekeeperUid) {
-        openHousekeeperMenu(room.id);
-        return;
-      }
-      setRoomStatus(room, 'cleaning', housekeeperUid);
-    } else if (room.displayStatus === 'cleaning') {
+      setRoomStatus(room, 'cleaning', '', true);
+    } else if (room.displayStatus === 'cleaning'
+      && (!isHousekeeper || !room.assignedHousekeeperUid || room.assignedHousekeeperUid === auth.currentUser?.uid)) {
       setRoomStatus(room, 'available');
     } else if (room.displayStatus === 'maintenance' && !isHousekeeper) {
       const report = reports.find(item => item.id === room.maintenanceReportId)
@@ -388,7 +380,7 @@ export default function Housekeeping({ embedded = false }) {
   };
 
   const submitReport = async room => {
-    if (busyRoom || room.displayStatus === 'occupied') return;
+    if (busyRoom) return;
     const issueType = issueTypes[room.id] || '';
     const note = String(notes[room.id] || '').trim();
     if (!issueType || note.length < 3) {
@@ -403,7 +395,13 @@ export default function Housekeeping({ embedded = false }) {
       delete next[room.id];
       return next;
     });
-    setOverrides(current => ({ ...current, [room.id]: { status: 'maintenance', maintenanceNote: note } }));
+    setOverrides(current => ({
+      ...current,
+      [room.id]: {
+        status: room.displayStatus === 'occupied' ? 'occupied' : 'maintenance',
+        maintenanceNote: note,
+      },
+    }));
     try {
       const body = {
         action: 'report-issue',
@@ -504,8 +502,8 @@ export default function Housekeeping({ embedded = false }) {
         <header className="housekeeping-header">
           <div>
             <div className="housekeeping-eyebrow">STAFF · ROOMS</div>
-            <h1>{isHousekeeper ? 'Rooms to clean' : 'Housekeeping & Maintenance'}</h1>
-            <p>{isHousekeeper ? 'Mark a room Available when cleaning is complete, or report a maintenance issue.' : 'Review room readiness and the latest maintenance reports.'}</p>
+            <h1>{isHousekeeper ? 'All rooms' : 'Housekeeping & Maintenance'}</h1>
+            <p>{isHousekeeper ? 'Browse every room, finish your assigned cleaning, and report any issue.' : 'Review room readiness and the latest maintenance reports.'}</p>
           </div>
           {!isHousekeeper && <div className={`housekeeping-connection ${online ? 'is-online' : 'is-offline'}`} role="status">
             <span aria-hidden="true" className="housekeeping-connection-dot" />
@@ -513,7 +511,7 @@ export default function Housekeeping({ embedded = false }) {
           </div>}
         </header>
 
-        {!isHousekeeper && <section className="housekeeping-filters" aria-label="Filter rooms">
+        <section className="housekeeping-filters" aria-label="Filter rooms">
           {FILTERS.map(item => (
             <button key={item.id} type="button" aria-pressed={filter === item.id}
               onClick={() => setFilter(item.id)}
@@ -524,14 +522,14 @@ export default function Housekeeping({ embedded = false }) {
                 : counts[item.id] || 0}</span>
             </button>
           ))}
-          <label className="housekeeping-type-filter">
+          {!isHousekeeper && <label className="housekeeping-type-filter">
             Room type
             <select aria-label="Filter by room type" value={roomType} onChange={event => setRoomType(event.target.value)}>
               <option value="all">All types</option>
               {roomTypes.map(type => <option key={type} value={type}>{type}</option>)}
             </select>
-          </label>
-        </section>}
+          </label>}
+        </section>
 
         {error && <div className="housekeeping-error" role="alert">{error}</div>}
         {!online && (
@@ -557,13 +555,12 @@ export default function Housekeeping({ embedded = false }) {
               : (syncedRooms[room.id] ? 'Synced' : '');
             const maintenanceReport = reports.find(report => report.id === room.maintenanceReportId)
               || reports.find(report => (room.openMaintenanceReportIds || []).includes(report.id));
-            const selectedHousekeeperUid = selectedHousekeeperByRoom[room.id] || room.assignedHousekeeperUid || '';
-            const selectedHousekeeper = housekeepers?.find(person => person.uid === selectedHousekeeperUid);
             const photoUrl = resolveRoomImage(room);
             const roomNumber = room.roomNumber || room.id;
             const primaryAction = room.displayStatus === 'available' && !isHousekeeper
-              ? { label: selectedHousekeeper ? `Notify ${selectedHousekeeper.name} to clean Room ${roomNumber}` : `Notify a housekeeper to clean Room ${roomNumber}`, Icon: Bell }
+              ? { label: `Notify all housekeepers to clean Room ${roomNumber}`, Icon: Bell }
               : room.displayStatus === 'cleaning'
+                && (!isHousekeeper || !room.assignedHousekeeperUid || room.assignedHousekeeperUid === auth.currentUser?.uid)
                 ? { label: `Mark Room ${roomNumber} available`, Icon: Check }
                 : room.displayStatus === 'maintenance' && !isHousekeeper
                   ? { label: `Resolve maintenance for Room ${roomNumber}`, Icon: Wrench }
@@ -594,7 +591,7 @@ export default function Housekeeping({ embedded = false }) {
                   <div className="housekeeping-room-icons">
                     {primaryAction && (
                       <button type="button" className="housekeeping-icon-button" aria-label={primaryAction.label}
-                        title={selectedHousekeeper ? `Notify ${selectedHousekeeper.name}` : primaryAction.label}
+                        title={primaryAction.label}
                         disabled={Boolean(busyRoom) || (!online && room.displayStatus === 'available')}
                         onClick={() => primaryRoomAction(room)}>
                         <primaryAction.Icon size={18} strokeWidth={2.5} aria-hidden="true" />
@@ -611,22 +608,20 @@ export default function Housekeeping({ embedded = false }) {
                           {room.displayStatus === 'available' && !isHousekeeper && (
                             <>
                               <strong>Notify one housekeeper</strong>
-                              <p>These are active accounts, not live sign-in status. Only your selection receives the alert.</p>
+                              <p>The bell alerts everyone. Choose one person here to assign only them.</p>
                               {housekeepersLoading && <div role="status">Loading accounts…</div>}
                               {housekeepersError && <div className="housekeeping-menu-error" role="alert">{housekeepersError}</div>}
                               {!housekeepersLoading && !housekeepersError && housekeepers?.length === 0 && (
                                 <div className="housekeeping-menu-empty">No active housekeeper accounts found.</div>
                               )}
-                              {housekeepers?.length > 0 && <div className="housekeeping-housekeeper-list" role="radiogroup" aria-label="Active housekeepers">
+                              {housekeepers?.length > 0 && <div className="housekeeping-housekeeper-list" role="group" aria-label="Active housekeepers">
                                 {housekeepers.map(person => (
-                                  <button key={person.uid} type="button" role="radio" aria-checked={selectedHousekeeperUid === person.uid}
-                                    disabled={!person.notificationsEnabled}
-                                    onClick={() => {
-                                      setSelectedHousekeeperByRoom(current => ({ ...current, [room.id]: person.uid }));
-                                      setHousekeeperMenuRoomId('');
-                                    }}>
+                                  <button key={person.uid} type="button"
+                                    aria-label={`Notify ${person.name} to clean Room ${roomNumber}`}
+                                    disabled={!person.notificationsEnabled || Boolean(busyRoom)}
+                                    onClick={() => setRoomStatus(room, 'cleaning', person.uid)}>
                                     <span>{person.name}{person.email ? <small>{person.email}</small> : null}</span>
-                                    <small>{person.notificationsEnabled ? 'Notifications ready' : 'Notifications off'}</small>
+                                    <small>{person.notificationsEnabled ? 'Send cleaning request' : 'Notifications off'}</small>
                                   </button>
                                 ))}
                               </div>}
@@ -646,35 +641,33 @@ export default function Housekeeping({ embedded = false }) {
                             </>
                           )}
                           {room.displayStatus === 'maintenance' && isHousekeeper && (
-                            <p className="housekeeping-menu-note">Only staff can release an out-of-order room.</p>
+                            <p className="housekeeping-menu-note">This room is out of order. Staff must resolve its open reports.</p>
                           )}
-                          {isOccupied && <p className="housekeeping-menu-note">Occupied rooms cannot be changed here.</p>}
-                          {!isOccupied && room.displayStatus !== 'maintenance' && (
-                            <>
-                              <button type="button" className="housekeeping-menu-action housekeeping-report-toggle"
-                                aria-expanded={reportRoomId === room.id}
-                                onClick={() => setReportRoomId(current => current === room.id ? '' : room.id)}>
-                                {reportRoomId === room.id ? 'Cancel issue report' : 'Report issue'}
+                          {isOccupied && <p className="housekeeping-menu-note">This room will stay marked Occupied while staff review the issue.</p>}
+                          <>
+                            <button type="button" className="housekeeping-menu-action housekeeping-report-toggle"
+                              aria-expanded={reportRoomId === room.id}
+                              onClick={() => setReportRoomId(current => current === room.id ? '' : room.id)}>
+                              {reportRoomId === room.id ? 'Cancel issue report' : 'Report issue'}
+                            </button>
+                            {reportRoomId === room.id && <div className="housekeeping-report">
+                              <label htmlFor={`issue-${room.id}`}>Issue type</label>
+                              <select id={`issue-${room.id}`} aria-label={`Maintenance issue type for Room ${roomNumber}`}
+                                value={issueTypes[room.id] || ''}
+                                onChange={event => setIssueTypes(current => ({ ...current, [room.id]: event.target.value }))}>
+                                <option value="">Select issue type</option>
+                                {ISSUE_TYPES.map(issue => <option key={issue.id} value={issue.id}>{issue.label}</option>)}
+                              </select>
+                              <textarea aria-label={`Maintenance note for Room ${roomNumber}`}
+                                value={notes[room.id] || ''}
+                                onChange={event => setNotes(current => ({ ...current, [room.id]: event.target.value }))}
+                                placeholder="Describe the problem" maxLength={500} rows={2} />
+                              <button type="button" className="housekeeping-danger" disabled={Boolean(busyRoom)}
+                                onClick={() => submitReport(room)}>
+                                {busyRoom === room.id ? 'Saving…' : isOccupied ? 'Report issue to staff' : 'Report & Block Room'}
                               </button>
-                              {reportRoomId === room.id && <div className="housekeeping-report">
-                                <label htmlFor={`issue-${room.id}`}>Issue type</label>
-                                <select id={`issue-${room.id}`} aria-label={`Maintenance issue type for Room ${roomNumber}`}
-                                  value={issueTypes[room.id] || ''}
-                                  onChange={event => setIssueTypes(current => ({ ...current, [room.id]: event.target.value }))}>
-                                  <option value="">Select issue type</option>
-                                  {ISSUE_TYPES.map(issue => <option key={issue.id} value={issue.id}>{issue.label}</option>)}
-                                </select>
-                                <textarea aria-label={`Maintenance note for Room ${roomNumber}`}
-                                  value={notes[room.id] || ''}
-                                  onChange={event => setNotes(current => ({ ...current, [room.id]: event.target.value }))}
-                                  placeholder="Describe the problem" maxLength={500} rows={2} />
-                                <button type="button" className="housekeeping-danger" disabled={Boolean(busyRoom)}
-                                  onClick={() => submitReport(room)}>
-                                  {busyRoom === room.id ? 'Saving…' : 'Report & Block Room'}
-                                </button>
-                              </div>}
-                            </>
-                          )}
+                            </div>}
+                          </>
                           {room.assignedHousekeeperName && room.displayStatus === 'cleaning' && (
                             <p className="housekeeping-menu-note">Assigned to {room.assignedHousekeeperName}</p>
                           )}

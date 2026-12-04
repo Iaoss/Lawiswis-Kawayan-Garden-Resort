@@ -117,6 +117,31 @@ test('a maintenance report is attributed and blocks the room in one transaction'
   });
 });
 
+test('a report on an occupied room notifies staff without changing Occupied status', async () => {
+  state.rooms['room-1'] = { roomNumber: 'Ground 1', status: 'occupied' };
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'report-issue',
+    roomId: 'room-1',
+    issueType: 'plumbing',
+    note: 'Sink is leaking',
+    offlineRequestId: 'occupied-issue',
+  }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(state.rooms['room-1']).toMatchObject({
+    status: 'occupied',
+    maintenanceNote: 'Sink is leaking',
+    maintenanceReportId: 'staff-1_occupied-issue',
+    openMaintenanceReportIds: ['staff-1_occupied-issue'],
+  });
+  expect(state.reports['staff-1_occupied-issue']).toMatchObject({
+    roomId: 'room-1',
+    reportedByRole: 'housekeeper',
+    status: 'open',
+  });
+});
+
 test('housekeepers cannot directly clear maintenance or change other room statuses', async () => {
   const response = makeResponse();
   await housekeepingHandler(makeRequest({
@@ -128,6 +153,23 @@ test('housekeepers cannot directly clear maintenance or change other room status
 
   expect(response.statusCode).toBe(403);
   expect(state.rooms['room-1'].status).toBe('available');
+});
+
+test('only the assigned housekeeper can mark a cleaning room available', async () => {
+  state.rooms['room-1'] = {
+    roomNumber: 'Ground 1',
+    status: 'cleaning',
+    assignedHousekeeperUid: 'housekeeper-2',
+  };
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'set-room-status',
+    roomId: 'room-1',
+    status: 'available',
+  }), response);
+
+  expect(response.statusCode).toBe(403);
+  expect(state.rooms['room-1'].status).toBe('cleaning');
 });
 
 test('a room with open reports cannot be released by a direct status update', async () => {
@@ -183,6 +225,67 @@ test('requires a selected housekeeper before notifying anyone', async () => {
   }), response);
 
   expect(response.statusCode).toBe(400);
+  expect(state.rooms['room-1'].status).toBe('available');
+  expect(sendStaffPush).not.toHaveBeenCalled();
+});
+
+test('a broadcast cleaning request notifies every housekeeper with an active device', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  state.users = {
+    'housekeeper-1': { name: 'Housekeeper One', role: 'housekeeper', status: 'active' },
+    'housekeeper-2': { name: 'Housekeeper Two', role: 'housekeeper', status: 'active' },
+  };
+  state.staffPushTokens = {
+    'token-1': { uid: 'housekeeper-1', role: 'housekeeper', expiresAt: Date.now() + 60000 },
+    'token-2': { uid: 'housekeeper-2', role: 'housekeeper', expiresAt: Date.now() + 60000 },
+  };
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'set-room-status',
+    roomId: 'room-1',
+    status: 'cleaning',
+    notifyAllHousekeepers: true,
+  }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(state.rooms['room-1']).toMatchObject({
+    status: 'cleaning',
+    assignedHousekeeperUid: '',
+    assignedHousekeeperName: '',
+  });
+  expect(sendStaffPush).toHaveBeenCalledWith(expect.objectContaining({
+    roles: ['housekeeper'],
+    title: 'Room Ground 1 needs cleaning',
+  }));
+  expect(sendStaffPush.mock.calls[0][0]).not.toHaveProperty('userIds');
+});
+
+test('a broadcast cleaning request is rejected when no housekeepers can receive alerts', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'set-room-status',
+    roomId: 'room-1',
+    status: 'cleaning',
+    notifyAllHousekeepers: true,
+  }), response);
+
+  expect(response.statusCode).toBe(409);
+  expect(response.body.error).toMatch(/no active housekeepers/i);
+  expect(state.rooms['room-1'].status).toBe('available');
+  expect(sendStaffPush).not.toHaveBeenCalled();
+});
+
+test('housekeepers cannot broadcast cleaning alerts to their peers', async () => {
+  const response = makeResponse();
+  await housekeepingHandler(makeRequest({
+    action: 'set-room-status',
+    roomId: 'room-1',
+    status: 'cleaning',
+    notifyAllHousekeepers: true,
+  }), response);
+
+  expect(response.statusCode).toBe(403);
   expect(state.rooms['room-1'].status).toBe('available');
   expect(sendStaffPush).not.toHaveBeenCalled();
 });
@@ -256,4 +359,49 @@ test('resolving the last open report releases the room', async () => {
   expect(response.statusCode).toBe(200);
   expect(state.reports['report-1'].status).toBe('resolved');
   expect(state.rooms['room-1']).toMatchObject({ status: 'available', openMaintenanceReportIds: [] });
+});
+
+test('resolving a report on an occupied room keeps it occupied and clears the issue note', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  state.rooms['room-1'] = {
+    roomNumber: 'Ground 1',
+    status: 'occupied',
+    maintenanceNote: 'Sink is leaking',
+    maintenanceReportId: 'report-1',
+    openMaintenanceReportIds: ['report-1'],
+  };
+  state.reports['report-1'] = { roomId: 'room-1', note: 'Sink is leaking', status: 'open' };
+  const response = makeResponse();
+  await reportsHandler(makeRequest({ action: 'resolve-report', reportId: 'report-1' }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(state.rooms['room-1']).toMatchObject({
+    status: 'occupied',
+    maintenanceNote: '',
+    maintenanceReportId: '',
+    openMaintenanceReportIds: [],
+  });
+});
+
+test('resolving one occupied-room report preserves occupancy and the remaining issue', async () => {
+  verifyStaff.mockResolvedValue({ uid: 'admin-1', name: 'Manager', role: 'admin' });
+  state.rooms['room-1'] = {
+    roomNumber: 'Ground 1',
+    status: 'occupied',
+    maintenanceNote: 'Sink is leaking',
+    maintenanceReportId: 'report-1',
+    openMaintenanceReportIds: ['report-1', 'report-2'],
+  };
+  state.reports['report-1'] = { roomId: 'room-1', note: 'Sink is leaking', status: 'open' };
+  state.reports['report-2'] = { roomId: 'room-1', note: 'Light is flickering', status: 'open' };
+  const response = makeResponse();
+  await reportsHandler(makeRequest({ action: 'resolve-report', reportId: 'report-1' }), response);
+
+  expect(response.statusCode).toBe(200);
+  expect(state.rooms['room-1']).toMatchObject({
+    status: 'occupied',
+    maintenanceNote: 'Light is flickering',
+    maintenanceReportId: 'report-2',
+    openMaintenanceReportIds: ['report-2'],
+  });
 });
