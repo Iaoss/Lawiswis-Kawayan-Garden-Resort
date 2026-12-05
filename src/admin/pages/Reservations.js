@@ -1920,7 +1920,7 @@ export default function Reservations() {
             )}
 
             {discountReviews.length > 0 && (
-              <NotificationGroup title="Senior / PWD ID checks" detail="IDs sent online. Approve or reject, and the guest gets a payment link" count={discountReviews.length} color="#2563eb" t={{ CARD2, BORDER, BORDER2, TEXT, MUTED }}>
+              <NotificationGroup title="Senior / PWD ID checks" detail="Review one ID per booking, then notify the guest and prepare payment" count={discountReviews.length} color="#2563eb" t={{ CARD2, BORDER, BORDER2, TEXT, MUTED }}>
                 {discountReviews.map(r => (
                   <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 0', borderTop: `1px solid ${BORDER}` }}>
                     <div style={{ fontSize: '12px', color: TEXT }}>

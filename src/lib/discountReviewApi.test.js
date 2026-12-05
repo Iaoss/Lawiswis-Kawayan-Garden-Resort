@@ -67,7 +67,7 @@ beforeEach(() => {
   // The real discount lowers the bill.
   applyDiscount.mockImplementation(async () => { store.get(`reservations/${RES}`).extraCharges = -800; });
   store.set(`reservations/${RES}`, {
-    type: 'online', status: 'pending', guestName: 'Ana Cruz', email: 'ana@example.com', roomNumber: 'Dilag', totalAmount: 4000, amountPaid: 0, extraCharges: 0,
+    type: 'online', status: 'pending', guestName: 'Ana Cruz', email: 'ana@example.com', preferredContactMethod: 'Email', roomNumber: 'Dilag', totalAmount: 4000, amountPaid: 0, extraCharges: 0,
     discountReview: { status: 'uploading', kinds: ['senior'], uploaded: [], tokenHash: crypto.createHash('sha256').update(TOKEN).digest('hex') },
   });
 });
@@ -104,15 +104,14 @@ describe('Senior / PWD ID review', () => {
     expect(store.has(`discountIdUploads/${RES}_0`)).toBe(false);
   });
 
-  it('gives staff the link to send when the guest has no email', async () => {
-    store.get(`reservations/${RES}`).email = '';
+  it('does not email the decision when phone is the preferred contact', async () => {
     store.get(`reservations/${RES}`).phone = '09171234567';
     store.get(`reservations/${RES}`).preferredContactMethod = 'Phone';
     await call({ action: 'upload', token: TOKEN, index: 0, entry });
     const { body } = await call({ action: 'reject', reason: 'The photo is not readable' });
     expect(applyDiscount).not.toHaveBeenCalled();
     expect(sendDiscountDecisionEmail).not.toHaveBeenCalled();
-    expect(body).toMatchObject({ status: 'rejected', amount: 4000, emailed: false, contact: { method: 'Phone', phone: '09171234567' } });
+    expect(body).toMatchObject({ status: 'rejected', amount: 4000, emailed: false, contact: { method: 'Phone', phone: '09171234567', email: 'ana@example.com' } });
     expect(store.has(`discountIdUploads/${RES}_0`)).toBe(false);
   });
 });

@@ -45,7 +45,7 @@ import { useCottageCatalog } from '../../lib/useCottageCatalog';
 import { normalizeSeniorPwdDeclared } from '../../lib/seniorPwdGuests';
 import { loadPublicRooms } from '../lib/publicRooms';
 import DiscountIdForm, { idEntryError } from '../components/DiscountIdForm';
-import { discountKindsFor, MAX_DISCOUNT_IDS } from '../../lib/discountReview';
+import { discountKindsFor } from '../../lib/discountReview';
 import { roomHasStairs } from '../../lib/roomAccess';
 
 const ACCENT = '#4a7c59';
@@ -371,21 +371,35 @@ export default function BookRoom() {
   const [extraGuestMeal, setExtraGuestMeal] = useState(false);
   // Senior citizens / PWDs in the group (the discount is applied at the front desk).
   const [seniorPwd, setSeniorPwd] = useState({ senior: '', pwd: '' });
+  const [seniorPwdSelected, setSeniorPwdSelected] = useState({ senior: false, pwd: false });
   const seniorPwdGroup = (Number(form.adults) || 0) + (Number(form.children) || 0);
-  const seniorPwdCheck = normalizeSeniorPwdDeclared(seniorPwd, seniorPwdGroup);
+  const seniorPwdCheck = seniorPwdSelected.senior && !Number(seniorPwd.senior)
+    ? { error: 'Enter the number of senior citizens in your group.' }
+    : seniorPwdSelected.pwd && !Number(seniorPwd.pwd)
+      ? { error: 'Enter the number of PWDs in your group.' }
+      : normalizeSeniorPwdDeclared(seniorPwd, seniorPwdGroup);
   // Seniors or PWDs in the group: recommend rooms without stairs, even if the
   // guest didn't tick "limited mobility" when choosing dates.
   const seniorPwdCount = (Number(seniorPwd.senior) || 0) + (Number(seniorPwd.pwd) || 0);
   const needsStepFree = Boolean(form.stepFree) || seniorPwdCount > 0;
   // Discount requested online: IDs are sent now, payment follows staff approval.
-  const discountKinds = discountKindsFor(seniorPwdCheck.value || {});
-  const canRequestDiscount = discountKinds.length > 0 && discountKinds.length <= MAX_DISCOUNT_IDS && extraRoomIds.length === 0;
+  const availableDiscountKinds = discountKindsFor(seniorPwdCheck.value || {});
+  const [selectedDiscountKind, setSelectedDiscountKind] = useState('');
+  const effectiveDiscountKind = availableDiscountKinds.includes(selectedDiscountKind)
+    ? selectedDiscountKind
+    : availableDiscountKinds[0] || '';
+  const discountKinds = discountKindsFor(seniorPwdCheck.value || {}, effectiveDiscountKind);
+  const canRequestDiscount = availableDiscountKinds.length > 0 && extraRoomIds.length === 0;
   const [wantsDiscountReview, setWantsDiscountReview] = useState(false);
   const discountActive = wantsDiscountReview && canRequestDiscount;
   const [discountEntries, setDiscountEntries] = useState([]);
   const [showDiscountErrors, setShowDiscountErrors] = useState(false);
   const [savedDiscountBooking, setSavedDiscountBooking] = useState(null);
   const [discountSubmitted, setDiscountSubmitted] = useState(false);
+  useEffect(() => {
+    setDiscountEntries([]);
+    setShowDiscountErrors(false);
+  }, [effectiveDiscountKind]);
   const discountEntryProblem = discountActive ? discountKinds.map((kind, i) => idEntryError(discountEntries[i], kind, today)).find(Boolean) || '' : '';
   const uploadDiscountIds = async (reservationId, token) => {
     for (let index = 0; index < discountKinds.length; index += 1) {
@@ -937,6 +951,7 @@ export default function BookRoom() {
           seniorPwd: seniorPwdCheck.value || { senior: 0, pwd: 0 },
           stepFree: Boolean(form.stepFree),
           discountRequest: discountActive,
+          discountKind: effectiveDiscountKind,
           website: form.website,
         }),
       });
@@ -1083,10 +1098,16 @@ export default function BookRoom() {
         <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#111', marginBottom: '10px' }}>{discountSubmitted ? 'ID Submitted for Review' : 'Booking Confirmed!'}</h2>
         <p style={{ color: '#6b7280', fontSize: '13px', marginBottom: '24px' }}>
           {discountSubmitted
-            ? <>Thank you, <strong>{guestName}</strong>. No payment is due yet. Our staff will check your ID and contact you with the result and a payment link. Your room is held while we review it.</>
+            ? <>Thank you, <strong>{guestName}</strong>. No payment is due yet. Our staff will review your ID, usually within 5–10 minutes, and your room will be held while they do.</>
             : <>Thank you, <strong>{guestName}</strong>! Your reservation has been submitted successfully.</>}
         </p>
-        <p role="status" style={{ color: '#355a42', background: LIGHT, borderRadius: '8px', padding: '12px', fontSize: '12px', lineHeight: 1.6, marginBottom: '18px' }}>{discountSubmitted ? 'Please keep your booking reference and bring the same ID when you arrive.' : form.email.trim() ? RECEIPT_NOTICE : 'Keep your booking reference. The resort will contact you using your preferred contact method.'}</p>
+        <p role="status" style={{ color: '#355a42', background: LIGHT, borderRadius: '8px', padding: '12px', fontSize: '12px', lineHeight: 1.6, marginBottom: '18px' }}>
+          {discountSubmitted
+            ? form.preferredContactMethod === 'Email'
+              ? `We’ll email the review result and payment instructions to ${form.email.trim()}. You can leave this page or make another booking. Please bring the same ID when you arrive.`
+              : `Your ID is under review. Please wait for the resort to contact you using your preferred method. You can leave this page or make another booking. Please bring the same ID when you arrive.`
+            : form.email.trim() ? RECEIPT_NOTICE : 'Keep your booking reference. The resort will contact you using your preferred contact method.'}
+        </p>
         <div style={{ background: LIGHT, borderRadius: '12px', padding: '20px', marginBottom: '24px', textAlign: 'left' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px' }}>
             <span style={{ color: '#6b7280' }}>Booking Reference</span>
@@ -1484,20 +1505,30 @@ export default function BookRoom() {
                 </div>
               )}
               <fieldset style={{ marginTop: '14px', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '12px 14px' }}>
-                <legend style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 4px' }}>Senior citizens or PWDs in your group (optional)</legend>
+                <legend style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 4px' }}>Senior citizens or PWDs in your group</legend>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                   {[['senior', 'Senior citizens (60+)'], ['pwd', 'Persons with disability (PWD)']].map(([key, label]) => (
-                    <label key={key} style={{ display: 'grid', gap: '4px', fontSize: '12px', color: '#374151' }}>
-                      {label}
-                      <input type="number" min="0" max={seniorPwdGroup} step="1" inputMode="numeric" value={seniorPwd[key]} placeholder="0"
-                        onChange={e => setSeniorPwd(current => ({ ...current, [key]: e.target.value }))}
-                        style={{ border: '1px solid #e5e7eb', borderRadius: '10px', padding: '9px 12px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none' }} />
-                    </label>
+                    <div key={key} style={{ display: 'grid', alignContent: 'start', gap: '7px', fontSize: '12px', color: '#374151' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                        <input type="checkbox" checked={seniorPwdSelected[key]} onChange={e => {
+                          const selected = e.target.checked;
+                          setSeniorPwdSelected(current => ({ ...current, [key]: selected }));
+                          if (selected) setSeniorPwd(current => ({ ...current, [key]: '1' }));
+                          else setSeniorPwd(current => ({ ...current, [key]: '' }));
+                        }} style={{ accentColor: ACCENT }} />
+                        {label}
+                      </label>
+                      {seniorPwdSelected[key] && (
+                        <input aria-label={`Number of ${key === 'senior' ? 'senior citizens' : 'PWDs'}`} type="number" min="1" max={seniorPwdGroup} step="1" inputMode="numeric" value={seniorPwd[key]}
+                          onChange={e => setSeniorPwd(current => ({ ...current, [key]: e.target.value }))}
+                          style={{ border: '1px solid #e5e7eb', borderRadius: '10px', padding: '9px 12px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none' }} />
+                      )}
+                    </div>
                   ))}
                 </div>
                 {seniorPwdCheck.error
                   ? <div role="alert" style={{ fontSize: '11.5px', color: '#b91c1c', marginTop: '8px' }}>{seniorPwdCheck.error}</div>
-                  : <div style={{ fontSize: '11.5px', color: '#6b7280', marginTop: '8px', lineHeight: 1.6 }}>Bring their senior citizen or PWD ID. The 20% discount and VAT exemption on each qualified guest's share are applied at the front desk after the ID is checked.</div>}
+                  : seniorPwdCount > 0 && <div style={{ fontSize: '11.5px', color: '#6b7280', marginTop: '8px', lineHeight: 1.6 }}>Bring their senior citizen or PWD ID. The 20% discount and VAT exemption on each qualified guest's share are applied at the front desk after the ID is checked.</div>}
               </fieldset>
               {needsStepFree && room && roomHasStairs(decorateRoom(room, 0)) && (
                 <section role="note" aria-label="Rooms without stairs" style={{ marginTop: '12px', border: '1px solid #fcd34d', background: '#fffbeb', borderRadius: '12px', padding: '12px 14px' }}>
@@ -1707,8 +1738,17 @@ export default function BookRoom() {
                   </label>
                   {discountActive && (
                     <div style={{ marginTop: '12px' }}>
+                      {availableDiscountKinds.length > 1 && (
+                        <label style={{ display: 'grid', gap: '5px', marginBottom: '10px', fontSize: '12px', fontWeight: 600, color: '#374151' }}>
+                          Choose the ID for your one booking discount
+                          <select value={effectiveDiscountKind} onChange={e => { setSelectedDiscountKind(e.target.value); setDiscountEntries([]); }}
+                            style={{ border: '1px solid #e5e7eb', borderRadius: '10px', padding: '9px 12px', fontSize: '13px', fontFamily: "'Poppins', sans-serif" }}>
+                            {availableDiscountKinds.map(kind => <option key={kind} value={kind}>{kind === 'senior' ? 'Senior citizen' : 'PWD'}</option>)}
+                          </select>
+                        </label>
+                      )}
                       <DiscountIdForm kinds={discountKinds} entries={discountEntries} onChange={setDiscountEntries} today={today} showAll={showDiscountErrors} colors={{ line: '#e5e7eb' }} />
-                      <p style={{ margin: '10px 0 0', fontSize: '11.5px', color: '#6b7280', lineHeight: 1.6 }}>Your ID is used only to check this discount. Staff can view it, and the photo is deleted after their decision. Please bring the same ID when you arrive.</p>
+                      <p style={{ margin: '10px 0 0', fontSize: '11.5px', color: '#6b7280', lineHeight: 1.6 }}>Submit one ID for one qualified guest. Only one discount is applied per booking. Staff can view the ID photo to check it, and it is deleted after their decision. Please bring the same ID when you arrive.</p>
                     </div>
                   )}
                 </div>

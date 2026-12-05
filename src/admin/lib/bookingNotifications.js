@@ -149,7 +149,7 @@ export function buildBookingNotifications(reservations, { prefix = '/admin', now
         icon: 'ti-id',
         badge: 'Senior / PWD ID Check',
         message: `${guest} · ${ref(r.id)}`,
-        details: 'Check the ID in Reservations → Needs attention. The guest is waiting for a payment link.',
+        details: 'Review the submitted ID in Reservations → Needs attention. The guest is waiting for a decision and payment link.',
         timeMs: createdMs || now,
         bookingId: r.id,
         path,

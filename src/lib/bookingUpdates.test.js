@@ -34,7 +34,10 @@ describe('Senior / PWD discount requested online', () => {
   const senior = { holderName: 'Ana Cruz', idNumber: 'OSCA-12345', birthDate: '1950-01-01', photo };
 
   it('checks each ID and its photo', () => {
-    expect(discountKindsFor({ senior: 1, pwd: 2 })).toEqual(['senior', 'pwd', 'pwd']);
+    expect(discountKindsFor({ senior: 1, pwd: 2 })).toEqual(['senior', 'pwd']);
+    expect(discountKindsFor({ senior: 1, pwd: 2 }, 'pwd')).toEqual(['pwd']);
+    expect(discountKindsFor({ senior: 1, pwd: 2 }, 'unknown')).toEqual([]);
+    expect(discountKindsFor({ senior: 3, pwd: 0 })).toEqual(['senior']);
     expect(normalizeDiscountId(senior, 'senior', '2026-11-18').value.holderName).toBe('Ana Cruz');
     expect(normalizeDiscountId({ ...senior, birthDate: '2000-01-01' }, 'senior', '2026-11-18').error).toBeTruthy();
     expect(normalizeDiscountId({ ...senior, photo: 'https://example.com/a.jpg' }, 'senior', '2026-11-18').error).toMatch(/photo/);

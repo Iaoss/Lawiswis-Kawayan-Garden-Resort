@@ -67,7 +67,7 @@ export default function DiscountReviewDialog({ reservation, colors: c, onClose, 
             <strong>{result.status === 'approved' ? 'ID approved. The discount is applied.' : 'ID rejected. No discount was applied.'}</strong>
             <div>Amount to pay: <strong>₱{Number(result.amount).toLocaleString()}</strong></div>
             <div style={{ color: result.emailed ? '#15803d' : '#b45309', fontWeight: 600 }}>
-              {result.emailed ? `The guest was emailed the result and payment link (${contact.email}).` : result.emailError || 'This guest has no email address. Please send them the link yourself.'}
+              {result.emailed ? `The guest was emailed the result and payment link (${contact.email}).` : result.emailError || 'Contact the guest using their preferred method and share the payment link.'}
             </div>
             {!result.emailed && contactText && <div>Contact the guest: <strong style={{ overflowWrap: 'anywhere' }}>{contactText}</strong></div>}
             <input readOnly aria-label="Payment link" value={result.paymentUrl} onFocus={event => event.target.select()} style={input} />

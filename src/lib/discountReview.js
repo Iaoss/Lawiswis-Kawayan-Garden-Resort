@@ -9,7 +9,7 @@
 // and are deleted as soon as staff decide.
 import { getDiscountIdError } from './seniorPwdDiscount';
 
-export const MAX_DISCOUNT_IDS = 6;
+export const MAX_DISCOUNT_IDS = 1;
 export const MAX_ID_PHOTO_CHARS = 950000; // about 700 KB, a resized phone photo
 export const DISCOUNT_REVIEW_HOLD_HOURS = 48;
 export const ID_PHOTO_COLLECTION = 'discountIdUploads';
@@ -20,9 +20,13 @@ export const isAwaitingDiscountReview = reservation => ['uploading', 'pending'].
 export const isDiscountReviewQueued = reservation => discountReviewStatus(reservation) === 'pending'
   && String(reservation?.status || '').toLowerCase() === 'pending';
 
-// One entry per qualified guest: ['senior', 'pwd', ...].
-export function discountKindsFor({ senior = 0, pwd = 0 } = {}) {
-  return [...Array(Number(senior) || 0).fill('senior'), ...Array(Number(pwd) || 0).fill('pwd')];
+// The available ID types; one booking can submit one ID for one discount.
+export function discountKindsFor({ senior = 0, pwd = 0 } = {}, selectedKind = '') {
+  const available = [
+    ...(Number(senior) > 0 ? ['senior'] : []),
+    ...(Number(pwd) > 0 ? ['pwd'] : []),
+  ];
+  return selectedKind ? (available.includes(selectedKind) ? [selectedKind] : []) : available;
 }
 
 // The ID details a guest typed. Returns the problem, or ''.

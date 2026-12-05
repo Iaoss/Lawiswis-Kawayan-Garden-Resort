@@ -77,8 +77,8 @@ async function loadReview(reservationId) {
   return { ref, reservation, ids, refs };
 }
 
-// Makes the payment link, saves the decision, deletes the ID photos and tells
-// the guest. If there is no email, staff pass the link on themselves.
+// Makes the payment link, saves the decision, deletes the ID photo and tells
+// the guest by email when preferred; otherwise staff contact them directly.
 async function finishReview({ ref, reservationId, refs, staff, approved, reason, siteUrl }) {
   const reservation = (await ref.get()).data();
   const amount = money(Number(reservation.totalAmount || 0) + Number(reservation.extraCharges || 0) - Number(reservation.amountPaid || 0));
@@ -115,7 +115,7 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
 
   let emailed = false;
   let emailError = '';
-  if (reservation.email) {
+  if (reservation.email && (!reservation.preferredContactMethod || reservation.preferredContactMethod === 'Email')) {
     try {
       await sendDiscountDecisionEmail({ reservation, bookingRef: bookingRefOf(reservationId), approved, reason, amount, paymentUrl: session.checkoutUrl });
       emailed = true;

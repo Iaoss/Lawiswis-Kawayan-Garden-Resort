@@ -35,7 +35,7 @@ export function idEntryError(entry, kind, today) {
   return getGuestIdError({ ...entry, kind }, today) || (entry?.photo ? '' : 'Add a clear photo of the ID.');
 }
 
-// One card per senior citizen / PWD. Errors appear as soon as a field is left.
+// One ID card per booking. Errors appear as soon as a field is left.
 export default function DiscountIdForm({ kinds, entries, onChange, today, showAll, colors }) {
   const [touched, setTouched] = useState({});
   const [photoErrors, setPhotoErrors] = useState({});
@@ -79,8 +79,8 @@ export default function DiscountIdForm({ kinds, entries, onChange, today, showAl
                   <input type="date" value={entry.expiryDate || ''} onBlur={leave} onChange={e => update(index, { expiryDate: e.target.value })} style={input} />
                 </label>
               )}
-              <label style={label}>Photo of the ID
-                <input type="file" accept="image/*" onChange={e => { leave(); choosePhoto(index, e.target.files?.[0]); }} style={{ ...input, padding: 8 }} />
+              <label style={label}>Upload or take a photo of the ID
+                <input type="file" accept="image/*" capture="environment" onChange={e => { leave(); choosePhoto(index, e.target.files?.[0]); }} style={{ ...input, padding: 8 }} />
               </label>
             </div>
             {entry.photo && <img src={entry.photo} alt={`ID ${index + 1} preview`} style={{ display: 'block', maxWidth: 180, maxHeight: 110, marginTop: 10, borderRadius: 8, border: `1px solid ${colors.line}` }} />}

@@ -105,8 +105,9 @@ export default async function handler(req, res) {
       additionalRooms, // more rooms for the same stay: [{ roomId, adults, children }]
       stepFree,
       extraGuestMeal, // day / night tour: extra guests add a ₱350 meal each
-      seniorPwd, // { senior, pwd }: how many in the group (discount applied at the desk)
-      discountRequest, // true: the guest will upload their IDs and pay after staff approve
+      seniorPwd, // { senior, pwd }: how many in the group
+      discountRequest, // true: the guest will upload one ID and pay after staff approve
+      discountKind, // one eligible Senior or PWD ID type for this booking
       website, // honeypot field — real guests never fill this in
     } = req.body || {};
 
@@ -307,12 +308,12 @@ export default async function handler(req, res) {
     }
     // Discount requested online: the guest sends their IDs, staff check them,
     // and only then is a payment link issued. One room per request.
-    const reviewKinds = discountRequest === true ? discountKindsFor(seniorPwdDeclared) : [];
+    const reviewKinds = discountRequest === true ? discountKindsFor(seniorPwdDeclared, discountKind) : [];
     if (discountRequest === true && !reviewKinds.length) {
-      return res.status(400).json({ error: 'Enter how many senior citizens or PWDs are in your group.' });
+      return res.status(400).json({ error: 'Choose a Senior citizen or PWD ID type that matches a guest in your group.' });
     }
     if (reviewKinds.length > MAX_DISCOUNT_IDS) {
-      return res.status(400).json({ error: `Up to ${MAX_DISCOUNT_IDS} IDs can be sent online. Please present the others at the front desk.` });
+      return res.status(400).json({ error: 'Only one ID can be submitted online per booking. Please present any additional IDs at the front desk.' });
     }
     if (reviewKinds.length && extraRooms.length) {
       return res.status(400).json({ error: 'For bookings with several rooms, the discount is applied at the front desk.' });
