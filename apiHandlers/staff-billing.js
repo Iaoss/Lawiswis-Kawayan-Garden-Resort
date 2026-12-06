@@ -60,6 +60,8 @@ import { staffStamp } from '../src/lib/staffLabel';
 import { runOnce } from '../lib/offlineRequests';
 import { checkResortCapacity } from '../lib/resortCapacity';
 import { roomHasStairs } from '../src/lib/roomAccess';
+import { bookingWindow } from '../src/lib/bookingWindow';
+import { getCorporateRoomExtensionFee } from '../src/lib/corporatePackages';
 
 // The resort has no card terminal: guests pay at the counter by cash or QR
 // (GCash / QR Ph). 'card' stays accepted only for older bookings.
@@ -246,7 +248,7 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
       const roomBookingType = reservation.roomBookingType === 'daytour' ? 'daytour' : 'overnight';
       const amount = priceBookingDetails(room, {
         bookingType: roomBookingType,
-        tourPeriod: roomBookingType === 'daytour' ? 'day' : '',
+        tourPeriod: roomBookingType === 'daytour' ? reservation.tourPeriod || 'day' : '',
         checkIn,
         checkOut,
         nights: Number(reservation.nights) || 1,
@@ -264,14 +266,23 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
         addedAt: new Date().toISOString(),
       };
     });
+    const baseRoomTotal = roomChargeItems.reduce((sum, item) => sum + item.amount, 0);
+    const roomExtensionFee = getCorporateRoomExtensionFee(baseRoomTotal, Number(reservation.roomExtensionHours || 0));
+    const extensionItems = roomExtensionFee > 0 ? [{
+      id: 'corporate-room-time-extension',
+      kind: 'corporate-time-extension',
+      description: `Custom schedule extension · ${reservation.roomExtensionHours} extra hours at 10% per hour`,
+      amount: roomExtensionFee,
+      addedAt: new Date().toISOString(),
+    }] : [];
     const previousItems = Array.isArray(reservation.extraChargeItems) ? reservation.extraChargeItems : [];
-    const isCorporateRoomCharge = item => ['corporate-room', 'corporate-extra-room'].includes(item.kind);
+    const isCorporateRoomCharge = item => ['corporate-room', 'corporate-extra-room', 'corporate-time-extension'].includes(item.kind);
     const otherItems = previousItems.filter(item => !isCorporateRoomCharge(item));
     const previousRoomCharges = previousItems
       .filter(isCorporateRoomCharge)
       .reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const otherCharges = money(Number(reservation.extraCharges || 0) - previousRoomCharges);
-    const extraCharges = money(otherCharges + roomChargeItems.reduce((sum, item) => sum + item.amount, 0));
+    const extraCharges = money(otherCharges + baseRoomTotal + roomExtensionFee);
     const total = money(Number(reservation.totalAmount || 0) + extraCharges);
     remove.forEach(item => { if (item.blockId) transaction.delete(adminDb.collection('reservations').doc(item.blockId)); });
     const groupName = reservation.companyName || reservation.guestName || 'Group';
@@ -315,10 +326,11 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
       roomsAssignedBy: staff.name || staff.email || staff.uid,
       stepFree: existingStepFree,
       extraCharges,
-      extraChargeItems: [...otherItems, ...roomChargeItems],
+      roomExtensionFee,
+      extraChargeItems: [...otherItems, ...roomChargeItems, ...extensionItems],
       paymentStatus: paymentStatusFor(total, Number(reservation.amountPaid || 0)),
     });
-    return { assignedRooms, added: added.length, removed: remove.length, extraCharges, roomChargeItems, companyName: groupName };
+    return { assignedRooms, added: added.length, removed: remove.length, extraCharges, roomChargeItems, roomExtensionFee, companyName: groupName };
   });
 }
 
@@ -714,8 +726,10 @@ async function createCottageWalkIn({ staff, booking }) {
   const tourPeriod = booking.bookingOption === 'night' ? 'night' : booking.bookingOption === 'day' ? 'day' : '';
   if (!tourPeriod) throw new BillingError(400, 'A cottage-only booking is for a day tour or a night tour.');
   const date = typeof booking.checkIn === 'string' ? booking.checkIn : '';
-  const today = manilaDateKey();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) throw new BillingError(400, 'Choose today or a later date.');
+  const { today, maxDate } = bookingWindow();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || date > maxDate) {
+    throw new BillingError(400, `Choose a tour date from today through ${maxDate}.`);
+  }
   const cutoff = getWalkInTourCutoffError(date, tourPeriod);
   if (cutoff) throw new BillingError(400, cutoff);
   await assertResortOpen(date, date);
@@ -796,6 +810,12 @@ async function createWalkIn({ staff, booking = {} }) {
   // More rooms for the same group: linked bookings, paid together.
   const roomsError = getAdditionalRoomsError(roomId, booking.additionalRooms);
   if (roomsError) throw new BillingError(400, roomsError);
+  const { today, maxDate } = bookingWindow();
+  const checkIn = String(booking.checkIn || '').slice(0, 10);
+  const checkOut = String(booking.checkOut || booking.checkIn || '').slice(0, 10);
+  if (checkIn < today || checkIn > maxDate || checkOut > maxDate) {
+    throw new BillingError(400, `Choose dates from today through ${maxDate}.`);
+  }
   const additionalRooms = Array.isArray(booking.additionalRooms) ? booking.additionalRooms : [];
   const paymentMethod = COUNTER_PAYMENT_METHODS.includes(booking.paymentMethod) ? booking.paymentMethod : '';
   const paymentStatus = WALK_IN_PAYMENT_STATUSES.includes(booking.paymentStatus) ? booking.paymentStatus : '';
@@ -810,7 +830,6 @@ async function createWalkIn({ staff, booking = {} }) {
     const fullError = cottageAvailabilityError(await getCottageAvailabilityFor(String(booking.checkIn || ''), tour), cottageId);
     if (fullError) throw new BillingError(409, fullError);
   }
-  const today = manilaDateKey();
   await assertResortOpen(String(booking.checkIn || '').slice(0, 10), String(booking.checkOut || booking.checkIn || '').slice(0, 10));
   // The resort's guest limit (250 at a time) applies at the desk too.
   {
@@ -840,7 +859,7 @@ async function createWalkIn({ staff, booking = {} }) {
     const room = roomSnap.data();
     // Same rules as online bookings: tours are single-day, nothing starts
     // after today's check-in time, and the room's guest limit applies.
-    const details = detailsFromForm(booking, { room, walkIn: true });
+    const details = detailsFromForm(booking, { room, walkIn: true, maxDate });
     if (blockedRoomStatus(room.status, details.checkIn, today)) throw new BillingError(409, `Room ${room.roomNumber} isn’t available right now.`);
     if (await roomIsTaken(transaction, { roomId, roomNumber: room.roomNumber, checkIn: details.checkIn, checkOut: details.checkOut })) {
       throw new BillingError(409, `Room ${room.roomNumber} was just booked for those dates. Please choose another room.`);
@@ -852,7 +871,7 @@ async function createWalkIn({ staff, booking = {} }) {
       const extraSnap = await transaction.get(extraRoomRef);
       if (!extraSnap.exists) throw new BillingError(404, 'One of the extra rooms could not be found.');
       const extraRoom = extraSnap.data();
-      const extraDetails = detailsFromForm({ ...booking, adults: item.adults, children: item.children }, { room: extraRoom, walkIn: true });
+      const extraDetails = detailsFromForm({ ...booking, adults: item.adults, children: item.children }, { room: extraRoom, walkIn: true, maxDate });
       if (blockedRoomStatus(extraRoom.status, extraDetails.checkIn, today)) throw new BillingError(409, `Room ${extraRoom.roomNumber} isn’t available right now.`);
       if (await roomIsTaken(transaction, { roomId: item.roomId, roomNumber: extraRoom.roomNumber, checkIn: extraDetails.checkIn, checkOut: extraDetails.checkOut })) {
         throw new BillingError(409, `Room ${extraRoom.roomNumber} was just booked for those dates. Please choose another room.`);

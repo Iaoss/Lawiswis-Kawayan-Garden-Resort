@@ -58,7 +58,7 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
       return res.status(200).json({ max: RESORT_MAX_GUESTS, dates: getCrowdedDates(active, { from: dateKey(new Date(Date.now() + 8 * 3600000)) }) });
     }
-
+ 
     const queryStart = Array.isArray(req.query.startDate) ? req.query.startDate[0] : req.query.startDate;
     const queryEnd = Array.isArray(req.query.endDate) ? req.query.endDate[0] : req.query.endDate;
     const startDate = queryStart && queryEnd
