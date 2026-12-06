@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Pagination, usePagination } from '../../components/ui/pagination';
 import { BOOKING_OPTIONS, getBookingOptionId } from '../../lib/bookingDetails';
 import { DateField } from '../../components/ui/date-field';
+import ManageBooking from '../components/ManageBooking';
 
 const DARK = '#1a3a1a';
 const ACCENT = '#4a7c59';
@@ -242,18 +243,9 @@ export default function BookingHistory() {
         </div>
       )}
       {renderClosureMove(booking)}
+      {/* Move, cancel or contact: one button that opens the options. */}
       {['pending', 'confirmed'].includes(String(booking.status || '').toLowerCase()) && (
-        <div style={{ marginTop: 16, padding: 14, borderRadius: 10, background: '#eff6f0', color: '#374151', fontSize: 13, lineHeight: 1.6 }}>
-          <strong style={{ color: DARK }}>Need to move or cancel this booking?</strong>
-          <div style={{ marginTop: 4 }}>
-            Contact Lawiswis Kawayan Garden Resort and give your booking reference <strong>#{String(booking.bookingId).slice(0, 8).toUpperCase()}</strong>. Our staff will check the new dates and explain any fees under the <Link to="/cancellation-policy" style={{ color: ACCENT }}>cancellation policy</Link>.
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            <a href={`tel:${RESORT_PHONE.replace(/\s/g, '')}`} style={{ border: 0, borderRadius: 8, padding: '9px 14px', background: DARK, color: '#fff', fontWeight: 700, textDecoration: 'none' }}>Call {RESORT_PHONE}</a>
-            <a href={`mailto:${RESORT_EMAIL}?subject=${encodeURIComponent(`Booking #${String(booking.bookingId).slice(0, 8).toUpperCase()}`)}`} style={{ border: `1px solid ${ACCENT}`, borderRadius: 8, padding: '9px 14px', background: '#fff', color: DARK, fontWeight: 700, textDecoration: 'none' }}>Email us</a>
-            <Link to="/chat" style={{ border: `1px solid ${ACCENT}`, borderRadius: 8, padding: '9px 14px', background: '#fff', color: DARK, fontWeight: 700, textDecoration: 'none' }}>Chat with us</Link>
-          </div>
-        </div>
+        <ManageBooking booking={booking} phone={RESORT_PHONE} email={RESORT_EMAIL} />
       )}
     </article>
   );

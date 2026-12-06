@@ -353,3 +353,17 @@ code {
   --color-ink-muted: #6b6b63;
   --color-ink-success: #b5cf86;
 }
+
+/* Morphing modal (src/components/ui/morphing-modal.tsx). */
+:root {
+  --border-strong: rgba(33, 34, 38, 0.24);
+  --color-border-strong: var(--border-strong);
+}
+.dark,
+:root[data-dark="true"] {
+  --border-strong: rgba(230, 234, 240, 0.24);
+}
+/* Buttons that shrink a little when pressed. */
+.press { transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
+.press:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .press:active { transform: none; } }
