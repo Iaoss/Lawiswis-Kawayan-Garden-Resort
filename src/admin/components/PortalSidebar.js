@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { guardedNavigate } from '../lib/leaveGuard';
-import { Search } from 'lucide-react';
+import { BedDouble, CalendarDays, LayoutGrid, MessageSquare, Receipt, Search, UserPlus, Wallet } from 'lucide-react';
+import { AppleSpotlight } from '../../components/ui/apple-spotlight.tsx';
 import { collection, collectionGroup, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase/firebase';
 import {
@@ -100,12 +102,11 @@ function PortalGlobalSearch({ navItems, portalName }) {
   const routerNavigate = useNavigate();
   // Asks first when the current page has unsaved work (e.g. a half-filled walk-in).
   const navigate = useMemo(() => guardedNavigate(routerNavigate), [routerNavigate]);
-  const { isMobile, state, setOpen, setOpenMobile } = useAnimatedSidebar();
+  const { isMobile, state, setOpenMobile } = useAnimatedSidebar();
   const [term, setTerm] = useState('');
   const [records, setRecords] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [focused, setFocused] = useState(false);
   const cacheRef = useRef(null);
   const timerRef = useRef(null);
   const prefix = portalName === 'Admin' ? '/admin' : '/receptionist';
@@ -189,92 +190,94 @@ function PortalGlobalSearch({ navItems, portalName }) {
     : [];
 
   const results = [...pageResults, ...recordResults].slice(0, 10);
-  const showResults = focused && normalizedTerm.length > 0;
   const collapsed = !isMobile && state === 'collapsed';
+  const [open, setOpenSpotlight] = useState(false);
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 
-  const openResult = () => {
+  const close = useCallback(() => { setOpenSpotlight(false); setTerm(''); }, []);
+  const go = useCallback((path) => {
     if (isMobile) setOpenMobile(false);
-    setFocused(false);
-  };
+    close();
+    navigate(path);
+  }, [close, isMobile, navigate, setOpenMobile]);
+
+  // Ctrl + K (Cmd + K on a Mac) opens the search from anywhere in the portal.
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setOpenSpotlight(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const KIND_ICONS = { Page: LayoutGrid, Room: BedDouble, Reservation: CalendarDays, Payment: Wallet, Message: MessageSquare };
+  const spotlightResults = results.map((result) => {
+    const Icon = KIND_ICONS[result.kind] || Search;
+    return { id: result.id, icon: <Icon />, label: result.title, description: `${result.kind} · ${result.detail}`, link: result.path, onSelect: () => go(result.path) };
+  });
+  // Quick buttons beside the search: the sections staff open most.
+  const shortcuts = [
+    ['Reservations', CalendarDays],
+    ['Walk-in', UserPlus],
+    ['Billing', Receipt],
+    ['Room Management', BedDouble],
+  ].map(([label, Icon]) => {
+    const item = navItems.find((nav) => nav.label === label);
+    return item && { label, icon: <Icon />, link: item.path, onSelect: () => go(item.path) };
+  }).filter(Boolean);
+  const status = normalizedTerm.length === 0 ? ''
+    : normalizedTerm.length < 2 && !results.length ? 'Type at least 2 characters to search records.'
+      : loading && !recordResults.length ? 'Searching…'
+        : error ? error
+          : !results.length && records ? 'No matching pages or records found.' : '';
+
+  // Shown over the whole page (outside the sidebar, which may be animated).
+  const spotlight = typeof document === 'undefined' ? null : createPortal((
+    <AppleSpotlight
+      isOpen={open}
+      handleClose={close}
+      value={term}
+      onValueChange={setTerm}
+      results={spotlightResults}
+      shortcuts={shortcuts}
+      status={status}
+      placeholder="Search guests, rooms, bookings"
+    />
+  ), document.body);
 
   if (collapsed) {
     return (
       <div className="flex justify-center px-2 pb-2">
         <button
           type="button"
-          aria-label="Search the system"
-          title="Search the system"
-          onClick={() => setOpen(true)}
-          className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label="Search"
+          title={`Search (${isMac ? '⌘' : 'Ctrl'} K)`}
+          onClick={() => setOpenSpotlight(true)}
+          className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Search className="h-4 w-4" />
         </button>
+        {spotlight}
       </div>
     );
   }
 
   return (
     <div className="relative z-20 px-3 pb-3">
-      <label className="relative block">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => window.setTimeout(() => setFocused(false), 150)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setTerm('');
-              setFocused(false);
-              event.currentTarget.blur();
-            }
-            if (event.key === 'Enter' && results[0]) { openResult(); navigate(results[0].path); }
-          }}
-          placeholder="Search the system..."
-          aria-label="Search pages, rooms, reservations, guests, payments, and messages"
-          className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs text-foreground outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
-        />
-      </label>
-      {showResults && (
-        <div className="absolute left-3 right-3 top-full z-50 max-h-[min(45vh,360px)] overflow-y-auto rounded-xl border border-border bg-background p-1.5 shadow-xl">
-          {normalizedTerm.length < 2 ? (
-            <div className="px-3 py-2 text-xs text-muted-foreground">Type at least 2 characters to search records.</div>
-          ) : loading ? (
-            <div className="px-3 py-2 text-xs text-muted-foreground">Searching...</div>
-          ) : results.length ? (
-            <>
-              {results.map((result) => (
-                <a
-                  key={result.id}
-                  href={result.path}
-                  onClick={(event) => {
-                    // Switch pages inside the app instead of reloading it.
-                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                    event.preventDefault();
-                    openResult();
-                    navigate(result.path);
-                  }}
-                  className="flex min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-foreground no-underline transition-colors hover:bg-muted"
-                >
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                    <i className={`ti ${result.kind === 'Page' ? 'ti-layout-dashboard' : 'ti-search'} text-sm`} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium">{result.title}</span>
-                    <span className="block truncate text-[10px] text-muted-foreground">{result.kind} · {result.detail}</span>
-                  </span>
-                </a>
-              ))}
-              {error && <div role="alert" className="px-3 py-2 text-xs text-red-600">{error}</div>}
-            </>
-          ) : error ? (
-            <div role="alert" className="px-3 py-2 text-xs text-red-600">{error}</div>
-          ) : records ? (
-            <div className="px-3 py-2 text-xs text-muted-foreground">No matching pages or records found.</div>
-          ) : null}
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={() => setOpenSpotlight(true)}
+        aria-label="Search pages, rooms, reservations, guests, payments, and messages"
+        className="group flex h-9 w-full items-center gap-2 rounded-full border border-border bg-muted/50 px-3 text-xs font-medium text-muted-foreground shadow-sm transition hover:bg-background hover:text-foreground hover:shadow-md active:scale-[0.98]"
+      >
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span className="flex-1 text-left">Search</span>
+        <kbd className="rounded-md border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">{isMac ? '⌘' : 'Ctrl'} K</kbd>
+      </button>
+      {spotlight}
     </div>
   );
 }

@@ -243,6 +243,10 @@ function ReservationBoard({
   const [room, setRoom] = useState('all');
   // Box clicked under the calendar ('' = show everything on the day).
   const [dayFilter, setDayFilter] = useState('');
+  // Bookings tab: which dates to list. Upcoming (from today on, soonest
+  // first) is the default so staff see what is coming next.
+  const [when, setWhen] = useState('upcoming'); // upcoming | today | tomorrow | week | date | all
+  const [whenDate, setWhenDate] = useState(todayIso);
 
   const types = useMemo(() => [...new Set(reservations.map(r => r.type).filter(Boolean))], [reservations]);
   const rooms = useMemo(() => [...new Set(reservations.flatMap(r => (r.groupRooms || [r]).map(x => x.roomNumber)).filter(Boolean))].sort(), [reservations]);
@@ -267,8 +271,20 @@ function ReservationBoard({
   }, [grid, weekDays, items]);
 
   const dayItems = items.filter(r => staysOn(r, selected));
-  const listItems = scope === 'day' ? dayItems : items;
-  const pagination = usePagination(listItems, { pageSize: 10, resetKey: `${type}|${pay}|${room}|${scope}|${selected}` });
+  const addDaysIso = (iso, n) => { const d = fromIso(iso) || now; return toIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+  const tomorrowIso = addDaysIso(todayIso, 1);
+  // The date range each "When" choice covers; a booking shows if its stay overlaps it.
+  const whenRange = !isCalendar && {
+    upcoming: [todayIso, '9999-12-31'], today: [todayIso, todayIso], tomorrow: [tomorrowIso, tomorrowIso],
+    week: [todayIso, addDaysIso(todayIso, 6)], date: [whenDate, whenDate],
+  }[when];
+  const byWhen = whenRange
+    ? items
+      .filter(r => r.checkIn && r.checkIn <= whenRange[1] && (r.checkOut || r.checkIn) >= whenRange[0])
+      .sort((a, b) => String(a.checkIn).localeCompare(String(b.checkIn)) || String(a.checkInTime || '').localeCompare(String(b.checkInTime || '')))
+    : items;
+  const listItems = scope === 'day' ? dayItems : byWhen;
+  const pagination = usePagination(listItems, { pageSize: 10, resetKey: `${type}|${pay}|${room}|${scope}|${selected}|${when}|${whenDate}` });
   const visible = pagination.pageItems;
   const filtersActive = type !== 'all' || pay !== 'all' || room !== 'all';
   const showNav = tab !== 'list' || scope === 'day';
@@ -326,7 +342,8 @@ function ReservationBoard({
       ? `${shortDate(weekDays[0])} – ${shortDate(weekDays[6])}, ${weekDays[6].getFullYear()}`
       : (tab === 'day' || scope === 'day')
         ? `${DOW_LONG[selectedDate.getDay()]}, ${shortDate(selectedDate)}`
-        : 'All reservations';
+        : !isCalendar ? ({ upcoming: 'Upcoming reservations', today: "Today's reservations", tomorrow: "Tomorrow's reservations", week: 'Next 7 days', date: (() => { const d = fromIso(whenDate); return d ? `${DOW_LONG[d.getDay()]}, ${shortDate(d)}` : 'Reservations'; })(), all: 'All reservations' }[when])
+          : 'All reservations';
 
   // ── Mini calendar sidebar ──
   const sidebar = (
@@ -546,11 +563,33 @@ function ReservationBoard({
     </div>
   );
 
+  // Heading over each date's bookings when the list is in date order.
+  const dateHeading = iso => {
+    if (iso < todayIso) return 'Already staying';
+    if (iso === todayIso) return 'Today';
+    if (iso === tomorrowIso) return 'Tomorrow';
+    const d = fromIso(iso);
+    return d ? `${DOW_LONG[d.getDay()]}, ${shortDate(d)}${d.getFullYear() !== now.getFullYear() ? `, ${d.getFullYear()}` : ''}` : iso;
+  };
+  const listRows = whenRange && scope !== 'day'
+    ? visible.flatMap((r, i) => {
+      const heading = dateHeading(r.checkIn);
+      const previous = i > 0 ? dateHeading(visible[i - 1].checkIn) : '';
+      return heading === previous ? [row(r)] : [
+        <div key={`h-${r.id}`} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: i ? '8px 0 0' : 0, fontSize: 12, fontWeight: 700, color: t.TEXT }}>
+          {heading}
+          <span style={{ flex: 1, height: 1, background: t.BORDER }} />
+        </div>,
+        row(r),
+      ];
+    })
+    : visible.map(row);
   const listView = (
     <div style={{ display: 'grid', gap: 10 }}>
       {visible.length === 0
-        ? empty(scope === 'day' ? 'No reservations on this day. Pick another date or switch to All dates.' : 'No reservations match these filters.')
-        : visible.map(row)}
+        ? empty(scope === 'day' ? 'No reservations on this day. Pick another date or switch to All dates.'
+          : when === 'upcoming' && whenRange ? 'No upcoming reservations match these filters.' : 'No reservations for these dates and filters.')
+        : listRows}
       <Pagination
         pagination={pagination}
         itemLabel="reservations"
@@ -582,6 +621,28 @@ function ReservationBoard({
             </div>
             {isCalendar && <PillTabs variant="pill" t={t} size="sm" label="Calendar view" value={tab} onChange={setTab} items={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }]} />}
           </div>
+
+          {/* When: which dates the Bookings list shows */}
+          {!isCalendar && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              <div role="group" aria-label="Show bookings for" style={{ display: 'inline-flex', flexWrap: 'wrap', background: t.CARD2, border: `1px solid ${t.BORDER2}`, borderRadius: 999, padding: 3, gap: 2 }}>
+                {[['upcoming', 'Upcoming'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Next 7 days'], ['date', 'Pick a date'], ['all', 'All dates']].map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={when === id} onClick={() => setWhen(id)}
+                    style={{
+                      border: 'none', borderRadius: 999, padding: '6px 13px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                      background: when === id ? t.CARD : 'transparent', color: when === id ? t.TEXT : t.MUTED,
+                      boxShadow: when === id ? '0 1px 4px rgba(0,0,0,0.12)' : 'none', transition: 'background .2s, color .2s, box-shadow .2s',
+                    }}>{label}</button>
+                ))}
+              </div>
+              {when === 'date' && (
+                <input type="date" aria-label="Date" value={whenDate} onChange={e => e.target.value && setWhenDate(e.target.value)} style={ctl} />
+              )}
+              <span style={{ fontSize: 11.5, color: t.MUTED }}>
+                {countBookings(listItems)} booking{countBookings(listItems) === 1 ? '' : 's'}{when === 'upcoming' ? ' · soonest first' : ''}
+              </span>
+            </div>
+          )}
 
           {/* Filters */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -1744,14 +1805,16 @@ export default function Reservations() {
             <div role="presentation" onClick={event => { if (event.target === event.currentTarget) setSelectedId(null); }}
               style={{ position: 'fixed', inset: 0, zIndex: 1050, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '18px' }}>
               <section role="dialog" aria-modal="true" aria-labelledby="reservation-details-title"
-                style={{ width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '16px', padding: '22px', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', fontFamily: "'Poppins', sans-serif" }}>
+                style={{ width: '100%', maxWidth: '1000px', maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '16px', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', fontFamily: "'Poppins', sans-serif" }}>
+                {/* Header: always visible */}
+                <div style={{ padding: '18px 22px 12px', borderBottom: `1px solid ${BORDER2}`, flex: '0 0 auto' }}>
                 {scheduleReturnRoom && (
                   <button type="button" onClick={() => { const roomId = scheduleReturnRoom; setSelectedId(null); setReopenScheduleRoom(roomId); }}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: `1px solid ${BORDER2}`, background: CARD2, color: TEXT, borderRadius: '8px', padding: '6px 12px', marginBottom: '14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                     <i className="ti ti-arrow-left" aria-hidden="true" /> Back to calendar
                   </button>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                   <div>
                     <h2 id="reservation-details-title" style={{ color: TEXT, fontSize: '18px', margin: 0 }}>{s.guestName || 'Guest'}</h2>
                     <div style={{ color: ACCENT, fontSize: '12px', marginTop: '3px' }}>Booking ID: {s.id.slice(0, 8).toUpperCase()}</div>
@@ -1765,10 +1828,10 @@ export default function Reservations() {
                       style={{ border: `1px solid ${BORDER2}`, background: CARD2, color: TEXT, borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontSize: '16px' }}>×</button>
                   </div>
                 </div>
-                <div style={{ background: CARD2, border: `1px solid ${BORDER2}`, borderRadius: '12px', padding: '14px', marginBottom: '16px' }}>
-                  <div style={{ fontSize: '11px', color: MUTED, marginBottom: '10px' }}>Status — click a step to change it</div>
-                  {renderStepper(s, false)}
                 </div>
+                {/* Body: scrolls on its own. Two columns on a wide screen:
+                    status, summary and alerts on the left; the details on the right. */}
+                <div style={{ flex: '1 1 auto', overflowY: 'auto', padding: '16px 22px' }}>
                 {/* Easy to read: the key facts first, then short sections.
                     Rows that only say "None" / "No" are left out. */}
                 {(() => {
@@ -1786,8 +1849,13 @@ export default function Reservations() {
                   const balance = Math.max(0, outstandingAmount(s));
                   const tile = { background: CARD2, border: `1px solid ${BORDER2}`, borderRadius: '12px', padding: '10px 12px', minWidth: 0 };
                   return (
-                    <>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '16px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '0 24px', alignItems: 'start' }}>
+                    <div style={{ minWidth: 0 }}>
+                <div style={{ background: CARD2, border: `1px solid ${BORDER2}`, borderRadius: '12px', padding: '14px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '11px', color: MUTED, marginBottom: '10px' }}>Status — click a step to change it</div>
+                  {renderStepper(s, false)}
+                </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '10px', marginBottom: '16px' }}>
                         <div style={tile}>
                           <div style={{ fontSize: '11px', color: MUTED }}>Room</div>
                           <div style={{ fontSize: '14px', fontWeight: 700, color: TEXT, wordBreak: 'break-word' }}>{[s.roomNumber, s.roomType].filter(Boolean).join(' · ') || '—'}</div>
@@ -1803,6 +1871,26 @@ export default function Reservations() {
                           <div style={{ fontSize: '11px', color: MUTED }}>of {money(s.totalAmount)}</div>
                         </div>
                       </div>
+                {hasOutstandingBalance(s) && s.status !== 'cancelled' && (
+                  <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', background: dark ? 'rgba(217,119,6,0.12)' : '#fff7ed', border: `1px solid ${dark ? 'rgba(217,119,6,0.35)' : '#fed7aa'}`, borderRadius: '10px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '12px', color: TEXT }}>
+                      <strong>Balance due: {money(Math.max(0, outstandingAmount(s)))}</strong>
+                      <div style={{ fontSize: '11px', color: MUTED }}>{['pending', 'confirmed'].includes(s.status) ? 'The guest pays in full before check-in. Paying the full balance on the stay date checks them in.' : 'Collect it before check-out.'}</div>
+                    </div>
+                    <button type="button" onClick={() => navigate(billingPath(s.id))}
+                      style={{ border: 'none', borderRadius: '8px', padding: '9px 14px', background: '#d97706', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <i className="ti ti-receipt" aria-hidden="true" /> Collect payment in Billing
+                    </button>
+                  </div>
+                )}
+                {!String(s.email || '').trim() && s.status !== 'cancelled' && (
+                  <div style={{ marginBottom: '16px', fontSize: '12px', color: TEXT, background: CARD2, border: `1px solid ${BORDER2}`, borderRadius: '10px', padding: '10px 12px' }}>
+                    <i className="ti ti-mail-off" aria-hidden="true" style={{ marginRight: 6 }} />
+                    No email on this booking, so the guest gets no emailed receipt. Use <strong>Print receipt</strong> and hand it over at the counter.
+                  </div>
+                )}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
                       {order.map(name => {
                         const items = shown.filter(([label]) => sectionOf(label) === name);
                         if (!items.length) return null;
@@ -1820,28 +1908,13 @@ export default function Reservations() {
                           </div>
                         );
                       })}
-                    </>
+                    </div>
+                    </div>
                   );
                 })()}
-                {hasOutstandingBalance(s) && s.status !== 'cancelled' && (
-                  <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', background: dark ? 'rgba(217,119,6,0.12)' : '#fff7ed', border: `1px solid ${dark ? 'rgba(217,119,6,0.35)' : '#fed7aa'}`, borderRadius: '10px', padding: '10px 12px' }}>
-                    <div style={{ fontSize: '12px', color: TEXT }}>
-                      <strong>Balance due: {money(Math.max(0, outstandingAmount(s)))}</strong>
-                      <div style={{ fontSize: '11px', color: MUTED }}>{['pending', 'confirmed'].includes(s.status) ? 'The guest pays in full before check-in. Paying the full balance on the stay date checks them in.' : 'Collect it before check-out.'}</div>
-                    </div>
-                    <button type="button" onClick={() => navigate(billingPath(s.id))}
-                      style={{ border: 'none', borderRadius: '8px', padding: '9px 14px', background: '#d97706', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <i className="ti ti-receipt" aria-hidden="true" /> Collect payment in Billing
-                    </button>
-                  </div>
-                )}
-                {!String(s.email || '').trim() && s.status !== 'cancelled' && (
-                  <div style={{ marginTop: '16px', fontSize: '12px', color: TEXT, background: CARD2, border: `1px solid ${BORDER2}`, borderRadius: '10px', padding: '10px 12px' }}>
-                    <i className="ti ti-mail-off" aria-hidden="true" style={{ marginRight: 6 }} />
-                    No email on this booking, so the guest gets no emailed receipt. Use <strong>Print receipt</strong> and hand it over at the counter.
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px', flexWrap: 'wrap' }}>
+                </div>
+                {/* Actions: always visible at the bottom */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', flex: '0 0 auto', padding: '12px 22px', borderTop: `1px solid ${BORDER2}`, background: CARD }}>
                   <button type="button" onClick={async () => {
                     const win = openReceiptWindow();
                     if (!win) { setToast({ type: 'error', text: 'Allow pop-ups for this site to print the receipt.' }); return; }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useNavigate } from 'react-router-dom';
 import PortalSidebar from './PortalSidebar';
 import { AnimatedSidebarProvider } from '../../components/ui/animated-sidebar.tsx';
@@ -54,16 +54,21 @@ test('the admin menu keeps its groups', () => {
   expect(screen.getAllByText(/Front Desk/).length).toBeGreaterThan(0);
 });
 
-test('mouse selection keeps a search result open until navigation', () => {
+test('the Search button opens Spotlight; picking a page goes there', () => {
   renderSidebar(true);
-  const search = screen.getByRole('searchbox', { name: /Search pages/ });
-  fireEvent.focus(search);
+  fireEvent.click(screen.getByRole('button', { name: /Search pages/ }));
+  const search = screen.getByRole('textbox', { name: /Search guests, rooms, bookings/ });
   fireEvent.change(search, { target: { value: 'Room Management' } });
 
-  const result = screen.getAllByRole('link', { name: /Room Management/ })[0];
-  fireEvent.mouseDown(result);
-  expect(result).toBeInTheDocument();
-  fireEvent.click(result);
+  const spotlight = screen.getByRole('dialog', { name: 'Search' });
+  fireEvent.click(within(spotlight).getAllByRole('link', { name: /Room Management/ })[0]);
 
   expect(mockNavigate.mock.calls[0][0]).toBe('/receptionist/rooms');
+});
+
+test('Ctrl + K opens Spotlight, with shortcuts to the main sections', () => {
+  renderSidebar(true);
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+  expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument();
+  expect(screen.queryByPlaceholderText(/Search the system/)).toBeNull();
 });

@@ -32,8 +32,9 @@ import { subscribeCollection, subscribeLive } from '../lib/liveCollection';
 import { roomHasStairs } from '../../lib/roomAccess';
 import { decorateRoom } from '../../client/lib/roomCatalog';
 import NumberField from '../../components/ui/number-field';
+import SpotlightTypeahead from '../../components/ui/spotlight-typeahead';
 import { loadCollection } from '../lib/cachedCollection';
-import { findReturningGuests, guestPrefillFrom } from '../lib/returningGuests';
+import { findReturningGuests, guestPrefillFrom, isStayOver } from '../lib/returningGuests';
 import { bookingWindow } from '../../lib/bookingWindow';
 
 const COUPLE_ROOM_LIMIT_MESSAGE = 'This room is full for that many guests. Couple rooms take 2 guests; a Couple Room with Extra Bed takes a third adult. For bigger groups, choose a Family Room or Family Suite.';
@@ -1092,27 +1093,21 @@ export default function WalkIn() {
                       </div>
                       {/* Returning guest: fill in their details from an earlier booking. */}
                       <div style={{ marginBottom: 14, display: 'grid', gap: 8 }}>
-                        {!chosenGuest && (<>
-                        <label style={label} htmlFor="returning-guest">Returning guest? Search by name, mobile or email</label>
-                        <input id="returning-guest" type="search" value={guestQuery} onChange={e => setGuestQuery(e.target.value)}
-                          placeholder="e.g. Ana Cruz or 0917…" autoComplete="off" style={inp} />
-                        </>)}
-                        {guestMatches.length > 0 && (
-                          <div role="listbox" aria-label="Returning guests" style={{ display: 'grid', gap: 6 }}>
-                            {guestMatches.map(g => (
-                              <button key={g.key} type="button" role="option" aria-selected="false" onClick={() => fillFromReturningGuest(g)}
-                                style={{ ...inp, textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                                <span><strong>{g.guestName}</strong>{g.phone ? ` · ${g.phone}` : ''}{g.email ? ` · ${g.email}` : ''}</span>
-                                <span style={{ color: MUTED, fontSize: 11 }}>{g.bookingCount} booking{g.bookingCount === 1 ? '' : 's'}{g.activeBookings.length ? ` · ${g.activeBookings.length} active` : ''}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        {guestQuery.trim().length >= 2 && guestMatches.length === 0 && (
-                          <div style={{ fontSize: 11.5, color: MUTED }}>No earlier bookings match. Fill in the details below.</div>
+                        {!chosenGuest && (
+                          <SpotlightTypeahead id="returning-guest" label="Returning guest?"
+                            value={guestQuery} onChange={setGuestQuery}
+                            hints={['Search by name, e.g. Ana Cruz', 'Search by mobile, e.g. 0917…', 'Search by email']}
+                            results={guestMatches.map(g => ({
+                              key: g.key, guest: g, title: g.guestName,
+                              detail: [g.phone, g.email].filter(Boolean).join(' · '),
+                              meta: `${g.bookingCount} booking${g.bookingCount === 1 ? '' : 's'}${g.activeBookings.length ? ` · ${g.activeBookings.length} active` : ''}`,
+                            }))}
+                            onPick={item => fillFromReturningGuest(item.guest)}
+                            emptyText="No earlier bookings match. Fill in the details below."
+                            colors={{ TEXT, MUTED, CARD, CARD2, BORDER, ACCENT }} />
                         )}
                         {chosenGuest && (
-                          <div role="status" style={{ background: CARD2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: '10px 12px', fontSize: 12, color: TEXT, display: 'grid', gap: 8 }}>
+                          <motion.div role="status" initial={{ opacity: 0, y: 8, scale: 0.98, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }} transition={{ type: 'spring', stiffness: 420, damping: 34 }} style={{ background: CARD2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: '10px 12px', fontSize: 12, color: TEXT, display: 'grid', gap: 8 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontSize: 14, fontWeight: 700 }}>
@@ -1137,12 +1132,12 @@ export default function WalkIn() {
                                 </button>
                               </div>
                             </div>
-                            {chosenGuest.activeBookings.length > 0 && (
+                            {chosenGuest.activeBookings.some(b => !isStayOver(b)) && (
                               <label style={{ display: 'grid', gap: 4, fontSize: 11.5, color: MUTED }}>
                                 Put this stay on the same bill as:
                                 <select value={linkTargetId} onChange={e => setLinkTargetId(e.target.value)} style={inp} aria-label="Same bill as">
                                   <option value="">No, a separate booking and bill</option>
-                                  {chosenGuest.activeBookings.map(b => (
+                                  {chosenGuest.activeBookings.filter(b => !isStayOver(b)).map(b => (
                                     <option key={b.id} value={b.id}>
                                       #{b.id.slice(0, 8).toUpperCase()} · {b.roomNumber ? `Room ${b.roomNumber}` : 'Booking'} · {b.checkIn}{b.checkOut && b.checkOut !== b.checkIn ? ` → ${b.checkOut}` : ''} · {b.status}
                                     </option>
@@ -1151,7 +1146,7 @@ export default function WalkIn() {
                                 {linkTargetId && <span>Both bookings keep their own room and dates, and are paid together in Billing.</span>}
                               </label>
                             )}
-                          </div>
+                          </motion.div>
                         )}
                       </div>
                       {(!chosenGuest || editingGuest || Object.values(nameErrors).some(Boolean)) && (
