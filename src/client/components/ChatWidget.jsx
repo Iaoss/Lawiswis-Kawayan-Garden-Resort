@@ -8,9 +8,14 @@ import { askForAutoAnswer, loadQuickQuestions, sendQuickQuestion, sortChatMessag
 import ChatText from './ChatText';
 import ChatAvailability from './ChatAvailability';
 import RequiredMark from './RequiredMark';
+import { GlassMessage, GlassMessageContent } from '../../components/ui/glass-message.tsx';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
+// Liquid-glass bubbles: the guest's own messages are tinted resort green, on a
+// soft green backdrop so the glass shows.
+const GUEST_TINT = 'rgba(26, 58, 26, 0.86)';
+const GLASS_BG = 'linear-gradient(160deg, #eef3e4 0%, #f8f6ef 50%, #e3ede0 100%)';
 const LIGHT = '#f9fafb';
 const countWords = value => value.trim() ? value.trim().split(/\s+/).length : 0;
 const limitWords = value => {
@@ -310,20 +315,15 @@ export default function ChatWidget() {
               </form>
             ) : (
               <>
-                <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div role="log" aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px', background: GLASS_BG }}>
                   {chatError && <div role="alert" style={{ color: '#991b1b', background: '#fef2f2', borderRadius: 8, padding: 10, fontSize: 11 }}>{chatError}</div>}
                   {messages.map(m => (
-                    <div key={m.id} style={{ display: 'flex', justifyContent: m.sender === 'guest' ? 'flex-end' : 'flex-start' }}>
-                      <div style={{ maxWidth: '78%', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ alignSelf: m.sender === 'guest' ? 'flex-end' : 'flex-start', background: m.sender === 'guest' ? DARK : '#fff', color: m.sender === 'guest' ? '#d4f550' : '#111', border: m.sender === 'guest' ? 'none' : '1px solid #e5e7eb', borderRadius: '18px', padding: '12px 14px', fontSize: '13px', lineHeight: 1.5, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-                          <ChatText text={m.text} />
-                        </div>
-                        <div style={{ fontSize: '10px', color: '#9ca3af', textAlign: m.sender === 'guest' ? 'right' : 'left' }}>
-                          {m.sender === 'bot' && 'Automatic reply · '}
-                          {(m.timestamp || m.createdAt)?.seconds ? new Date((m.timestamp || m.createdAt).seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Sending...'}
-                        </div>
-                      </div>
-                    </div>
+                    <GlassMessage key={m.id} from={m.sender === 'guest' ? 'user' : 'assistant'}
+                      footer={<>{m.sender === 'bot' && 'Automatic reply · '}{(m.timestamp || m.createdAt)?.seconds ? new Date((m.timestamp || m.createdAt).seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Sending...'}</>}>
+                      <GlassMessageContent tint={m.sender === 'guest' ? GUEST_TINT : undefined} className="max-w-[min(32rem,78vw)] text-[13px]" style={m.sender === 'guest' ? { color: '#d4f550' } : undefined}>
+                        <ChatText text={m.text} />
+                      </GlassMessageContent>
+                    </GlassMessage>
                   ))}
                   <div ref={bottomRef} />
                 </div>

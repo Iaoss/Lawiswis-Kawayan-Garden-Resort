@@ -11,6 +11,7 @@ import { BeamAvatar, StaffAvatar, guestAvatarSeed } from '../../components/ui/be
 import { useStaffAccess } from '../lib/useStaffAccess';
 import { appConfirm } from '../../components/ui/app-dialog';
 import { staffLabel } from '../../lib/staffLabel';
+import { GlassMessage, GlassMessageContent } from '../../components/ui/glass-message.tsx';
 
 const ACCENT = '#9cb56f';
 const DARK   = '#1A312C';
@@ -371,34 +372,27 @@ export default function Messages() {
               )}
 
               {/* Messages */}
-              <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px', background: C.chatBg }}>
+              <div role="log" aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px', background: settings?.darkMode ? 'linear-gradient(160deg, #161615 0%, #1c211b 55%, #141814 100%)' : 'linear-gradient(160deg, #eef3e4 0%, #f8f6ef 50%, #e3ede0 100%)' }}>
                 {messages.length === 0 && (
                   <div style={{ textAlign: 'center', color: MUTED, fontSize: '12px', padding: '30px' }}>
                     No messages yet. Say hello!
                   </div>
                 )}
-                {messages.map(m => (
-                  <div key={m.id} style={{ display: 'flex', justifyContent: ['staff', 'bot'].includes(m.sender) ? 'flex-end' : 'flex-start', gap: '8px', alignItems: 'flex-end' }}>
-                    {!['staff', 'bot'].includes(m.sender) && (
-                      <BeamAvatar seed={guestAvatarSeed(selected)} size={28} />
-                    )}
-                    <div style={{ maxWidth: '65%' }}>
-                      <div style={{ background: ['staff', 'bot'].includes(m.sender) ? DARK : C.card, color: ['staff', 'bot'].includes(m.sender) ? ACCENT : C.text, border: ['staff', 'bot'].includes(m.sender) ? 'none' : `1px solid ${C.border}`, borderRadius: ['staff', 'bot'].includes(m.sender) ? '16px 16px 4px 16px' : '16px 16px 16px 4px', padding: '10px 14px', fontSize: '13px', lineHeight: '1.5', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                {messages.map(m => {
+                  const fromResort = ['staff', 'bot'].includes(m.sender);
+                  const replier = m.sender === 'bot' ? 'Auto-reply' : `Replied by ${staffLabel(m.staffName, m.staffRole)}`;
+                  return (
+                    <GlassMessage key={m.id} from={fromResort ? 'user' : 'assistant'}
+                      avatar={fromResort
+                        ? <span title={replier} style={{ display: 'grid', placeItems: 'center' }}><StaffAvatar seed={m.staffAvatar} name={m.staffName || (m.sender === 'bot' ? 'Auto reply' : 'Staff')} size={28} background={ACCENT} color={DARK} /></span>
+                        : <BeamAvatar seed={guestAvatarSeed(selected)} size={28} />}
+                      footer={<span style={{ color: MUTED, opacity: 1 }}>{fromResort && `${replier} · `}{(m.timestamp || m.createdAt)?.seconds ? new Date((m.timestamp || m.createdAt).seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Sending...'}</span>}>
+                      <GlassMessageContent tint={fromResort ? 'rgba(26, 49, 44, 0.88)' : undefined} className="max-w-[min(32rem,60vw)] text-[13px]" style={fromResort ? { color: ACCENT } : undefined}>
                         {m.text}
-                      </div>
-                      <div style={{ fontSize: '10px', color: MUTED, marginTop: '4px', textAlign: ['staff', 'bot'].includes(m.sender) ? 'right' : 'left' }}>
-                        {m.sender === 'bot' && 'Auto-reply · '}
-                        {m.sender === 'staff' && `Replied by ${staffLabel(m.staffName, m.staffRole)} · `}
-                        {(m.timestamp || m.createdAt)?.seconds ? new Date((m.timestamp || m.createdAt).seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Sending...'}
-                      </div>
-                    </div>
-                    {['staff', 'bot'].includes(m.sender) && (
-                      <span title={m.sender === 'bot' ? 'Auto-reply' : `Replied by ${staffLabel(m.staffName, m.staffRole)}`}>
-                        <StaffAvatar seed={m.staffAvatar} name={m.staffName || (m.sender === 'bot' ? 'Auto reply' : 'Staff')} size={28} background={ACCENT} color={DARK} />
-                      </span>
-                    )}
-                  </div>
-                ))}
+                      </GlassMessageContent>
+                    </GlassMessage>
+                  );
+                })}
                 <div ref={bottomRef} />
               </div>
 
