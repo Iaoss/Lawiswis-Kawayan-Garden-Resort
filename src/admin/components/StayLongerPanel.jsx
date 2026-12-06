@@ -3,6 +3,7 @@ import { staffApi } from '../lib/staffApi';
 import { OVERNIGHT_TIME_SLOTS } from '../../lib/bookingPricing';
 import { getBookingOptionId } from '../../lib/bookingDetails';
 import { money } from '../lib/money';
+import { DateField } from '../../components/ui/date-field';
 
 // Extend a checked-in stay on the spot: turn a day or night tour into an
 // overnight stay, or add nights to an overnight stay. The server reprices it
@@ -75,7 +76,7 @@ export default function StayLongerPanel({ reservation, colors, onSaved }) {
       </div>
       <label style={{ display: 'grid', gap: 5, fontSize: 11, fontWeight: 600, color: MUTED }}>
         New check-out date
-        <input type="date" min={minOut} value={checkOut} onChange={e => setCheckOut(e.target.value)} style={inp} />
+        <DateField min={minOut} value={checkOut} onChange={e => setCheckOut(e.target.value)} style={inp} />
       </label>
       {isTour && (
         <label style={{ display: 'grid', gap: 5, fontSize: 11, fontWeight: 600, color: MUTED }}>

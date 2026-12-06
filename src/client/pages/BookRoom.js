@@ -48,6 +48,7 @@ import DiscountIdForm, { idEntryError } from '../components/DiscountIdForm';
 import { discountKindsFor } from '../../lib/discountReview';
 import { roomHasStairs } from '../../lib/roomAccess';
 import RequiredMark from '../components/RequiredMark';
+import { DateField } from '../../components/ui/date-field';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
@@ -296,13 +297,13 @@ export default function BookRoom() {
     <form onSubmit={event => { event.preventDefault(); applyDates(); }}
       style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', alignItems: 'end', marginTop: '12px', textAlign: 'left' }}>
       <label style={{ display: 'grid', gap: '5px', fontSize: '11px', fontWeight: 600, color: '#355a42' }}>{editorIsTour ? 'Date' : 'Check-in'}
-        <input type="date" required min={today} max={maximumBookingDate} value={dateEditor.checkIn}
+        <DateField required min={today} max={maximumBookingDate} value={dateEditor.checkIn}
           onChange={event => { const value = event.target.value; setDateEditor(current => ({ ...current, checkIn: value, checkOut: current.checkOut && current.checkOut < value ? '' : current.checkOut, error: '' })); }}
           style={{ border: '1px solid #d1d5db', borderRadius: '8px', padding: '9px', font: 'inherit', background: '#fff' }} />
       </label>
       {!editorIsTour && (
         <label style={{ display: 'grid', gap: '5px', fontSize: '11px', fontWeight: 600, color: '#355a42' }}>Check-out
-          <input type="date" required min={dateEditor.checkIn || today} max={maximumBookingDate} value={dateEditor.checkOut}
+          <DateField required min={dateEditor.checkIn || today} max={maximumBookingDate} value={dateEditor.checkOut}
             onChange={event => setDateEditor(current => ({ ...current, checkOut: event.target.value, error: '' }))}
             style={{ border: '1px solid #d1d5db', borderRadius: '8px', padding: '9px', font: 'inherit', background: '#fff' }} />
         </label>

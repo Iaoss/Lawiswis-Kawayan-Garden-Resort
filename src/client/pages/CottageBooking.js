@@ -16,6 +16,7 @@ import { IMAGE_WIDTHS, optimizeImage } from '../../lib/imageUrl';
 import { Trees } from 'lucide-react';
 import NumberField from '../../components/ui/number-field';
 import RequiredMark from '../components/RequiredMark';
+import { DateField } from '../../components/ui/date-field';
 
 // Day tour or night tour with just a cottage — no room needed. Guests pay
 // the swimming entrance per person plus the cottage.
@@ -196,7 +197,7 @@ export default function CottageBooking() {
                 ))}
               </div>
               <label style={label}><span>Date<RequiredMark /></span>
-                <input type="date" required min={today} max={maxDate} value={form.date} onChange={e => set('date', e.target.value)} style={input} />
+                <DateField required min={today} max={maxDate} value={form.date} onChange={e => set('date', e.target.value)} style={input} />
               </label>
               {cutoffError && <p role="alert" style={{ color: '#b42318', font: `12px ${SANS}`, margin: '10px 0 0' }}>{cutoffError}</p>}
             </section>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { loadRooms, isRoomOutOfService } from '../lib/roomOccupancy';
 import { manilaDateKey } from '../../lib/reservationStatus';
+import { DateField } from '../../components/ui/date-field';
 
 // Room schedule: every room as a row and the next days as columns, so staff
 // can see at a glance when each room is taken. Each day is split into
@@ -323,7 +324,7 @@ export default function RoomSchedule({ reservations, t, onSelect, reopenRoomId =
           <button type="button" style={ctl} onClick={() => setFrom(key => addDays(key, -7))} aria-label="Previous week"><i className="ti ti-chevron-left" aria-hidden="true" /></button>
           <button type="button" style={ctl} onClick={() => setFrom(today)}>Today</button>
           <button type="button" style={ctl} onClick={() => setFrom(key => addDays(key, 7))} aria-label="Next week"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
-          <input type="date" value={from} onChange={event => event.target.value && setFrom(event.target.value)} style={ctl} aria-label="Start date" />
+          <DateField value={from} onChange={event => event.target.value && setFrom(event.target.value)} style={ctl} aria-label="Start date" />
         </div>
       </div>
 

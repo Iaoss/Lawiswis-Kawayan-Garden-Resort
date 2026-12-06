@@ -6,6 +6,7 @@ import PageLayout from '../components/PageLayout';
 import { useSettings } from '../components/SettingsContext';
 import { safeHttpUrl } from '../../lib/safeUrl';
 import { uploadImage } from '../lib/uploadImage';
+import { DateField } from '../../components/ui/date-field';
 
 // Photos upload through the server, so no Cloudinary setting is in the page.
 const uploadToCloudinary = file => uploadImage(file, 'news');
@@ -396,7 +397,7 @@ export default function NewsManagement() {
 
                   <div>
                     <label style={{ fontSize: 11, color: SUBTEXT, marginBottom: 5, display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Published Date</label>
-                    <input style={inputStyle} type="date" value={form.publishedAt} onChange={e => setForm({ ...form, publishedAt: e.target.value })} />
+                    <DateField style={inputStyle} value={form.publishedAt} onChange={e => setForm({ ...form, publishedAt: e.target.value })} />
                   </div>
                   <div>
                     <label style={{ fontSize: 11, color: SUBTEXT, marginBottom: 5, display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>External Link (optional)</label>

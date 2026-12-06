@@ -24,6 +24,7 @@ import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell,
 } from 'recharts';
+import { DateField } from '../../components/ui/date-field';
 
 
 const statusColors = {
@@ -480,8 +481,7 @@ export default function AdminDashboard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
               <span style={{ fontWeight: '700', fontSize: '14px', color: TEXT }}>Room Availability</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <input
-                  type="date"
+                <DateField
                   aria-label="Room availability date"
                   value={availabilityDay}
                   onChange={e => setAvailabilityDate(e.target.value)}
@@ -667,8 +667,7 @@ export default function AdminDashboard() {
                   placeholder="Task title..."
                   style={inputStyle}
                 />
-                <input
-                  type="date"
+                <DateField
                   min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}
                   value={newTaskDate}
                   onChange={e => setNewTaskDate(e.target.value)}

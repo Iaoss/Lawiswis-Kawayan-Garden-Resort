@@ -6,6 +6,7 @@ import { staffLabel } from '../../lib/staffLabel';
 import { db } from '../../firebase/firebase';
 import PageLayout from '../components/PageLayout';
 import { useSettings } from '../components/SettingsContext';
+import { DateField } from '../../components/ui/date-field';
 
 // Admin-only list of what staff did: payments, charges, walk-ins, edits,
 // cancellations, status changes, refund and date-change decisions, room
@@ -206,10 +207,10 @@ export default function ActivityLog() {
               {actionOptions.map(action => <option key={action} value={action}>{actionLabel(action)}</option>)}
             </select>
             <label style={{ fontSize: 11, color: c.muted, display: 'flex', alignItems: 'center', gap: 6 }}>
-              From <input type="date" value={from} onChange={event => setFrom(event.target.value)} style={field} />
+              From <DateField value={from} onChange={event => setFrom(event.target.value)} style={field} />
             </label>
             <label style={{ fontSize: 11, color: c.muted, display: 'flex', alignItems: 'center', gap: 6 }}>
-              To <input type="date" value={to} onChange={event => setTo(event.target.value)} style={field} />
+              To <DateField value={to} onChange={event => setTo(event.target.value)} style={field} />
             </label>
             {hasFilters && (
               <button type="button" onClick={() => { setSearch(''); setStaffFilter('all'); setRoleFilter('all'); setGroupFilter('all'); setActionFilter('all'); setFrom(''); setTo(''); }}

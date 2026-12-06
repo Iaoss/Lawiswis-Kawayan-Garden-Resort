@@ -12,6 +12,7 @@ import { MAX_ROOMS_PER_BOOKING } from '../../lib/groupBooking';
 import { bookingsOnRoom, isRoomOutOfService, loadRooms } from '../lib/roomOccupancy';
 import { appConfirm } from '../../components/ui/app-dialog';
 import NumberField from '../../components/ui/number-field';
+import { DateField } from '../../components/ui/date-field';
 
 const peso = value => money(value);
 
@@ -178,13 +179,13 @@ export default function EditBookingDialog({ reservation, reservations = [], onCl
             </select>
           </label>
           <label style={field}>{isTour ? 'Date' : 'Check-in'}
-            <input type="date" required disabled={arrivalLocked} min={reservation.checkIn < todayKey ? reservation.checkIn : todayKey} value={form.checkIn}
+            <DateField required disabled={arrivalLocked} min={reservation.checkIn < todayKey ? reservation.checkIn : todayKey} value={form.checkIn}
               onChange={e => setForm(f => ({ ...f, checkIn: e.target.value }))} style={input} />
           </label>
           {!isTour && (
             <>
               <label style={field}>Check-out
-                <input type="date" required min={form.checkIn} value={form.checkOut}
+                <DateField required min={form.checkIn} value={form.checkOut}
                   onChange={e => setForm(f => ({ ...f, checkOut: e.target.value }))} style={input} />
               </label>
               <label style={{ ...field, gridColumn: '1 / -1' }}>Check-in time

@@ -36,6 +36,7 @@ import SpotlightTypeahead from '../../components/ui/spotlight-typeahead';
 import { loadCollection } from '../lib/cachedCollection';
 import { findReturningGuests, guestPrefillFrom, isStayOver } from '../lib/returningGuests';
 import { bookingWindow } from '../../lib/bookingWindow';
+import { DateField } from '../../components/ui/date-field';
 
 const COUPLE_ROOM_LIMIT_MESSAGE = 'This room is full for that many guests. Couple rooms take 2 guests; a Couple Room with Extra Bed takes a third adult. For bigger groups, choose a Family Room or Family Suite.';
 
@@ -793,7 +794,7 @@ export default function WalkIn() {
                               style={{ border: 0, background: 'transparent', color: ACCENT, fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, textTransform: 'none', letterSpacing: 0 }}>Today</button>
                           )}
                         </label>
-                        <input type="date" min={today} max={maxDate} value={form.checkIn} style={inp}
+                        <DateField min={today} max={maxDate} value={form.checkIn} style={inp}
                           onChange={e => {
                             const checkIn = e.target.value;
                             setForm(p => ({ ...p, checkIn, checkOut: p.checkOut && checkIn && p.checkOut <= checkIn ? '' : p.checkOut }));
@@ -803,7 +804,7 @@ export default function WalkIn() {
                         <>
                           <div>
                             <label style={label}>Check-out</label>
-                            <input type="date" disabled={!form.checkIn}
+                            <DateField disabled={!form.checkIn}
                               min={form.checkIn ? addDays(form.checkIn, 1) : today} max={maxCheckOut}
                               value={form.checkOut} style={{ ...inp, opacity: form.checkIn ? 1 : 0.6 }}
                               onChange={e => setForm(p => ({ ...p, checkOut: e.target.value }))} />

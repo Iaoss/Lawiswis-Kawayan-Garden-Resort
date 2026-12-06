@@ -9,6 +9,7 @@ import { money } from '../lib/money';
 import { loadCollection } from '../lib/cachedCollection';
 import { useNavigate } from 'react-router-dom';
 import { prepareBookAgain } from '../lib/returningGuests';
+import { DateField } from '../../components/ui/date-field';
 
 const normalizeStatus = status => String(status || 'pending').toLowerCase().trim().replace(/[\s_]+/g, '-');
 const dateKey = value => {
@@ -190,12 +191,12 @@ export default function CustomerManagement() {
           </div>
           <div>
             <label htmlFor="customer-checkin-start" style={{ display: 'block', fontSize: '12px', color: SUBTEXT, marginBottom: '4px' }}>Stay Check-in From</label>
-            <input id="customer-checkin-start" type="date" value={checkInStart} max={checkInEnd || undefined} onChange={e => setCheckInStart(e.target.value)}
+            <DateField id="customer-checkin-start" value={checkInStart} max={checkInEnd || undefined} onChange={e => setCheckInStart(e.target.value)}
               style={{ border: `1px solid ${BORDER}`, borderRadius: '8px', padding: '9px 12px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", width: '100%', background: CARD2, color: TEXT, boxSizing: 'border-box' }} />
           </div>
           <div>
             <label htmlFor="customer-checkin-end" style={{ display: 'block', fontSize: '12px', color: SUBTEXT, marginBottom: '4px' }}>Stay Check-in To</label>
-            <input id="customer-checkin-end" type="date" value={checkInEnd} min={checkInStart || undefined} onChange={e => setCheckInEnd(e.target.value)}
+            <DateField id="customer-checkin-end" value={checkInEnd} min={checkInStart || undefined} onChange={e => setCheckInEnd(e.target.value)}
               style={{ border: `1px solid ${BORDER}`, borderRadius: '8px', padding: '9px 12px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", width: '100%', background: CARD2, color: TEXT, boxSizing: 'border-box' }} />
           </div>
           <button type="button" onClick={resetFilters}

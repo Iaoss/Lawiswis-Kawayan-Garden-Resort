@@ -4,6 +4,7 @@ import { auth, db } from '../../firebase/firebase';
 import { getSeasonPeriodError, normalizeSeasonPeriods } from '../../lib/seasonalRates';
 import { logStaffActivity } from '../lib/activityLog';
 import { appConfirm } from '../../components/ui/app-dialog';
+import { DateField } from '../../components/ui/date-field';
 
 // Admin: holiday and peak-season prices (Holy Week, Christmas, summer
 // weekends). Each period raises (or lowers) room rates by a percentage for
@@ -110,10 +111,10 @@ export default function SeasonalRatesManager({ colors }) {
                 <input value={form.name} maxLength={40} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Holy Week" style={input} />
               </label>
               <label style={{ display: 'grid', gap: 4, fontSize: 11, fontWeight: 600, color: c.SUBTEXT }}>From
-                <input type="date" value={form.from} onChange={e => setForm({ ...form, from: e.target.value, to: form.to && form.to >= e.target.value ? form.to : e.target.value })} style={input} />
+                <DateField value={form.from} onChange={e => setForm({ ...form, from: e.target.value, to: form.to && form.to >= e.target.value ? form.to : e.target.value })} style={input} />
               </label>
               <label style={{ display: 'grid', gap: 4, fontSize: 11, fontWeight: 600, color: c.SUBTEXT }}>To
-                <input type="date" value={form.to} min={form.from || undefined} onChange={e => setForm({ ...form, to: e.target.value })} style={input} />
+                <DateField value={form.to} min={form.from || undefined} onChange={e => setForm({ ...form, to: e.target.value })} style={input} />
               </label>
               <label style={{ display: 'grid', gap: 4, fontSize: 11, fontWeight: 600, color: c.SUBTEXT }}>Change (%)
                 <input type="number" step="1" min="-50" max="100" value={form.percent} onChange={e => setForm({ ...form, percent: e.target.value })} style={input} />

@@ -21,6 +21,7 @@ import { closedPeriodMessage, findClosedPeriod } from '../../lib/closedDates';
 import { describeBooking } from '../../lib/stayDescription';
 import { suggestRoomCombinations } from '../../lib/bookingSuggestions';
 import RequiredMark from '../components/RequiredMark';
+import { DateField, TimeField } from '../../components/ui/date-field';
 
 const GROUP_STEPS = ['Your group', 'Dates', 'Rooms', 'Review & pay'];
 const formatDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -557,8 +558,8 @@ export default function CorporateBooking() {
                 <option value="nighttour">{CORPORATE_TOUR_TIME_SLOTS.night.label}</option>
                 <option value="overnight">Overnight Stay (21-hour standard blocks)</option>
               </select></label>
-              <label style={labelStyle}><span>{isTour ? 'Event date' : 'Check-in'}<RequiredMark /></span><input type="date" name="checkIn" min={earliestDate} max={maxDate} value={form.checkIn} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkIn'))} style={inputStyle} />{fieldError('checkIn')}</label>
-              {form.bookingType === 'overnight' && <label style={labelStyle}><span>Check-out (up to {MAX_CORPORATE_STAY_NIGHTS} nights)<RequiredMark /></span><input type="date" name="checkOut" min={form.checkIn || earliestDate} max={lastCheckOut} value={form.checkOut} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkOut'))} style={inputStyle} />{fieldError('checkOut')}</label>}
+              <label style={labelStyle}><span>{isTour ? 'Event date' : 'Check-in'}<RequiredMark /></span><DateField name="checkIn" min={earliestDate} max={maxDate} value={form.checkIn} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkIn'))} style={inputStyle} />{fieldError('checkIn')}</label>
+              {form.bookingType === 'overnight' && <label style={labelStyle}><span>Check-out (up to {MAX_CORPORATE_STAY_NIGHTS} nights)<RequiredMark /></span><DateField name="checkOut" min={form.checkIn || earliestDate} max={lastCheckOut} value={form.checkOut} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkOut'))} style={inputStyle} />{fieldError('checkOut')}</label>}
             </div>
             {form.bookingType === 'overnight' && form.checkIn && form.checkOut && form.checkOut > form.checkIn && (
               <p style={{ margin: '14px 0 0', color: FOREST, font: `600 13px/1.6 ${SANS}` }}>
@@ -575,11 +576,11 @@ export default function CorporateBooking() {
                 </label>
                 {customSchedule && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginTop: '14px' }}>
                   <label style={labelStyle}><span>Custom check-in time<RequiredMark /></span>
-                    <input type="time" name="preferredCheckInTime" value={form.preferredCheckInTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckInTime'))} style={inputStyle} required />
+                    <TimeField name="preferredCheckInTime" value={form.preferredCheckInTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckInTime'))} style={inputStyle} required />
                     {fieldError('preferredCheckInTime')}
                   </label>
                   <label style={labelStyle}><span>Custom check-out time<RequiredMark /></span>
-                    <input type="time" name="preferredCheckOutTime" value={form.preferredCheckOutTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckOutTime'))} style={inputStyle} required />
+                    <TimeField name="preferredCheckOutTime" value={form.preferredCheckOutTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckOutTime'))} style={inputStyle} required />
                     {fieldError('preferredCheckOutTime')}
                   </label>
                 </div>}

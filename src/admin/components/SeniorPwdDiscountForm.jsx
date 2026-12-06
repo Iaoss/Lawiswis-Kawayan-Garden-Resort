@@ -5,6 +5,7 @@ import {
   CHECK_METHODS, DISCOUNT_KINDS, PHILSYS_VERIFY_URL, PWD_VERIFY_URL, calculateSeniorPwdDiscount, formatPwdId, getDiscountIdError,
 } from '../../lib/seniorPwdDiscount';
 import { openIdLookup } from '../lib/idLookup';
+import { DateField } from '../../components/ui/date-field';
 
 const empty = { kind: 'senior', holderName: '', idNumber: '', birthDate: '', expiryDate: '', checked: false, checkMethod: '' };
 
@@ -68,12 +69,12 @@ export default function SeniorPwdDiscountForm({ reservation, colors, inp, btn, o
             placeholder={form.kind === 'pwd' ? 'PWD ID no. e.g. 13-7404-000-0001234' : 'OSCA / senior citizen ID no.'} style={inp} />
           {form.kind === 'senior' ? (
             <label style={small}>Birth date on the ID
-              <input type="date" max={today} value={form.birthDate} onChange={e => set('birthDate', e.target.value)} style={{ ...inp, display: 'block', width: '100%', marginTop: 4 }} />
+              <DateField max={today} value={form.birthDate} onChange={e => set('birthDate', e.target.value)} style={{ ...inp, display: 'block', width: '100%', marginTop: 4 }} />
             </label>
           ) : (
             <>
               <label style={small}>Expiry date on the ID (if shown)
-                <input type="date" value={form.expiryDate} onChange={e => set('expiryDate', e.target.value)} style={{ ...inp, display: 'block', width: '100%', marginTop: 4 }} />
+                <DateField value={form.expiryDate} onChange={e => set('expiryDate', e.target.value)} style={{ ...inp, display: 'block', width: '100%', marginTop: 4 }} />
               </label>
             </>
           )}

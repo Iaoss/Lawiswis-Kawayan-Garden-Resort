@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { auth } from '../../firebase/firebase';
 import { formatClosedRange, getClosedDatesError } from '../../lib/closedDates';
+import { DateField } from '../../components/ui/date-field';
 
 // Settings → Resort availability → Closed dates. The resort is closed on
 // these days (maintenance, private event); guests can still book other dates
@@ -91,11 +92,11 @@ export default function ClosedDatesManager({ t }) {
       <form onSubmit={add} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: t.SUBTEXT }}>
           From
-          <input type="date" required min={today} value={draft.from} onChange={e => setDraft(d => ({ ...d, from: e.target.value, to: d.to && d.to < e.target.value ? e.target.value : d.to }))} style={input} />
+          <DateField required min={today} value={draft.from} onChange={e => setDraft(d => ({ ...d, from: e.target.value, to: d.to && d.to < e.target.value ? e.target.value : d.to }))} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: t.SUBTEXT }}>
           To
-          <input type="date" min={draft.from || today} value={draft.to} onChange={e => setDraft(d => ({ ...d, to: e.target.value }))} style={input} />
+          <DateField min={draft.from || today} value={draft.to} onChange={e => setDraft(d => ({ ...d, to: e.target.value }))} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: t.SUBTEXT, flex: '1 1 180px' }}>
           Reason (shown to guests)

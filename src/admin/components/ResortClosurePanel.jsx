@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { stayRangesOverlap } from '../../lib/bookingPricing';
 import { staffApi } from '../lib/staffApi';
 import { appConfirm } from '../../components/ui/app-dialog';
+import { DateField } from '../../components/ui/date-field';
 
 // Admin tool for when the resort must close (typhoon, flood, emergency):
 // pick the closed dates, see every affected booking, email the guests their
@@ -82,10 +83,10 @@ export default function ResortClosurePanel({ reservations = [], colors, onChange
       </p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: c.SUBTEXT, fontWeight: 600 }}>Closed from
-          <input type="date" value={from} onChange={e => { setFrom(e.target.value); if (!to || to < e.target.value) setTo(e.target.value); }} style={input} />
+          <DateField value={from} onChange={e => { setFrom(e.target.value); if (!to || to < e.target.value) setTo(e.target.value); }} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: c.SUBTEXT, fontWeight: 600 }}>Closed to
-          <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} style={input} />
+          <DateField value={to} min={from || undefined} onChange={e => setTo(e.target.value)} style={input} />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: c.SUBTEXT, fontWeight: 600, flex: '1 1 220px' }}>Reason (shown to guests)
           <input value={reason} maxLength={120} onChange={e => setReason(e.target.value)} placeholder="e.g. Typhoon Kristine" style={input} />

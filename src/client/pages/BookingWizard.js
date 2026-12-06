@@ -17,6 +17,7 @@ import { MAX_ROOMS_PER_BOOKING, splitGuestsAcrossRooms } from '../../lib/groupBo
 import { loadPublicRooms } from '../lib/publicRooms';
 import { roomAccessLabel, roomHasStairs, roomIsStepFree } from '../../lib/roomAccess';
 import NumberField from '../../components/ui/number-field';
+import { DateField } from '../../components/ui/date-field';
 
 // Step-by-step start of a booking: 1 Type (personal or group), 2 When (stay
 // type, dates, guests), 3 Choose a room (only rooms free on those dates,
@@ -391,11 +392,11 @@ export default function BookingWizard() {
             </div>
             <div className="keep-columns" style={{ display: 'grid', gridTemplateColumns: isPhone ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: isPhone ? 10 : 14 }}>
               <label style={label}>{isTour ? 'Date' : 'Check-in'}
-                <input type="date" min={today} max={maxDate} value={checkIn} onChange={e => { const value = e.target.value; setCheckIn(value); if (checkOut && checkOut <= value) setCheckOut(''); setWhenError(''); }} style={input} />
+                <DateField min={today} max={maxDate} value={checkIn} onChange={e => { const value = e.target.value; setCheckIn(value); if (checkOut && checkOut <= value) setCheckOut(''); setWhenError(''); }} style={input} />
               </label>
               {!isTour && (
                 <label style={label}>Check-out
-                  <input type="date" min={checkIn ? addDaysKey(checkIn, 1) : addDaysKey(today, 1)} max={maxDate} value={checkOut} onChange={e => { setCheckOut(e.target.value); setWhenError(''); }} style={input} />
+                  <DateField min={checkIn ? addDaysKey(checkIn, 1) : addDaysKey(today, 1)} max={maxDate} value={checkOut} onChange={e => { setCheckOut(e.target.value); setWhenError(''); }} style={input} />
                 </label>
               )}
             </div>

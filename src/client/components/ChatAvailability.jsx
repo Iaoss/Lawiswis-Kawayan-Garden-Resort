@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { checkChatAvailability } from '../lib/chatAutoAnswer';
 import { MAX_CHAT_GUESTS, addDaysKey, bookingWindow, normalizeAvailabilityRequest } from '../../lib/chatAvailability';
+import { DateField } from '../../components/ui/date-field';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
@@ -53,10 +54,10 @@ export default function ChatAvailability({ convId, onError }) {
         <form onSubmit={submit} style={{ display: 'grid', gap: 8, marginTop: 8 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr)', gap: 6 }}>
             <label style={label}>Check-in
-              <input type="date" required min={today} max={maxDate} value={form.checkIn} onChange={e => set('checkIn', e.target.value)} style={field} />
+              <DateField required min={today} max={maxDate} value={form.checkIn} onChange={e => set('checkIn', e.target.value)} style={field} />
             </label>
             <label style={label}>Check-out
-              <input type="date" required min={form.checkIn ? addDaysKey(form.checkIn, 1) : addDaysKey(today, 1)} max={maxDate} value={form.checkOut} onChange={e => set('checkOut', e.target.value)} style={field} />
+              <DateField required min={form.checkIn ? addDaysKey(form.checkIn, 1) : addDaysKey(today, 1)} max={maxDate} value={form.checkOut} onChange={e => set('checkOut', e.target.value)} style={field} />
             </label>
             <label style={label}>Guests
               <input type="number" required min="1" max={MAX_CHAT_GUESTS} inputMode="numeric" value={form.guests} onChange={e => set('guests', e.target.value.replace(/\D/g, '').slice(0, 2))} style={field} />

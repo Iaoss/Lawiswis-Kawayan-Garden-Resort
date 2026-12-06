@@ -18,6 +18,7 @@ import { FOREST_MEADOW, FOREST_MEADOW_BLOBS } from '../lib/cardGradient';
 import { useStaffAccess } from '../lib/useStaffAccess';
 import { staffLabel } from '../../lib/staffLabel';
 import { loadCollection } from '../lib/cachedCollection';
+import { DateField } from '../../components/ui/date-field';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -509,8 +510,7 @@ export default function ReceptionistDashboard() {
                   placeholder="Task title..."
                   style={inputStyle}
                 />
-                <input
-                  type="date"
+                <DateField
                   min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}
                   value={newTaskDate}
                   onChange={e => setNewTaskDate(e.target.value)}

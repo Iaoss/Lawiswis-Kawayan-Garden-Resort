@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { DISCOUNT_KINDS } from '../../lib/seniorPwdDiscount';
 import { getGuestIdError, MAX_ID_PHOTO_CHARS } from '../../lib/discountReview';
+import { DateField } from '../../components/ui/date-field';
 
 // Makes a phone photo small enough to send, keeping the ID readable.
 export async function shrinkIdPhoto(file) {
@@ -72,11 +73,11 @@ export default function DiscountIdForm({ kinds, entries, onChange, today, showAl
               </label>
               {kind === 'senior' ? (
                 <label style={label}>Birth date
-                  <input type="date" max={today} value={entry.birthDate || ''} onBlur={leave} onChange={e => update(index, { birthDate: e.target.value })} style={input} />
+                  <DateField max={today} value={entry.birthDate || ''} onBlur={leave} onChange={e => update(index, { birthDate: e.target.value })} style={input} />
                 </label>
               ) : (
                 <label style={label}>Expiry date (if shown)
-                  <input type="date" value={entry.expiryDate || ''} onBlur={leave} onChange={e => update(index, { expiryDate: e.target.value })} style={input} />
+                  <DateField value={entry.expiryDate || ''} onBlur={leave} onChange={e => update(index, { expiryDate: e.target.value })} style={input} />
                 </label>
               )}
               <label style={label}>Upload or take a photo of the ID

@@ -58,6 +58,7 @@ import { subscribeCollection } from '../lib/liveCollection';
 import DiscountReviewDialog from '../components/DiscountReviewDialog';
 import { isAwaitingDiscountReview, isDiscountReviewQueued } from '../../lib/discountReview';
 import { prepareBookAgain } from '../lib/returningGuests';
+import { DateField } from '../../components/ui/date-field';
 
 // Pending/confirmed, never checked in, and the check-in date has passed
 // (same rule as lib/cancelBooking.js on the server).
@@ -636,7 +637,7 @@ function ReservationBoard({
                 ))}
               </div>
               {when === 'date' && (
-                <input type="date" aria-label="Date" value={whenDate} onChange={e => e.target.value && setWhenDate(e.target.value)} style={ctl} />
+                <DateField aria-label="Date" value={whenDate} onChange={e => e.target.value && setWhenDate(e.target.value)} style={ctl} />
               )}
               <span style={{ fontSize: 11.5, color: t.MUTED }}>
                 {countBookings(listItems)} booking{countBookings(listItems) === 1 ? '' : 's'}{when === 'upcoming' ? ' · soonest first' : ''}

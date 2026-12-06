@@ -14,6 +14,7 @@ import { FOREST_MEADOW } from '../lib/cardGradient';
 import { useStaffAccess } from '../lib/useStaffAccess';
 import { bookedByText, staffLabel } from '../../lib/staffLabel';
 import { loadCollection } from '../lib/cachedCollection';
+import { DateField } from '../../components/ui/date-field';
 
 const STATUS_OPTIONS = [
   ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['checked-in', 'Checked In'],
@@ -450,11 +451,11 @@ export default function Reports() {
             <>
               <div>
                 <label style={lbl}>From</label>
-                <input type="date" value={checkInStart} max={checkInEnd || undefined} onChange={e => setCheckInStart(e.target.value)} style={{ ...inp, width: '100%' }} />
+                <DateField value={checkInStart} max={checkInEnd || undefined} onChange={e => setCheckInStart(e.target.value)} style={{ ...inp, width: '100%' }} />
               </div>
               <div>
                 <label style={lbl}>To</label>
-                <input type="date" value={checkInEnd} min={checkInStart || undefined} onChange={e => setCheckInEnd(e.target.value)} style={{ ...inp, width: '100%' }} />
+                <DateField value={checkInEnd} min={checkInStart || undefined} onChange={e => setCheckInEnd(e.target.value)} style={{ ...inp, width: '100%' }} />
               </div>
             </>
           )}

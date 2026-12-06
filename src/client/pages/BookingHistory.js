@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pagination, usePagination } from '../../components/ui/pagination';
 import { BOOKING_OPTIONS, getBookingOptionId } from '../../lib/bookingDetails';
+import { DateField } from '../../components/ui/date-field';
 
 const DARK = '#1a3a1a';
 const ACCENT = '#4a7c59';
@@ -193,7 +194,7 @@ export default function BookingHistory() {
             <form onSubmit={event => { event.preventDefault(); requestClosureMove(moveDate); }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 10 }}>
               <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
                 New check-in date
-                <input type="date" required min={minDate} value={moveDate} onChange={event => setMoveDate(event.target.value)} style={{ border: '1px solid #d1d5db', borderRadius: 8, padding: '9px 10px', fontSize: 14 }} />
+                <DateField required min={minDate} value={moveDate} onChange={event => setMoveDate(event.target.value)} style={{ border: '1px solid #d1d5db', borderRadius: 8, padding: '9px 10px', fontSize: 14 }} />
               </label>
               {moveDate && <div style={{ fontSize: 12, paddingBottom: 10 }}>Check-out: <strong>{formatMDY(addDays(moveDate, length))}</strong></div>}
               <button type="submit" disabled={moving || !moveDate} style={{ border: 0, borderRadius: 8, padding: '10px 16px', background: DARK, color: '#fff', fontWeight: 700, cursor: moving ? 'default' : 'pointer' }}>
