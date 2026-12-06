@@ -979,6 +979,7 @@ export default function BookRoom() {
           stepFree: Boolean(form.stepFree),
           discountRequest: discountActive,
           discountKind: effectiveDiscountKind,
+          discountPaymentChoice: paymentChoice,
           website: form.website,
         }),
       });
@@ -1769,9 +1770,9 @@ export default function BookRoom() {
               {canRequestDiscount && (
                 <div style={{ border: `1px solid ${discountActive ? ACCENT : '#e5e7eb'}`, borderRadius: '12px', padding: '14px', marginBottom: '14px' }}>
                   <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={wantsDiscountReview} onChange={e => { setWantsDiscountReview(e.target.checked); setSelectedPaymentChoice('full'); }} style={{ marginTop: '3px', accentColor: ACCENT }} />
-                    <span>Request the Senior / PWD discount and pay in full online
-                      <span style={{ display: 'block', fontWeight: 400, fontSize: '12px', color: '#6b7280', lineHeight: 1.6 }}>Send your ID now. Nothing is charged yet: your room is held while staff check it, then you receive the result and a payment link for the discounted amount.</span>
+                    <input type="checkbox" checked={wantsDiscountReview} onChange={e => setWantsDiscountReview(e.target.checked)} style={{ marginTop: '3px', accentColor: ACCENT }} />
+                    <span>Request the Senior / PWD discount
+                      <span style={{ display: 'block', fontWeight: 400, fontSize: '12px', color: '#6b7280', lineHeight: 1.6 }}>Send your ID now. Nothing is charged yet: your room is held while staff check it, then you receive the result and a payment link for the discounted price, in full or the {depositPercentage}% deposit (you choose below).</span>
                     </span>
                   </label>
                   {discountActive && (
@@ -1792,21 +1793,8 @@ export default function BookRoom() {
                 </div>
               )}
 
-              {form.paymentMethod === 'online' && !discountActive && (
+              {form.paymentMethod === 'online' && (
                 <>
-                  {/* Senior / PWD discount is applied at the resort after staff see the ID,
-                      so these guests pay the deposit online and the rest on arrival. */}
-                  <div role="note" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', borderRadius: '10px', padding: '12px 14px', fontSize: '12px', lineHeight: 1.6, marginBottom: '12px' }}>
-                    <i className="ti ti-discount" aria-hidden="true" style={{ fontSize: '17px', marginTop: '1px' }} />
-                    <span>
-                      <strong>Senior citizen or PWD?</strong> Choose the <strong>{depositPercentage}% deposit</strong> now and pay the rest at the resort.
-                      {' '}Show your Senior citizen or PWD ID at the front desk and the 20% discount is taken off your remaining balance.
-                      {paymentChoice !== 'deposit' && (
-                        <> <button type="button" onClick={() => setSelectedPaymentChoice('deposit')}
-                          style={{ border: 0, background: 'none', padding: 0, color: '#1d4ed8', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Pay the {depositPercentage}% deposit instead</button></>
-                      )}
-                    </span>
-                  </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px', marginBottom: '12px' }}>
                     {[
                       { value: 'full', label: 'Pay in full', amount: grandTotal },
@@ -1821,24 +1809,31 @@ export default function BookRoom() {
                           color: '#111', cursor: 'pointer', fontFamily: "'Poppins', sans-serif",
                         }}>
                         <span style={{ fontSize: '12px', fontWeight: '600' }}>{option.label}</span>
-                        <span style={{ fontSize: '14px', fontWeight: '700' }}>₱{option.amount.toLocaleString()}</span>
+                        {discountActive
+                          ? <span style={{ fontSize: '11.5px', color: '#6b7280' }}>{option.value === 'full' ? 'Of the discounted price' : 'Rest paid at the resort'}</span>
+                          : <span style={{ fontSize: '14px', fontWeight: '700' }}>₱{option.amount.toLocaleString()}</span>}
                       </button>
                     ))}
                   </div>
+                  {discountActive ? (
+                  <div style={{ background: LIGHT, borderRadius: '12px', padding: '16px', fontSize: '12px', color: '#374151', lineHeight: '1.6' }}>
+                    Nothing is charged now. After staff check your ID, you get a link to pay {paymentChoice === 'deposit' ? <>the <strong>{depositPercentage}% deposit</strong> of the discounted price. The rest is paid at the resort.</> : <>the <strong>discounted price in full</strong>.</>}
+                  </div>
+                  ) : (
                   <div style={{ background: LIGHT, borderRadius: '12px', padding: '16px', fontSize: '12px', color: '#374151', lineHeight: '1.6' }}>
                     You'll be redirected to PayMongo to pay <strong>₱{onlinePaymentAmount.toLocaleString()}</strong> now.
                     {' '}Reservation total: <strong>₱{grandTotal.toLocaleString()}</strong>{extraRooms.length ? ` for ${extraRooms.length + 1} rooms` : ''}.
                     {paymentChoice === 'deposit' && <> The remaining balance must be paid before checkout, in cash or by QR at the resort.</>}
                     {' '}Card, GCash, Maya, and GrabPay payments are processed securely by PayMongo.
                   </div>
+                  )}
                 </>
               )}
 
               <div role="note" style={{ marginTop: '12px', display: 'flex', gap: '10px', alignItems: 'flex-start', background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', borderRadius: '10px', padding: '12px 14px', fontSize: '12px', lineHeight: 1.6 }}>
                 <i className="ti ti-info-circle" aria-hidden="true" style={{ fontSize: '17px', marginTop: '1px' }} />
                 <span>
-                  <strong>Paying at the resort? Cash or QR only.</strong> The resort has no card terminal, so credit and debit cards can't be used on-site.
-                  Pay any remaining balance at the front desk in cash or by QR (GCash / QR Ph). Cards work only for online payment on this page.
+                  <strong>Paying at the resort?</strong> Only cash or QR (GCash / QR Ph) is accepted.
                 </span>
               </div>
 

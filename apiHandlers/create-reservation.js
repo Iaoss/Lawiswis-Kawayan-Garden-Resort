@@ -108,6 +108,7 @@ export default async function handler(req, res) {
       seniorPwd, // { senior, pwd }: how many in the group
       discountRequest, // true: the guest will upload one ID and pay after staff approve
       discountKind, // one eligible Senior or PWD ID type for this booking
+      discountPaymentChoice, // 'full' or 'deposit': what the payment link asks for after the ID check
       website, // honeypot field — real guests never fill this in
     } = req.body || {};
 
@@ -383,6 +384,7 @@ export default async function handler(req, res) {
           status: 'uploading',
           kinds: reviewKinds,
           uploaded: [],
+          paymentChoice: discountPaymentChoice === 'deposit' ? 'deposit' : 'full',
           tokenHash: crypto.createHash('sha256').update(discountUploadToken).digest('hex'),
           requestedAt: new Date().toISOString(),
         },

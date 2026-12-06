@@ -103,9 +103,10 @@ export default async function handler(req, res) {
         ), 0);
         description = describeBooking(reservation, { rooms: [reservation.roomNumber, ...active.map(snap => snap.data().roomNumber)] });
       }
-      // After an ID review the guest pays the balance (with any discount).
+      // After an ID review the price includes any discount (a negative extra
+      // charge), so the deposit is worked out on the balance.
       checkoutAmount = ['approved', 'rejected'].includes(reservation.discountReview?.status)
-        ? balance
+        ? (paymentChoice === 'deposit' ? getOnlinePaymentAmount(balance, 'deposit') : balance)
         : getOnlinePaymentAmount(paymentChoice === 'full' ? fullBookingTotal : bookingTotal, paymentChoice);
     } else if (checkoutType === 'group') {
       const ids = Array.isArray(reservation.groupReservationIds) && reservation.groupReservationIds.length ? reservation.groupReservationIds : [reservationId];

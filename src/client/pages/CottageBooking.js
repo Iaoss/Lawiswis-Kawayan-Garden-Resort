@@ -306,7 +306,7 @@ export default function CottageBooking() {
               ))}
             </div>
             <p style={{ color: '#9a3412', background: '#fff7ed', border: '1px solid #fed7aa', padding: '10px 12px', font: `12px/1.6 ${SANS}`, margin: '0 0 12px' }}>
-              Pay online now by GCash, Maya, QR or card. Any balance at the resort is cash or QR only — we have no card terminal.
+              Pay online now by GCash, Maya, QR or card. At the resort, only cash or QR is accepted.
             </p>
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', font: `12px/1.6 ${SANS}`, color: '#44463b', marginBottom: 12 }}>
               <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} style={{ marginTop: 3, accentColor: FOREST }} />

@@ -18,6 +18,7 @@ import { logActivity } from '../lib/activityLog';
 import { sendDiscountDecisionEmail } from '../lib/email';
 import { createPayMongoCheckoutSession } from '../lib/paymongoCheckout';
 import { getResortNow } from '../src/lib/bookingPricing';
+import { getOnlinePaymentAmount } from '../src/lib/paymentPolicy';
 import { ID_PHOTO_COLLECTION, normalizeDiscountId } from '../src/lib/discountReview';
 import { getDiscountIdError, normalizeIdNumber } from '../src/lib/seniorPwdDiscount';
 import { applyDiscount } from './staff-billing';
@@ -81,8 +82,15 @@ async function loadReview(reservationId) {
 // the guest by email when preferred; otherwise staff contact them directly.
 async function finishReview({ ref, reservationId, refs, staff, approved, reason, siteUrl }) {
   const reservation = (await ref.get()).data();
-  const amount = money(Number(reservation.totalAmount || 0) + Number(reservation.extraCharges || 0) - Number(reservation.amountPaid || 0));
-  if (amount <= 0) throw new ReviewError(409, 'This booking has no balance left to pay.');
+  const total = Number(reservation.totalAmount || 0) + Number(reservation.extraCharges || 0);
+  const paid = Number(reservation.amountPaid || 0);
+  const outstanding = money(total - paid);
+  if (outstanding <= 0) throw new ReviewError(409, 'This booking has no balance left to pay.');
+  // The guest chose to pay in full or the deposit when booking. The deposit
+  // is worked out on the price after the decision (with any discount, which
+  // is saved as a negative extra charge).
+  const paymentChoice = reservation.discountReview?.paymentChoice === 'deposit' && paid <= 0 ? 'deposit' : 'full';
+  const amount = paymentChoice === 'deposit' ? money(getOnlinePaymentAmount(total, 'deposit')) : outstanding;
   const session = await createPayMongoCheckoutSession({
     reservationId,
     amount,
@@ -90,7 +98,7 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
     guestEmail: reservation.email || '',
     description: `${describeBooking(reservation)}${approved ? ' · Senior / PWD discount applied' : ''}`,
     paymentType: 'booking',
-    paymentChoice: 'full',
+    paymentChoice,
     siteUrl,
     withQr: true,
   });
@@ -107,7 +115,7 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
     'unpaidFollowUp.paymentLinkSentAt': FieldValue.serverTimestamp(),
     'unpaidFollowUp.paymentLinkSentByName': staff.name || staff.email || '',
     'unpaidFollowUp.paymentLinkAmount': amount,
-    'unpaidFollowUp.paymentLinkChoice': 'full',
+    'unpaidFollowUp.paymentLinkChoice': paymentChoice,
     'unpaidFollowUp.paymentLinkUrl': session.checkoutUrl,
   });
   refs.forEach(item => batch.delete(item));
@@ -117,7 +125,7 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
   let emailError = '';
   if (reservation.email && (!reservation.preferredContactMethod || reservation.preferredContactMethod === 'Email')) {
     try {
-      await sendDiscountDecisionEmail({ reservation, bookingRef: bookingRefOf(reservationId), approved, reason, amount, paymentUrl: session.checkoutUrl });
+      await sendDiscountDecisionEmail({ reservation, bookingRef: bookingRefOf(reservationId), approved, reason, amount, paymentChoice, paymentUrl: session.checkoutUrl });
       emailed = true;
     } catch (error) {
       console.error('Discount decision email failed:', error);
