@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { staffApi } from '../lib/staffApi';
-import { CHECK_METHODS, DISCOUNT_KINDS, PHILSYS_VERIFY_URL, PWD_VERIFY_URL } from '../../lib/seniorPwdDiscount';
+import { CHECK_METHODS, DISCOUNT_KINDS, PHILSYS_VERIFY_URL, PWD_VERIFY_URL, formatPwdId } from '../../lib/seniorPwdDiscount';
+import { openIdLookup } from '../lib/idLookup';
 
 // Staff review of the Senior / PWD IDs a guest sent with an online booking.
 // Approving applies the discounts and gives the guest a payment link; the ID
@@ -15,6 +16,7 @@ export default function DiscountReviewDialog({ reservation, colors: c, onClose, 
   const [reason, setReason] = useState('');
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [lookedUp, setLookedUp] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -91,10 +93,23 @@ export default function DiscountReviewDialog({ reservation, colors: c, onClose, 
                     <div key={term}><dt style={{ fontSize: 10.5, color: c.MUTED }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>
                   ))}
                 </dl>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {id.kind === 'pwd' && (
+                    <button type="button" onClick={() => { openIdLookup(PWD_VERIFY_URL, formatPwdId(id.idNumber)); setLookedUp(id.index); }} style={{ ...button, flex: '1 1 180px' }}>
+                      <i className="ti ti-search" aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />Check on DOH PWD registry
+                    </button>
+                  )}
+                  <button type="button" onClick={() => { openIdLookup(PHILSYS_VERIFY_URL, ''); setLookedUp(null); }} style={{ ...button, flex: '1 1 180px' }}>
+                    <i className="ti ti-id" aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />Check national ID (PhilSys)
+                  </button>
+                  {lookedUp === id.index && (
+                    <div role="status" style={{ flexBasis: '100%', fontSize: 11.5, color: c.MUTED }}>ID number copied. Paste it (Ctrl+V) in the DOH search box.</div>
+                  )}
+                </div>
               </article>
             ))}
             <div style={{ fontSize: 11.5, color: c.MUTED }}>
-              Verify on the <a href={PWD_VERIFY_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>DOH PWD registry</a> or <a href={PHILSYS_VERIFY_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>PhilSys</a>. The ID photos are deleted once you decide.
+              "No record found" on the DOH site does not mean a PWD ID is fake: many towns have not added their IDs yet. Senior IDs are made by each town, so there is no national list; check their national ID on PhilSys instead. The ID photos are deleted once you decide.
             </div>
             {rejecting ? (
               <label style={{ display: 'grid', gap: 5, fontSize: 12, fontWeight: 600, color: c.TEXT }}>Reason sent to the guest

@@ -372,14 +372,29 @@ export default function BookRoom() {
   // Senior citizens / PWDs in the group (the discount is applied at the front desk).
   const [seniorPwd, setSeniorPwd] = useState({ senior: '', pwd: '' });
   const [seniorPwdSelected, setSeniorPwdSelected] = useState({ senior: false, pwd: false });
+  // Only asked when the guest said on the earlier step that a senior citizen or
+  // PWD is in the group; otherwise the section is left off the stay details.
+  const [seniorPwdInGroup, setSeniorPwdInGroup] = useState(() => Boolean(location.state?.seniorPwdInGroup ?? location.state?.bookingForm?.stepFree));
+  const [seniorPwdTried, setSeniorPwdTried] = useState(false);
+  const removeSeniorPwd = () => {
+    setSeniorPwdInGroup(false);
+    setSeniorPwdSelected({ senior: false, pwd: false });
+    setSeniorPwd({ senior: '', pwd: '' });
+    setErrorMsg('');
+  };
   const seniorPwdGroup = (Number(form.adults) || 0) + (Number(form.children) || 0);
-  const seniorPwdCheck = seniorPwdSelected.senior && !Number(seniorPwd.senior)
+  const seniorPwdCheck = seniorPwdInGroup && !seniorPwdSelected.senior && !seniorPwdSelected.pwd
+    ? { error: 'Tick Senior citizens or PWD and enter how many are in your group, or choose “No senior or PWD in our group”.' }
+    : seniorPwdSelected.senior && !Number(seniorPwd.senior)
     ? { error: 'Enter the number of senior citizens in your group.' }
     : seniorPwdSelected.pwd && !Number(seniorPwd.pwd)
       ? { error: 'Enter the number of PWDs in your group.' }
       : normalizeSeniorPwdDeclared(seniorPwd, seniorPwdGroup);
   // Seniors or PWDs in the group: recommend rooms without stairs, even if the
   // guest didn't tick "limited mobility" when choosing dates.
+  // "Nothing ticked yet" only shows as an error after the guest presses Next.
+  const seniorPwdNoneTicked = seniorPwdInGroup && !seniorPwdSelected.senior && !seniorPwdSelected.pwd;
+  const seniorPwdShownError = seniorPwdCheck.error && (!seniorPwdNoneTicked || seniorPwdTried) ? seniorPwdCheck.error : '';
   const seniorPwdCount = (Number(seniorPwd.senior) || 0) + (Number(seniorPwd.pwd) || 0);
   const needsStepFree = Boolean(form.stepFree) || seniorPwdCount > 0;
   // Discount requested online: IDs are sent now, payment follows staff approval.
@@ -824,6 +839,12 @@ export default function BookRoom() {
     if (!datesValid || nights <= 0) { setErrorMsg('Choose valid dates first.'); return false; }
     if (tourCutoffError) { setErrorMsg(tourCutoffError); return false; }
     if (guestCountViolation) { setErrorMsg(guestCountViolation); return false; }
+    if (seniorPwdCheck.error) {
+      setSeniorPwdTried(true);
+      setErrorMsg(seniorPwdCheck.error);
+      document.getElementById('senior-pwd-group')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return false;
+    }
     return true;
   };
   const checkDetailsStep = () => {
@@ -852,7 +873,7 @@ export default function BookRoom() {
   // Back to the room choice step, keeping the dates and guests.
   const backToRoomChoice = () => {
     const stay = form.bookingType === 'daytour' ? (form.tourPeriod === 'night' ? 'night' : 'day') : 'overnight';
-    navigate(`/book?${new URLSearchParams({ type: 'personal', stay, checkIn: form.checkIn, ...(stay === 'overnight' ? { checkOut: form.checkOut } : {}), adults: String(form.adults), children: String(form.children), step: 'room' })}`);
+    navigate(`/book?${new URLSearchParams({ type: 'personal', stay, checkIn: form.checkIn, ...(stay === 'overnight' ? { checkOut: form.checkOut } : {}), adults: String(form.adults), children: String(form.children), step: 'room', ...(seniorPwdInGroup ? { access: '1' } : {}) })}`);
   };
 
   const handleSubmit = async (e) => {
@@ -1504,7 +1525,8 @@ export default function BookRoom() {
                   )}
                 </div>
               )}
-              <fieldset style={{ marginTop: '14px', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '12px 14px' }}>
+              {seniorPwdInGroup && (
+              <fieldset id="senior-pwd-group" style={{ marginTop: '14px', border: `1px solid ${seniorPwdShownError ? '#fca5a5' : '#e5e7eb'}`, borderRadius: '10px', padding: '12px 14px' }}>
                 <legend style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 4px' }}>Senior citizens or PWDs in your group</legend>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                   {[['senior', 'Senior citizens (60+)'], ['pwd', 'Persons with disability (PWD)']].map(([key, label]) => (
@@ -1526,10 +1548,15 @@ export default function BookRoom() {
                     </div>
                   ))}
                 </div>
-                {seniorPwdCheck.error
-                  ? <div role="alert" style={{ fontSize: '11.5px', color: '#b91c1c', marginTop: '8px' }}>{seniorPwdCheck.error}</div>
+                {seniorPwdShownError
+                  ? <div role="alert" style={{ fontSize: '11.5px', color: '#b91c1c', marginTop: '8px' }}>{seniorPwdShownError}</div>
+                  : seniorPwdCount === 0 ? <div style={{ fontSize: '11.5px', color: '#6b7280', marginTop: '8px' }}>Tick who is in your group and enter how many.</div>
                   : seniorPwdCount > 0 && <div style={{ fontSize: '11.5px', color: '#6b7280', marginTop: '8px', lineHeight: 1.6 }}>Bring their senior citizen or PWD ID. The 20% discount and VAT exemption on each qualified guest's share are applied at the front desk after the ID is checked.</div>}
+                <button type="button" onClick={removeSeniorPwd} style={{ marginTop: '8px', padding: 0, border: 0, background: 'transparent', color: '#6b7280', fontSize: '11.5px', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
+                  No senior or PWD in our group
+                </button>
               </fieldset>
+              )}
               {needsStepFree && room && roomHasStairs(decorateRoom(room, 0)) && (
                 <section role="note" aria-label="Rooms without stairs" style={{ marginTop: '12px', border: '1px solid #fcd34d', background: '#fffbeb', borderRadius: '12px', padding: '12px 14px' }}>
                   <div style={{ fontSize: '12.5px', color: '#78350f', lineHeight: 1.55 }}>

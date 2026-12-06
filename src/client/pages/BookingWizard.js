@@ -68,7 +68,8 @@ export default function BookingWizard() {
   const [adults, setAdults] = useState(() => Math.max(1, Number(params.get('adults')) || 2));
   const [children, setChildren] = useState(() => Math.max(0, Number(params.get('children')) || 0));
   const [whenError, setWhenError] = useState('');
-  // A senior or guest with limited mobility: rooms with stairs are left out.
+  // A senior citizen or PWD in the group: rooms with stairs are left out, and
+  // the booking form then asks how many (it is hidden when this is unticked).
   const [stepFree, setStepFree] = useState(() => params.get('access') === '1');
   const [showStairRooms, setShowStairRooms] = useState(false);
 
@@ -227,6 +228,7 @@ export default function BookingWizard() {
           stepFree,
         },
         extraRoomIds: split.slice(1).map(item => item.roomId),
+        seniorPwdInGroup: stepFree,
       },
     });
   };
@@ -263,6 +265,7 @@ export default function BookingWizard() {
           checkOut: stayEnd,
           stepFree,
         },
+        seniorPwdInGroup: stepFree,
       },
     });
   };
@@ -410,7 +413,7 @@ export default function BookingWizard() {
             )}
             <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 18, color: INK, font: `13px/1.5 ${SANS}`, cursor: 'pointer' }}>
               <input type="checkbox" checked={stepFree} onChange={e => { setStepFree(e.target.checked); setShowStairRooms(false); }} style={{ marginTop: 3 }} />
-              <span>A senior citizen or guest with limited mobility is in our group</span>
+              <span>A senior citizen (60+) or person with disability (PWD) is in our group <span style={{ color: '#6b6a5c' }}>(rooms without stairs are shown first; you say how many in the next steps)</span></span>
             </label>
             {(liveWhenError || whenError) && <p role="alert" style={{ color: '#b42318', font: `13px ${SANS}`, margin: '14px 0 0' }}>{liveWhenError || whenError}</p>}
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 22, flexWrap: 'wrap' }}>

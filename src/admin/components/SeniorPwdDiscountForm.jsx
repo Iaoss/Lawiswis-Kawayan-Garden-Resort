@@ -4,20 +4,9 @@ import { money } from '../lib/money';
 import {
   CHECK_METHODS, DISCOUNT_KINDS, PHILSYS_VERIFY_URL, PWD_VERIFY_URL, calculateSeniorPwdDiscount, formatPwdId, getDiscountIdError,
 } from '../../lib/seniorPwdDiscount';
+import { openIdLookup } from '../lib/idLookup';
 
 const empty = { kind: 'senior', holderName: '', idNumber: '', birthDate: '', expiryDate: '', checked: false, checkMethod: '' };
-
-// The official sites block being shown inside other websites, so they open
-// in a window on the right side of the screen, with the ID number copied
-// (staff paste it with Ctrl+V).
-function openLookup(url, textToCopy) {
-  if (textToCopy) navigator.clipboard?.writeText(textToCopy).catch(() => {});
-  const width = Math.min(760, Math.round(window.screen.availWidth * 0.48));
-  const height = Math.round(window.screen.availHeight * 0.9);
-  const left = Math.max(0, window.screen.availWidth - width);
-  const opened = window.open(url, 'lkgr-id-check', `popup=yes,width=${width},height=${height},left=${left},top=20`);
-  if (!opened) window.open(url, '_blank', 'noopener');
-}
 
 // Billing → "Senior citizen / PWD discount". One ID = one guest. Staff check
 // the physical ID; the system checks the details make sense and that the
@@ -92,11 +81,11 @@ export default function SeniorPwdDiscountForm({ reservation, colors, inp, btn, o
             <span style={small}>Check that the ID is real</span>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {form.kind === 'pwd' && (
-                <button type="button" onClick={() => openLookup(PWD_VERIFY_URL, formatPwdId(form.idNumber))} style={{ ...btn(), flex: '1 1 160px' }}>
+                <button type="button" onClick={() => openIdLookup(PWD_VERIFY_URL, formatPwdId(form.idNumber))} style={{ ...btn(), flex: '1 1 160px' }}>
                   <i className="ti ti-search" aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />Search DOH PWD registry
                 </button>
               )}
-              <button type="button" onClick={() => openLookup(PHILSYS_VERIFY_URL, '')} style={{ ...btn(), flex: '1 1 160px' }}>
+              <button type="button" onClick={() => openIdLookup(PHILSYS_VERIFY_URL, '')} style={{ ...btn(), flex: '1 1 160px' }}>
                 <i className="ti ti-id" aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />Check national ID (PhilSys)
               </button>
             </div>
