@@ -17,6 +17,19 @@ export default function DiscountReviewDialog({ reservation, colors: c, onClose, 
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
   const [lookedUp, setLookedUp] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
+  // Copies the ID number as printed on the card (PWD numbers with dashes),
+  // ready to paste into the DOH or PhilSys site.
+  const copyIdNumber = async id => {
+    const text = id.kind === 'pwd' ? formatPwdId(id.idNumber) : String(id.idNumber || '');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id.index);
+      setTimeout(() => setCopiedId(current => (current === id.index ? null : current)), 2000);
+    } catch {
+      setError('Copying was blocked. Select the ID number and copy it.');
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -90,7 +103,18 @@ export default function DiscountReviewDialog({ reservation, colors: c, onClose, 
                 <dl style={{ margin: 0, display: 'grid', gap: 6, fontSize: 12.5, color: c.TEXT }}>
                   {[['Type', DISCOUNT_KINDS[id.kind]?.label], ['Name', id.holderName], ['ID number', id.idNumber],
                     ...(id.birthDate ? [['Birth date', id.birthDate]] : []), ...(id.expiryDate ? [['Expiry', id.expiryDate]] : [])].map(([term, value]) => (
-                    <div key={term}><dt style={{ fontSize: 10.5, color: c.MUTED }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>
+                    <div key={term}><dt style={{ fontSize: 10.5, color: c.MUTED }}>{term}</dt>
+                      <dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {value}
+                        {term === 'ID number' && value && (
+                          <button type="button" onClick={() => copyIdNumber(id)} aria-label={`Copy ID number ${value}`} title="Copy ID number"
+                            style={{ border: `1px solid ${c.BORDER2}`, background: c.CARD, color: copiedId === id.index ? '#15803d' : c.TEXT, borderRadius: 7, width: 28, height: 28, display: 'inline-grid', placeItems: 'center', cursor: 'pointer', flex: '0 0 auto' }}>
+                            <i className={`ti ${copiedId === id.index ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" />
+                          </button>
+                        )}
+                        {term === 'ID number' && copiedId === id.index && <span role="status" style={{ fontSize: 11, fontWeight: 500, color: '#15803d' }}>Copied</span>}
+                      </dd>
+                    </div>
                   ))}
                 </dl>
                 <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

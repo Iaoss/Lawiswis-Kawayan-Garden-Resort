@@ -42,7 +42,7 @@ export function getContactFieldErrors({ preferredContactMethod, email, phone, co
   const cleanEmail = String(email || '').trim();
   const cleanPhone = String(phone || '').trim();
   const errors = { preferredContactMethod: '', email: '', phone: '', contactLink: '' };
-  if (!isPreferredContactMethod(preferredContactMethod)) errors.preferredContactMethod = 'Choose how we should contact you.';
+  if (!isPreferredContactMethod(preferredContactMethod)) errors.preferredContactMethod = 'Choose a preferred contact method. We need at least one way to reach you.';
   if (cleanEmail && (!EMAIL_FORMAT.test(cleanEmail) || cleanEmail.length > 254)) errors.email = 'Enter a valid email address, like juan@email.com.';
   else if (!cleanEmail && preferredContactMethod === 'Email') errors.email = 'Enter your email address, since you chose Email.';
   if (cleanPhone && !MOBILE_FORMAT.test(cleanPhone)) errors.phone = 'Enter an 11-digit mobile number starting with 09.';

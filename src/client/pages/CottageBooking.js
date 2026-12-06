@@ -8,7 +8,7 @@ import {
 } from '../../lib/bookingPricing';
 import { NAME_PATTERN } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
-import { CONTACT_REQUIREMENT_NOTE, FACEBOOK_CONTACT_METHOD, PREFERRED_CONTACT_METHODS, getContactDetailsError, getContactFieldErrors } from '../../lib/preferredContactMethods';
+import { FACEBOOK_CONTACT_METHOD, PREFERRED_CONTACT_METHODS, getContactDetailsError, getContactFieldErrors } from '../../lib/preferredContactMethods';
 import { RESERVATION_DEPOSIT_PERCENTAGE, getOnlinePaymentAmount } from '../../lib/paymentPolicy';
 import { createPayMongoCheckout } from '../../lib/paymongo';
 import { useCottageCatalog } from '../../lib/useCottageCatalog';
@@ -246,9 +246,6 @@ export default function CottageBooking() {
 
             <section style={card}>
               <h2 style={{ font: `500 22px ${SERIF}`, color: FOREST_DEEP, margin: '0 0 8px' }}>Your details</h2>
-              <p role="note" style={{ margin: '0 0 14px', padding: '10px 12px', background: CREAM, border: `1px solid ${LINE}`, font: `12px/1.6 ${SANS}`, color: '#4b4a3f' }}>
-                <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE}
-              </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <label style={label}><span>First name<RequiredMark /></span><input required maxLength={35} value={form.firstName} onBlur={() => touch('firstName')} onChange={e => set('firstName', e.target.value)} style={input} autoComplete="given-name" />{fieldError('firstName')}</label>
                 <label style={label}><span>Last name<RequiredMark /></span><input required maxLength={35} value={form.lastName} onBlur={() => touch('lastName')} onChange={e => set('lastName', e.target.value)} style={input} autoComplete="family-name" />{fieldError('lastName')}</label>

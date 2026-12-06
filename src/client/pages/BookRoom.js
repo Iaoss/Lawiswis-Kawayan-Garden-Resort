@@ -29,7 +29,7 @@ import {
 import { IMAGE_WIDTHS, optimizeImage } from '../../lib/imageUrl';
 import { EXTRA_GUEST_MEAL_RATE, EXTRA_PERSON_NOTE, ROOM_RATE_INCLUDES } from '../../lib/bookingPricing';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
-import { CONTACT_REQUIREMENT_NOTE, FACEBOOK_CONTACT_METHOD, PREFERRED_CONTACT_METHODS, getContactFieldErrors, getContactLinkError, isPreferredContactMethod } from '../../lib/preferredContactMethods';
+import { FACEBOOK_CONTACT_METHOD, PREFERRED_CONTACT_METHODS, getContactFieldErrors, getContactLinkError, isPreferredContactMethod } from '../../lib/preferredContactMethods';
 import { FALLBACK_ROOM_IMAGES, resolveRoomImage } from '../components/clientTheme';
 import OccupancyBadge from '../components/OccupancyBadge';
 import BookingSteps from '../components/BookingSteps';
@@ -1631,9 +1631,6 @@ export default function BookRoom() {
                 <span style={{ width: '24px', height: '24px', background: DARK, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', color: '#d4f550', fontWeight: '700' }}>2</span>
                 Guest Information
               </div>
-              <p role="note" style={{ margin: '-6px 0 16px', padding: '10px 12px', background: '#f6f8f1', border: '1px solid #dfe6d2', borderRadius: '10px', fontSize: '12px', lineHeight: 1.55, color: '#374151' }}>
-                <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE} Fields marked <span style={{ color: '#b91c1c', fontWeight: 700 }}>*</span> are required.
-              </p>
               <div className="responsive-grid-2" style={{ gap: '14px' }}>
                 {[
                   { label: 'First Name', key: 'firstName', placeholder: 'Juan', type: 'text', required: true },
