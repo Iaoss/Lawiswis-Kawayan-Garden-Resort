@@ -79,7 +79,7 @@ describe('finding a room', () => {
     expect(within(panel).getByText('Occupied by Staying Guest')).toBeTruthy();
     expect(within(list).queryByText('Gone Guest')).toBeNull();
     fireEvent.click(within(list).getByText('Later Guest'));
-    expect(onSelect).toHaveBeenCalledWith('late');
+    expect(onSelect).toHaveBeenCalledWith('late', { fromRoomId: 'r1' });
     rerender(<RoomSchedule onSelect={onSelect} t={t} reservations={[...bookings, { id: 'new', roomId: 'r1', guestName: 'New Guest', status: 'confirmed', checkIn: later, checkOut: later }]} />);
     expect(within(screen.getByRole('group', { name: 'Current and upcoming bookings' })).getByText('New Guest')).toBeTruthy();
   });
@@ -101,6 +101,21 @@ describe('finding a room', () => {
     fireEvent.click(within(months).getByRole('button'));
     expect(screen.getByText('January 2099')).toBeTruthy();
     fireEvent.click(screen.getByTitle('Far Guest · Confirmed', { selector: 'button[style*="9.5px"]' }));
-    expect(onSelect).toHaveBeenCalledWith('far');
+    expect(onSelect).toHaveBeenCalledWith('far', { fromRoomId: 'r1' });
+  });
+
+  it('opening a booking closes the room calendar, and "Back to calendar" reopens it', async () => {
+    const onSelect = jest.fn();
+    const onReopened = jest.fn();
+    const reservations = [{ id: 'far', roomId: 'r1', guestName: 'Far Guest', status: 'confirmed', checkIn: later, checkOut: later }];
+    const { rerender } = render(<RoomSchedule onSelect={onSelect} t={t} reservations={reservations} />);
+    fireEvent.click(await screen.findByText('Paraiso'));
+    const list = screen.getByRole('group', { name: 'Current and upcoming bookings' });
+    fireEvent.click(within(list).getByText('Far Guest'));
+    expect(onSelect).toHaveBeenCalledWith('far', { fromRoomId: 'r1' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<RoomSchedule onSelect={onSelect} t={t} reservations={reservations} reopenRoomId="r1" onReopened={onReopened} />);
+    expect(screen.getByRole('dialog', { name: 'Bookings in Paraiso' })).toBeTruthy();
+    expect(onReopened).toHaveBeenCalled();
   });
 });

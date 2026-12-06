@@ -118,6 +118,9 @@ function RoomMonthCalendar({ bookings, today, t, onSelect }) {
   const blanks = new Date(`${first}T00:00:00Z`).getUTCDay();
   const dayCount = dayIndex(first, `${shiftMonth(month, 1)}-01`);
   const nav = { border: `1px solid ${t.BORDER2}`, background: t.CARD, color: t.TEXT, borderRadius: 8, width: 30, height: 30, cursor: 'pointer', fontFamily: 'inherit' };
+  const accent = t.ACCENT || '#3b4636';
+  const accentText = t.ACCENT_TEXT || '#fff';
+  const accentSoft = t.dark ? 'rgba(200,240,110,0.14)' : '#eef5dc';
 
   return (
     <div style={{ minWidth: 0 }}>
@@ -127,25 +130,40 @@ function RoomMonthCalendar({ bookings, today, t, onSelect }) {
         <button type="button" style={nav} onClick={() => setChosen(shiftMonth(month, 1))} aria-label="Next month"><i className="ti ti-chevron-right" aria-hidden="true" /></button>
       </div>
       {months.length > 0 && (
-        <div role="group" aria-label="Months with bookings" style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8 }}>
-          {months.map(item => (
-            <button key={item.month} type="button" aria-pressed={item.month === month} onClick={() => setChosen(item.month)}
-              style={{ border: `1px solid ${item.month === month ? t.TEXT : t.BORDER2}`, background: item.month === month ? t.TEXT : t.CARD, color: item.month === month ? t.CARD : t.TEXT, borderRadius: 999, padding: '3px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-              {monthName(item.month, { month: 'short', year: '2-digit' })} · {item.count}
-            </button>
-          ))}
+        <div role="group" aria-label="Months with bookings" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          <span style={{ fontSize: 10.5, fontWeight: 600, color: t.MUTED, textTransform: 'uppercase', letterSpacing: '.05em', marginRight: 2 }}>Jump to</span>
+          {months.map(item => {
+            const on = item.month === month;
+            return (
+              <button key={item.month} type="button" aria-pressed={on} onClick={() => setChosen(item.month)}
+                title={`${item.count} booking${item.count === 1 ? '' : 's'} in ${monthName(item.month, { month: 'long', year: 'numeric' })}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: `1px solid ${on ? accent : t.BORDER2}`, background: on ? accentSoft : t.CARD, color: t.TEXT, borderRadius: 10, padding: '4px 5px 4px 10px', fontSize: 11.5, fontWeight: on ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit', boxShadow: on ? `0 0 0 2px ${accentSoft}` : 'none' }}>
+                {monthName(item.month, { month: 'short', year: 'numeric' })}
+                <span style={{ minWidth: 18, padding: '1px 6px', borderRadius: 6, background: on ? accent : t.CARD2, color: on ? accentText : t.MUTED, border: on ? 0 : `1px solid ${t.BORDER2}`, fontSize: 10.5, fontWeight: 700, textAlign: 'center', lineHeight: '16px' }}>
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
       <div style={{ overflowX: 'auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(58px, 1fr))', gap: 3, minWidth: 430 }}>
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div key={day} style={{ fontSize: 10.5, fontWeight: 600, color: t.MUTED, textAlign: 'center' }}>{day}</div>)}
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div key={day} style={{ fontSize: 10, fontWeight: 700, color: t.MUTED, textAlign: 'center', textTransform: 'uppercase', letterSpacing: '.05em', paddingBottom: 2 }}>{day}</div>)}
           {Array.from({ length: blanks }, (_, i) => <div key={`blank-${i}`} />)}
           {Array.from({ length: dayCount }, (_, i) => {
             const day = addDays(first, i);
             const items = byDay.get(day) || [];
+            const isToday = day === today;
+            const past = day < today;
             return (
-              <div key={day} style={{ minHeight: 58, background: day === today ? (t.dark ? 'rgba(200,240,110,0.12)' : '#f7fbe9') : t.CARD, border: `1px solid ${t.BORDER}`, borderRadius: 6, padding: 3, minWidth: 0 }}>
-                <div style={{ fontSize: 10.5, fontWeight: day === today ? 800 : 500, color: day === today ? t.TEXT : t.MUTED, marginBottom: 2 }}>{i + 1}</div>
+              <div key={day} style={{ minHeight: 58, background: items.length ? t.CARD2 : t.CARD, border: `1px solid ${isToday ? accent : t.BORDER}`, boxShadow: isToday ? `0 0 0 2px ${accentSoft}` : 'none', borderRadius: 9, padding: 4, minWidth: 0, opacity: past && !items.length ? 0.55 : 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
+                  <span style={isToday
+                    ? { fontSize: 10.5, fontWeight: 800, color: accentText, background: accent, borderRadius: 6, padding: '0 5px', lineHeight: '16px' }
+                    : { fontSize: 10.5, fontWeight: items.length ? 700 : 500, color: items.length ? t.TEXT : t.MUTED, lineHeight: '16px' }}>{i + 1}</span>
+                  {isToday && <span style={{ fontSize: 8.5, fontWeight: 700, color: t.MUTED, textTransform: 'uppercase' }}>Today</span>}
+                </div>
                 {items.slice(0, 2).map(r => {
                   const style = STATUS_STYLE[String(r.status || '').toLowerCase()] || STATUS_STYLE.pending;
                   const name = r.companyName || r.guestName || 'Guest';
@@ -167,7 +185,7 @@ function RoomMonthCalendar({ bookings, today, t, onSelect }) {
   );
 }
 
-export default function RoomSchedule({ reservations, t, onSelect }) {
+export default function RoomSchedule({ reservations, t, onSelect, reopenRoomId = '', onReopened }) {
   const [rooms, setRooms] = useState([]);
   const [error, setError] = useState('');
   const [from, setFrom] = useState(() => manilaDateKey());
@@ -219,6 +237,13 @@ export default function RoomSchedule({ reservations, t, onSelect }) {
   const picked = rows.find(row => row.room.id === pickedRoomId);
   const panels = !picked && searchText && rows.length <= 3 ? rows : [];
 
+  // "Back to calendar" in the booking details reopens the room's pop-up.
+  useEffect(() => {
+    if (!reopenRoomId) return;
+    setPickedRoomId(reopenRoomId);
+    onReopened?.();
+  }, [reopenRoomId, onReopened]);
+
   // Esc closes the room's pop-up.
   useEffect(() => {
     if (!pickedRoomId) return undefined;
@@ -233,8 +258,9 @@ export default function RoomSchedule({ reservations, t, onSelect }) {
   const dayLabel = key => new Date(`${key}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'short', day: 'numeric' });
   const monthLabel = `${new Date(`${days[0]}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })} – ${new Date(`${days[days.length - 1]}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
-  // Opening a booking closes the room pop-up so the booking shows on top.
-  const openBooking = id => { setPickedRoomId(''); onSelect?.(id); };
+  // Opening a booking closes the room pop-up so the booking shows on top;
+  // the booking then offers "Back to calendar" to return to this room.
+  const openBooking = (id, roomId) => { setPickedRoomId(''); onSelect?.(id, { fromRoomId: roomId }); };
   const roomPanel = ({ room, upcoming, allBookings, state }, { inDialog = false } = {}) => (
         <section key={room.id} aria-label={`Bookings in ${room.roomNumber || 'room'}`} style={{ background: inDialog ? 'transparent' : t.CARD2, border: inDialog ? 0 : `1px solid ${t.BORDER2}`, borderRadius: 12, padding: 14, marginBottom: inDialog ? 0 : 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
@@ -248,14 +274,14 @@ export default function RoomSchedule({ reservations, t, onSelect }) {
             <div style={{ fontSize: 12, color: t.MUTED }}>{upcoming.length ? `${upcoming.length} booking${upcoming.length === 1 ? '' : 's'} from today` : 'No bookings from today on'}</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 14, alignItems: 'start' }}>
-          <RoomMonthCalendar bookings={allBookings} today={today} t={t} onSelect={openBooking} />
+          <RoomMonthCalendar bookings={allBookings} today={today} t={t} onSelect={id => openBooking(id, room.id)} />
           <div role="group" aria-label="Current and upcoming bookings" style={{ display: 'grid', gap: 6, minWidth: 0 }}>
             {upcoming.map(r => {
               const style = STATUS_STYLE[String(r.status || '').toLowerCase()] || STATUS_STYLE.pending;
               const checkIn = toKey(r.checkIn);
               const checkOut = toKey(r.checkOut) || checkIn;
               return (
-                <button key={r.id} type="button" onClick={() => onSelect?.(bookingId(r))}
+                <button key={r.id} type="button" onClick={() => openBooking(bookingId(r), room.id)}
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', width: '100%', textAlign: 'left', background: t.CARD, border: `1px solid ${t.BORDER}`, borderRadius: 9, padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit', color: t.TEXT }}>
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{r.companyName || r.guestName || 'Guest'}</span>

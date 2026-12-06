@@ -708,6 +708,11 @@ export default function Reservations() {
   const [sortDir, setSortDir]           = useState(QUICK_VIEWS[initialView]?.sortDir || 'desc');
   const [search, setSearch]             = useState(initialBookingQuery);
   const [selectedId, setSelectedId]     = useState(null);
+  // A booking opened from a room's calendar (Room schedule) remembers that
+  // room, so the details can go "Back to calendar".
+  const [scheduleReturnRoom, setScheduleReturnRoom] = useState('');
+  const [reopenScheduleRoom, setReopenScheduleRoom] = useState('');
+  const clearReopenScheduleRoom = useCallback(() => setReopenScheduleRoom(''), []);
   const [autoOpened, setAutoOpened]     = useState(false);
   const [, setLoaded]             = useState(false);
   const [now, setNow]                   = useState(() => new Date());
@@ -753,6 +758,7 @@ export default function Reservations() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedId]);
+  useEffect(() => { if (!selectedId) setScheduleReturnRoom(''); }, [selectedId]);
 
   // ── Overstay detection + notifications (admin and receptionist) ──
   const overstayed = useMemo(
@@ -1739,6 +1745,12 @@ export default function Reservations() {
               style={{ position: 'fixed', inset: 0, zIndex: 1050, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: '18px' }}>
               <section role="dialog" aria-modal="true" aria-labelledby="reservation-details-title"
                 style={{ width: '100%', maxWidth: '560px', maxHeight: '90vh', overflowY: 'auto', background: CARD, border: `1px solid ${BORDER}`, borderRadius: '16px', padding: '22px', boxShadow: '0 20px 60px rgba(0,0,0,0.35)', fontFamily: "'Poppins', sans-serif" }}>
+                {scheduleReturnRoom && (
+                  <button type="button" onClick={() => { const roomId = scheduleReturnRoom; setSelectedId(null); setReopenScheduleRoom(roomId); }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: `1px solid ${BORDER2}`, background: CARD2, color: TEXT, borderRadius: '8px', padding: '6px 12px', marginBottom: '14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    <i className="ti ti-arrow-left" aria-hidden="true" /> Back to calendar
+                  </button>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '16px' }}>
                   <div>
                     <h2 id="reservation-details-title" style={{ color: TEXT, fontSize: '18px', margin: 0 }}>{s.guestName || 'Guest'}</h2>
@@ -2209,8 +2221,10 @@ export default function Reservations() {
 
         {/* List / Day / Week / Month board */}
         {tab === 'schedule' && (
-          <RoomSchedule reservations={reservations} onSelect={setSelectedId}
-            t={{ dark, CARD, CARD2, BORDER, BORDER2, TEXT, MUTED }} />
+          <RoomSchedule reservations={reservations}
+            onSelect={(id, { fromRoomId } = {}) => { setSelectedId(id); setScheduleReturnRoom(fromRoomId || ''); }}
+            reopenRoomId={reopenScheduleRoom} onReopened={clearReopenScheduleRoom}
+            t={{ dark, CARD, CARD2, BORDER, BORDER2, TEXT, MUTED, ACCENT, ACCENT_TEXT }} />
         )}
         {(tab === 'bookings' || tab === 'calendar') && <ReservationBoard
           key={tab}
