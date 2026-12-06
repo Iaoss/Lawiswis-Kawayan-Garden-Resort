@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Search } from 'lucide-react';
 
-// A search box with matches that appear as you type, in the same style as
-// the portal's Spotlight search (apple-spotlight.tsx): a rounded field whose
+// A search box with matches that appear as you type, in an Apple Spotlight
+// style: a rounded field whose
 // hint text slides and blurs between examples, and matches that fade in one
 // after another. Arrow keys move through the matches; Enter picks one.
 //

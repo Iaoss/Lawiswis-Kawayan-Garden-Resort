@@ -54,21 +54,17 @@ test('the admin menu keeps its groups', () => {
   expect(screen.getAllByText(/Front Desk/).length).toBeGreaterThan(0);
 });
 
-test('the Search button opens Spotlight; picking a page goes there', () => {
+test('the search box is gone from the sidebar', () => {
   renderSidebar(true);
-  fireEvent.click(screen.getByRole('button', { name: /Search pages/ }));
-  const search = screen.getByRole('textbox', { name: /Search guests, rooms, bookings/ });
-  fireEvent.change(search, { target: { value: 'Room Management' } });
-
-  const spotlight = screen.getByRole('dialog', { name: 'Search' });
-  fireEvent.click(within(spotlight).getAllByRole('link', { name: /Room Management/ })[0]);
-
-  expect(mockNavigate.mock.calls[0][0]).toBe('/receptionist/rooms');
+  expect(screen.queryByRole('button', { name: /Search/ })).toBeNull();
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('Ctrl + K opens Spotlight, with shortcuts to the main sections', () => {
+test('the quick-action "+" spills out shortcuts that open their page', () => {
   renderSidebar(true);
-  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-  expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument();
-  expect(screen.queryByPlaceholderText(/Search the system/)).toBeNull();
+  const group = screen.getByRole('group', { name: 'Quick actions' });
+  fireEvent.click(within(group).getByRole('button', { name: 'Quick actions' }));
+  fireEvent.click(within(group).getByRole('button', { name: 'Room Management' }));
+  expect(mockNavigate.mock.calls[0][0]).toBe('/receptionist/rooms');
 });

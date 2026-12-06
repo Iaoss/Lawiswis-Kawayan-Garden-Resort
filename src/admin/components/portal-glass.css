@@ -41,7 +41,9 @@ html[data-dark="true"] {
 
 /* Each page also paints its own full-height grey box with square corners;
    let the soft background show through instead. */
-.portal-main-content > .lk-enter > [style*="min-height: 100vh"] {
+.portal-main-content > .lk-enter > [style*="min-height: 100vh"],
+.portal-main-content > .lk-page > [style*="min-height: 100vh"],
+.portal-main-content > .lk-page > [style*="min-height:100vh"] {
   background: transparent !important;
 }
 

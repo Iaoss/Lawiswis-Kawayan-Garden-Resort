@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { cn } from "../../lib/utils";
-import { LiquidGlass } from "./glass-message-utils/liquid-glass";
+import { LiquidGlass } from "./glass-message-utils/liquid-glass.tsx";
 
 // Chat bubbles in "liquid glass". Used by the guest chat (ChatWidget,
 // pages/Chat) and the staff Messages page. The colours and the pop-in
