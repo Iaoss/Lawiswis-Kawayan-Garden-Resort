@@ -1,8 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { guardedNavigate } from '../lib/leaveGuard';
-import { BedDouble, CalendarDays, Receipt, UserPlus } from 'lucide-react';
-import { GooeyActions } from '../../components/ui/gooey-actions.tsx';
+import React, { useState } from 'react';
+import PortalSearch from './PortalSearch';
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
@@ -50,31 +47,6 @@ const MENU_GROUPS = [
     children: ['Reports', 'History', 'Activity Log', 'News Management', 'Users', 'Cancellation'],
   },
 ];
-
-// Round shortcut buttons under the logo: a "+" that spills out the sections
-// staff open most (see gooey-actions.tsx).
-function SidebarQuickActions({ navItems }) {
-  const routerNavigate = useNavigate();
-  // Asks first when the current page has unsaved work (e.g. a half-filled walk-in).
-  const navigate = useMemo(() => guardedNavigate(routerNavigate), [routerNavigate]);
-  const { isMobile, state, setOpenMobile } = useAnimatedSidebar();
-  if (!isMobile && state === 'collapsed') return null;
-  const actions = [
-    ['Reservations', CalendarDays],
-    ['Walk-in', UserPlus],
-    ['Billing', Receipt],
-    ['Room Management', BedDouble],
-  ].map(([label, Icon]) => {
-    const item = navItems.find((nav) => nav.label === label);
-    return item && {
-      label,
-      icon: <Icon />,
-      onSelect: () => { if (isMobile) setOpenMobile(false); navigate(item.path); },
-    };
-  }).filter(Boolean);
-  if (!actions.length) return null;
-  return <GooeyActions actions={actions} size={30} />;
-}
 
 function SidebarAccount({ name, role, email, onLogout }) {
   const { isMobile, state } = useAnimatedSidebar();
@@ -145,7 +117,7 @@ export default function PortalSidebar({
   // admin menu).
   flat = false,
 }) {
-  const { isMobile, state } = useAnimatedSidebar();
+  const { isMobile, state, setOpenMobile } = useAnimatedSidebar();
   const collapsed = !isMobile && state === 'collapsed';
   const [expandedMenus, setExpandedMenus] = useState(() => {
     const activeGroup = MENU_GROUPS.find((group) =>
@@ -187,8 +159,17 @@ export default function PortalSidebar({
               <div className="mt-0.5 text-[9px] text-muted-foreground">{`HuaPro ${portalName}`}</div>
             </div>
           )}
+          {!collapsed && (
+            <div className="ml-auto">
+              <PortalSearch navItems={navItems} portalName={portalName} onNavigated={() => { if (isMobile) setOpenMobile(false); }} />
+            </div>
+          )}
         </div>
-        <SidebarQuickActions navItems={navItems} />
+        {collapsed && (
+          <div className="flex justify-center">
+            <PortalSearch navItems={navItems} portalName={portalName} />
+          </div>
+        )}
       </AnimatedSidebarHeader>
 
       <AnimatedSidebarContent>

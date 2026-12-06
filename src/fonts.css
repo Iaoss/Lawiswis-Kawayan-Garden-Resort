@@ -1,0 +1,33 @@
+/* Fonts by area (the <html> element's data-area, set in App.js):
+     portal (admin, receptionist, housekeeper): Inter, plain and easy to
+       read in tables, forms and numbers.
+     guest website: Plus Jakarta Sans for text, Playfair Display for the
+       big serif headings.
+   Most pages name a font in their inline styles ('Poppins', 'Inter',
+   'Fraunces'); these rules replace those, so every page follows its area.
+   Icons (Tabler <i class="ti">) and code keep their own fonts. */
+
+html[data-area="portal"] body,
+html[data-area="portal"] body *:not(i):not(.ti):not([class*=" ti-"]):not(code):not(pre):not(kbd):not(samp) {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+  font-feature-settings: 'cv11', 'ss01';
+}
+/* Figures line up in tables and amounts. */
+html[data-area="portal"] table,
+html[data-area="portal"] td,
+html[data-area="portal"] th {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-area="guest"] body,
+html[data-area="guest"] body *:not(i):not(.ti):not([class*=" ti-"]):not(code):not(pre):not(kbd):not(samp) {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+}
+/* Headings that asked for the serif font. Repeating [style] makes this win
+   over the rule above. */
+html[data-area="guest"] body [style*="Fraunces"][style][style]:not(i),
+html[data-area="guest"] body [style*="Fraunces"][style][style] *:not(i):not(.ti):not([class*=" ti-"]),
+html[data-area="guest"] body [style*="serif"][style*="Georgia"][style][style]:not(i) {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+  letter-spacing: -0.01em;
+}

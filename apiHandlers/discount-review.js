@@ -91,17 +91,28 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
   // is saved as a negative extra charge).
   const paymentChoice = reservation.discountReview?.paymentChoice === 'deposit' && paid <= 0 ? 'deposit' : 'full';
   const amount = paymentChoice === 'deposit' ? money(getOnlinePaymentAmount(total, 'deposit')) : outstanding;
-  const session = await createPayMongoCheckoutSession({
-    reservationId,
-    amount,
-    guestName: reservation.guestName || 'Guest',
-    guestEmail: reservation.email || '',
-    description: `${describeBooking(reservation)}${approved ? ' · Senior / PWD discount applied' : ''}`,
-    paymentType: 'booking',
-    paymentChoice,
-    siteUrl,
-    withQr: true,
-  });
+  // The decision (and any discount) is saved even when PayMongo can't make
+  // the link right now: staff can send it later from Reservations > Needs
+  // attention > Unpaid online bookings. Before, a PayMongo error stopped the
+  // whole approval after the discount was already applied.
+  let session = null;
+  let linkError = '';
+  try {
+    session = await createPayMongoCheckoutSession({
+      reservationId,
+      amount,
+      guestName: reservation.guestName || 'Guest',
+      guestEmail: reservation.email || '',
+      description: `${describeBooking(reservation)}${approved ? ' · Senior / PWD discount applied' : ''}`,
+      paymentType: 'booking',
+      paymentChoice,
+      siteUrl,
+      withQr: true,
+    });
+  } catch (error) {
+    console.error('Discount review: payment link failed:', error);
+    linkError = `PayMongo could not make the payment link (${error.message || 'unknown error'}). The decision is saved. Send the link later from Reservations > Needs attention > Unpaid online bookings.`;
+  }
   const decidedAt = new Date().toISOString();
   const batch = adminDb.batch();
   batch.update(ref, {
@@ -110,20 +121,22 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
     'discountReview.decidedByName': staff.name || staff.email || '',
     'discountReview.reason': approved ? '' : reason,
     'discountReview.paymentAmount': amount,
-    'discountReview.paymentUrl': session.checkoutUrl,
-    lastCheckoutSession: { id: session.checkoutSessionId, amount, type: 'booking', createdAt: decidedAt },
-    'unpaidFollowUp.paymentLinkSentAt': FieldValue.serverTimestamp(),
-    'unpaidFollowUp.paymentLinkSentByName': staff.name || staff.email || '',
-    'unpaidFollowUp.paymentLinkAmount': amount,
-    'unpaidFollowUp.paymentLinkChoice': paymentChoice,
-    'unpaidFollowUp.paymentLinkUrl': session.checkoutUrl,
+    ...(session ? {
+      'discountReview.paymentUrl': session.checkoutUrl,
+      lastCheckoutSession: { id: session.checkoutSessionId, amount, type: 'booking', createdAt: decidedAt },
+      'unpaidFollowUp.paymentLinkSentAt': FieldValue.serverTimestamp(),
+      'unpaidFollowUp.paymentLinkSentByName': staff.name || staff.email || '',
+      'unpaidFollowUp.paymentLinkAmount': amount,
+      'unpaidFollowUp.paymentLinkChoice': paymentChoice,
+      'unpaidFollowUp.paymentLinkUrl': session.checkoutUrl,
+    } : {}),
   });
   refs.forEach(item => batch.delete(item));
   await batch.commit();
 
   let emailed = false;
   let emailError = '';
-  if (reservation.email && (!reservation.preferredContactMethod || reservation.preferredContactMethod === 'Email')) {
+  if (session && reservation.email && (!reservation.preferredContactMethod || reservation.preferredContactMethod === 'Email')) {
     try {
       await sendDiscountDecisionEmail({ reservation, bookingRef: bookingRefOf(reservationId), approved, reason, amount, paymentChoice, paymentUrl: session.checkoutUrl });
       emailed = true;
@@ -135,7 +148,8 @@ async function finishReview({ ref, reservationId, refs, staff, approved, reason,
   return {
     status: approved ? 'approved' : 'rejected',
     amount,
-    paymentUrl: session.checkoutUrl,
+    paymentUrl: session?.checkoutUrl || '',
+    linkError,
     emailed,
     emailError,
     contact: {

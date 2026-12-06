@@ -6,6 +6,7 @@ import Home from './client/pages/Home';
 import ClientLayout from './client/components/ClientLayout';
 import { AppDialogHost } from './components/ui/app-dialog';
 import { IS_TEST_SITE } from './firebase/firebase';
+import './fonts.css';
 
 // Pages load on demand, so guests never download the staff portal code.
 const Login = lazy(() => import('./admin/pages/Login'));
@@ -50,8 +51,15 @@ const ActivityLog = lazy(() => import('./admin/pages/ActivityLog'));
 
 // Opening another page (e.g. "Book room") starts at the top, not wherever
 // the previous page was scrolled to.
+// Which font set a page uses (see fonts.css): the staff portal or the guest website.
+const fontAreaOf = pathname => (/^\/(admin|receptionist|housekeeper)(\/|$)/.test(pathname) ? 'portal' : 'guest');
+if (typeof document !== 'undefined') document.documentElement.setAttribute('data-area', fontAreaOf(window.location.pathname));
+
 function ScrollToTopOnPageChange() {
   const { pathname } = useLocation();
+  useEffect(() => {
+    document.documentElement.setAttribute('data-area', fontAreaOf(pathname));
+  }, [pathname]);
   useEffect(() => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });

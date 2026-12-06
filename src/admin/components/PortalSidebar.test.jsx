@@ -54,17 +54,19 @@ test('the admin menu keeps its groups', () => {
   expect(screen.getAllByText(/Front Desk/).length).toBeGreaterThan(0);
 });
 
-test('the search box is gone from the sidebar', () => {
+test('the search icon opens the search; picking a page goes there', () => {
   renderSidebar(true);
-  expect(screen.queryByRole('button', { name: /Search/ })).toBeNull();
-  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  const dialog = screen.getByRole('dialog', { name: 'Search' });
+  fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'Room Management' } });
+  fireEvent.click(within(dialog).getByRole('option', { name: /Room Management/ }));
+  expect(mockNavigate.mock.calls[0][0]).toBe('/receptionist/rooms');
 });
 
-test('the quick-action "+" spills out shortcuts that open their page', () => {
+test('Ctrl + K opens the search; Escape closes it', () => {
   renderSidebar(true);
-  const group = screen.getByRole('group', { name: 'Quick actions' });
-  fireEvent.click(within(group).getByRole('button', { name: 'Quick actions' }));
-  fireEvent.click(within(group).getByRole('button', { name: 'Room Management' }));
-  expect(mockNavigate.mock.calls[0][0]).toBe('/receptionist/rooms');
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+  expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull();
 });

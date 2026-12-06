@@ -1617,7 +1617,7 @@ export default function BookRoom() {
                     return (
                       <option key={option.id || 'none'} value={option.id} disabled={soldOut}>
                         {option.id
-                          ? `${option.label} · ₱${option.price.toLocaleString()}${soldOut ? ' — fully booked' : entry && entry.left !== null ? ` — ${entry.left} left` : ''}`
+                          ? `${option.label} · ₱${option.price.toLocaleString()}${soldOut ? ' — fully booked' : ''}`
                           : option.label}
                       </option>
                     );

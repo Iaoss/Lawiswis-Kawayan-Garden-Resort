@@ -234,7 +234,7 @@ export default function CottageBooking() {
                         <strong style={{ display: 'block', font: `600 14px ${SANS}` }}>{cottageName(cottage)}</strong>
                         <span style={{ font: `12px ${SANS}`, color: '#6b6a5c' }}>
                           Up to {cottage.maxGuests} guests
-                          {availability === null ? ' · checking…' : soldOut ? ' · fully booked' : entry && entry.left !== null ? ` · ${entry.left} left` : ''}
+                          {availability === null ? ' · checking…' : soldOut ? ' · fully booked' : ''}
                           {tooSmall && !soldOut ? ' · too small for your group' : ''}
                         </span>
                       </span>

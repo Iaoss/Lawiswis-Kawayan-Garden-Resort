@@ -81,13 +81,14 @@ export default function DiscountReviewDialog({ reservation, colors: c, onClose, 
           <div style={{ display: 'grid', gap: 10, fontSize: 13, color: c.TEXT }}>
             <strong>{result.status === 'approved' ? 'ID approved. The discount is applied.' : 'ID rejected. No discount was applied.'}</strong>
             <div>Amount to pay: <strong>₱{Number(result.amount).toLocaleString()}</strong></div>
-            <div style={{ color: result.emailed ? '#15803d' : '#b45309', fontWeight: 600 }}>
+            {result.linkError && <div role="alert" style={{ color: '#b91c1c', fontWeight: 600 }}>{result.linkError}</div>}
+            {!result.linkError && <div style={{ color: result.emailed ? '#15803d' : '#b45309', fontWeight: 600 }}>
               {result.emailed ? `The guest was emailed the result and payment link (${contact.email}).` : result.emailError || 'Contact the guest using their preferred method and share the payment link.'}
-            </div>
+            </div>}
             {!result.emailed && contactText && <div>Contact the guest: <strong style={{ overflowWrap: 'anywhere' }}>{contactText}</strong></div>}
-            <input readOnly aria-label="Payment link" value={result.paymentUrl} onFocus={event => event.target.select()} style={input} />
+            {result.paymentUrl && <input readOnly aria-label="Payment link" value={result.paymentUrl} onFocus={event => event.target.select()} style={input} />}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" onClick={copyLink} style={button}>{copied ? 'Copied' : 'Copy payment link'}</button>
+              {result.paymentUrl && <button type="button" onClick={copyLink} style={button}>{copied ? 'Copied' : 'Copy payment link'}</button>}
               <button type="button" onClick={onClose} style={primary}>Done</button>
             </div>
           </div>
