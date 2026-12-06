@@ -59,27 +59,6 @@ function ScrollToTopOnPageChange() {
   return null;
 }
 
-// Installing the app: guest pages use the guest app (opens the resort
-// website); staff pages under /admin use the staff app (opens staff sign-in).
-// The two have different ids, so a phone can have both.
-function InstallManifestForSection() {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    const staff = pathname === '/admin' || pathname.startsWith('/admin/');
-    const link = document.querySelector('link[rel="manifest"]');
-    const href = `${process.env.PUBLIC_URL}/${staff ? 'staff-manifest.json' : 'manifest.json'}`;
-    if (link && link.getAttribute('href') !== href) link.setAttribute('href', href);
-    let title = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-    if (!title) {
-      title = document.createElement('meta');
-      title.setAttribute('name', 'apple-mobile-web-app-title');
-      document.head.appendChild(title);
-    }
-    title.setAttribute('content', staff ? 'Resort Staff' : 'Lawiswis Kawayan');
-  }, [pathname]);
-  return null;
-}
-
 function PageLoading() {
   return (
     <div role="status" aria-live="polite" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#6b7280', fontSize: '13px', fontFamily: "'Inter', sans-serif" }}>
@@ -120,7 +99,6 @@ function App() {
           TEST SITE · test data and PayMongo test mode only
         </div>
       )}
-      <InstallManifestForSection />
       <ScrollToTopOnPageChange />
       <Suspense fallback={<PageLoading />}>
       <Routes>

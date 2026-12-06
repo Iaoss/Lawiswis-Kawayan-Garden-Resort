@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BRASS, CREAM, FOREST, FOREST_DEEP, INK, LINE, PAPER, SERIF, SANS } from '../components/clientTheme';
 import { NAME_ALLOWED_CHARACTERS, NAME_PATTERN } from '../../lib/nameValidation';
+import RequiredMark from '../components/RequiredMark';
 
 const INITIAL_FORM = {
   firstName: '',
@@ -103,7 +104,7 @@ export default function Contact() {
 
   const nameField = (name, label, autoComplete) => (
     <label style={labelStyle}>
-      {label}
+      <span>{label}<RequiredMark /></span>
       <input
         required
         name={name}
@@ -191,14 +192,14 @@ export default function Contact() {
                 </div>
                 <div className="contact-fields">
                   <label style={labelStyle}>Phone<input name="phone" type="tel" maxLength={40} value={form.phone} onChange={update} style={fieldStyle} /></label>
-                  <label style={labelStyle}>Email address<input required name="email" type="email" autoComplete="email" maxLength={254} value={form.email} onChange={update} style={fieldStyle} /></label>
+                  <label style={labelStyle}><span>Email address<RequiredMark /></span><input required name="email" type="email" autoComplete="email" maxLength={254} value={form.email} onChange={update} style={fieldStyle} /></label>
                 </div>
                 <label style={labelStyle}>Subject
                   <select name="subject" value={form.subject} onChange={update} style={fieldStyle}>
                     <option value="">Select a subject</option><option>Room Inquiry</option><option>Event / Group Booking</option><option>Booking Modification</option><option>General Inquiry</option>
                   </select>
                 </label>
-                <label style={labelStyle}>Message
+                <label style={labelStyle}><span>Message<RequiredMark /></span>
                   <textarea required name="message" value={form.message} onChange={update} rows="5" aria-describedby="contact-message-count" style={{ ...fieldStyle, font: `13px/1.6 ${SANS}`, resize: 'vertical' }} />
                   <span id="contact-message-count" aria-live="polite" style={{ color: '#777363', font: `11px ${SANS}`, textTransform: 'none', letterSpacing: 0 }}>{countWords(form.message)} words · {50 - countWords(form.message)} remaining</span>
                 </label>

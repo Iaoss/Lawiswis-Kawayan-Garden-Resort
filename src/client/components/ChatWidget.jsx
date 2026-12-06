@@ -7,6 +7,7 @@ import { notifyStaffOfGuestMessage } from '../lib/guestChatPush';
 import { askForAutoAnswer, loadQuickQuestions, sendQuickQuestion, sortChatMessages } from '../lib/chatAutoAnswer';
 import ChatText from './ChatText';
 import ChatAvailability from './ChatAvailability';
+import RequiredMark from './RequiredMark';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
@@ -250,7 +251,7 @@ export default function ChatWidget() {
                   <div style={{ fontSize: '14px', fontWeight: '700', color: '#111', marginBottom: '4px' }}>Start a conversation</div>
                   <div style={{ fontSize: '11px', color: '#6b7280' }}>Enter your name to begin chatting.</div>
                 </div>
-                <label htmlFor="chat-first-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>First Name *</label>
+                <label htmlFor="chat-first-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>First Name<RequiredMark /></label>
                 <input
                   id="chat-first-name"
                   value={firstName}
@@ -264,7 +265,7 @@ export default function ChatWidget() {
                   placeholder="Juan"
                   style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '12px 14px', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                 />
-                <label htmlFor="chat-last-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Last Name *</label>
+                <label htmlFor="chat-last-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Last Name<RequiredMark /></label>
                 <input
                   id="chat-last-name"
                   value={lastName}
@@ -280,7 +281,7 @@ export default function ChatWidget() {
                 />
                 {nameError && <div role="alert" style={{ color: '#b91c1c', fontSize: '12px', marginTop: '-8px' }}>{nameError}</div>}
                 {chatError && <div role="alert" style={{ color: '#b91c1c', fontSize: '12px' }}>{chatError}</div>}
-                <label style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone (optional)</label>
+                <label style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone</label>
                 <input
                   value={guestPhone}
                   type="tel"

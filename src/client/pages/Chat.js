@@ -9,6 +9,7 @@ import { BeamAvatar, guestAvatarSeed } from '../../components/ui/beam-avatar.tsx
 import { askForAutoAnswer, loadQuickQuestions, sendQuickQuestion, sortChatMessages } from '../lib/chatAutoAnswer';
 import ChatText from '../components/ChatText';
 import ChatAvailability from '../components/ChatAvailability';
+import RequiredMark from '../components/RequiredMark';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
@@ -261,7 +262,7 @@ export default function GuestChat() {
             </div>
             <form onSubmit={startChat}>
               <div style={{ marginBottom: '14px' }}>
-                <label htmlFor="guest-chat-first-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>First Name *</label>
+                <label htmlFor="guest-chat-first-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>First Name<RequiredMark /></label>
                 <input id="guest-chat-first-name" required value={firstName} maxLength={35} autoComplete="given-name"
                   onChange={e => {
                     const value = e.target.value;
@@ -272,7 +273,7 @@ export default function GuestChat() {
                   style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '12px 14px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none', boxSizing: 'border-box' }} />
               </div>
               <div style={{ marginBottom: '14px' }}>
-                <label htmlFor="guest-chat-last-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Last Name *</label>
+                <label htmlFor="guest-chat-last-name" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Last Name<RequiredMark /></label>
                 <input id="guest-chat-last-name" required value={lastName} maxLength={35} autoComplete="family-name"
                   onChange={e => {
                     const value = e.target.value;
@@ -284,7 +285,7 @@ export default function GuestChat() {
                 {nameError && <div role="alert" style={{ color: '#b91c1c', fontSize: 12, marginTop: 5 }}>{nameError}</div>}
               </div>
               <div style={{ marginBottom: '24px' }}>
-                <label htmlFor="guest-chat-phone" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone Number (optional)</label>
+                <label htmlFor="guest-chat-phone" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone Number</label>
                 <input id="guest-chat-phone" value={guestPhone} inputMode="numeric" maxLength={11} onChange={e => setGuestPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
                   placeholder="09XX XXX XXXX"
                   style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '12px 14px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none', boxSizing: 'border-box' }} />

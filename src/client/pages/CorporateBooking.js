@@ -20,6 +20,7 @@ import { roomHasStairs } from '../../lib/roomAccess';
 import { closedPeriodMessage, findClosedPeriod } from '../../lib/closedDates';
 import { describeBooking } from '../../lib/stayDescription';
 import { suggestRoomCombinations } from '../../lib/bookingSuggestions';
+import RequiredMark from '../components/RequiredMark';
 
 const GROUP_STEPS = ['Your group', 'Dates', 'Rooms', 'Review & pay'];
 const formatDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -512,24 +513,24 @@ export default function CorporateBooking() {
             <h2 style={{ color: FOREST_DEEP, font: `500 28px ${SERIF}`, margin: '0 0 18px' }}>Your group</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
               <label style={labelStyle}>Who is booking?<select name="clientType" value={form.clientType} onChange={changeField} style={inputStyle}>{CLIENT_TYPES.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}</select></label>
-              <label style={labelStyle}>{isGovernment ? 'Agency name' : isFamily ? 'Group name (optional)' : 'Company / organization'}<input required={!isFamily} maxLength={120} name="companyName" value={form.companyName} onChange={changeField} placeholder={isGovernment ? 'e.g. Department of Education' : isFamily ? 'e.g. Santos family reunion' : ''} onBlur={touch} aria-invalid={Boolean(visibleError('companyName'))} style={inputStyle} />{fieldError('companyName')}</label>
+              <label style={labelStyle}><span>{isGovernment ? 'Agency name' : isFamily ? 'Group name' : 'Company / organization'}{!isFamily && <RequiredMark />}</span><input required={!isFamily} maxLength={120} name="companyName" value={form.companyName} onChange={changeField} placeholder={isGovernment ? 'e.g. Department of Education' : isFamily ? 'e.g. Santos family reunion' : ''} onBlur={touch} aria-invalid={Boolean(visibleError('companyName'))} style={inputStyle} />{fieldError('companyName')}</label>
               {isGovernment && (
                 <>
-                  <label style={labelStyle}>Office / unit (optional)<input maxLength={120} name="office" value={form.office} onChange={changeField} placeholder="e.g. Region III, HR Division" style={inputStyle} /></label>
-                  <label style={labelStyle}>Agency TIN (optional)<input maxLength={20} name="tin" value={form.tin} onChange={changeField} placeholder="123-456-789-000" style={inputStyle} /></label>
-                  <label style={labelStyle}>Per diem per person per day (optional)<input type="number" min="0" max="20000" name="perDiemRate" value={form.perDiemRate} onChange={changeField} placeholder="₱" style={inputStyle} /></label>
-                  <label style={labelStyle}>Purchase Order no. (if you have it)<input maxLength={40} name="poNumber" value={form.poNumber} onChange={changeField} placeholder="Can be sent later" style={inputStyle} /></label>
+                  <label style={labelStyle}>Office / unit<input maxLength={120} name="office" value={form.office} onChange={changeField} placeholder="e.g. Region III, HR Division" style={inputStyle} /></label>
+                  <label style={labelStyle}>Agency TIN<input maxLength={20} name="tin" value={form.tin} onChange={changeField} placeholder="123-456-789-000" style={inputStyle} /></label>
+                  <label style={labelStyle}>Per diem per person per day<input type="number" min="0" max="20000" name="perDiemRate" value={form.perDiemRate} onChange={changeField} placeholder="₱" style={inputStyle} /></label>
+                  <label style={labelStyle}>Purchase Order no.<input maxLength={40} name="poNumber" value={form.poNumber} onChange={changeField} placeholder="Can be sent later" style={inputStyle} /></label>
                 </>
               )}
-              <label style={labelStyle}>Number of guests ({MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS})<input required type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" name="totalGuests" value={form.totalGuests} onChange={event => changeField({ target: { name: 'totalGuests', value: event.target.value.replace(/\D/g, '').slice(0, 3), type: 'text' } })} aria-invalid={Boolean(guestError)} style={inputStyle} />{fieldError('totalGuests')}</label>
+              <label style={labelStyle}><span>Number of guests ({MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS})<RequiredMark /></span><input required type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" name="totalGuests" value={form.totalGuests} onChange={event => changeField({ target: { name: 'totalGuests', value: event.target.value.replace(/\D/g, '').slice(0, 3), type: 'text' } })} aria-invalid={Boolean(guestError)} style={inputStyle} />{fieldError('totalGuests')}</label>
               <p role="note" style={{ gridColumn: '1 / -1', margin: '4px 0 0', padding: '10px 12px', background: '#f6f8f1', border: '1px solid #dfe6d2', borderRadius: 10, fontSize: 12, lineHeight: 1.55, color: '#374151' }}>
-                <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE}
+                <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE} Fields marked <span style={{ color: '#b91c1c', fontWeight: 700 }}>*</span> are required.
               </p>
-              <label style={labelStyle}>Contact first name<input required minLength="2" maxLength="35" name="firstName" value={form.firstName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('firstName'))} style={inputStyle} />{fieldError('firstName')}</label>
-              <label style={labelStyle}>Contact last name<input required minLength="2" maxLength="35" name="lastName" value={form.lastName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('lastName'))} style={inputStyle} />{fieldError('lastName')}</label>
-              <label style={labelStyle}>{form.preferredContactMethod === 'Email' ? 'Email address' : 'Email address (optional)'}<input type="email" maxLength="254" name="email" value={form.email} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('email'))} style={inputStyle} />{fieldError('email')}</label>
-              <label style={labelStyle}>{form.preferredContactMethod === 'Phone' ? 'Mobile number' : 'Mobile number (optional)'}<input type="tel" inputMode="numeric" maxLength="11" placeholder="09XXXXXXXXX" name="phone" value={form.phone} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('phone'))} style={inputStyle} />{fieldError('phone')}</label>
-              <label style={labelStyle}>Preferred Contact Method<select name="preferredContactMethod" value={form.preferredContactMethod} onChange={changeField} style={inputStyle}><option value="">Select a method</option>{PREFERRED_CONTACT_METHODS.map(method => <option key={method} value={method}>{method}</option>)}</select>{fieldError('preferredContactMethod')}
+              <label style={labelStyle}><span>Contact first name<RequiredMark /></span><input required minLength="2" maxLength="35" name="firstName" value={form.firstName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('firstName'))} style={inputStyle} />{fieldError('firstName')}</label>
+              <label style={labelStyle}><span>Contact last name<RequiredMark /></span><input required minLength="2" maxLength="35" name="lastName" value={form.lastName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('lastName'))} style={inputStyle} />{fieldError('lastName')}</label>
+              <label style={labelStyle}><span>Email address{form.preferredContactMethod === 'Email' && <RequiredMark />}</span><input type="email" maxLength="254" name="email" value={form.email} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('email'))} style={inputStyle} />{fieldError('email')}</label>
+              <label style={labelStyle}><span>Mobile number{form.preferredContactMethod === 'Phone' && <RequiredMark />}</span><input type="tel" inputMode="numeric" maxLength="11" placeholder="09XXXXXXXXX" name="phone" value={form.phone} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('phone'))} style={inputStyle} />{fieldError('phone')}</label>
+              <label style={labelStyle}><span>Preferred Contact Method<RequiredMark /></span><select name="preferredContactMethod" value={form.preferredContactMethod} onChange={changeField} style={inputStyle}><option value="">Select a method</option>{PREFERRED_CONTACT_METHODS.map(method => <option key={method} value={method}>{method}</option>)}</select>{fieldError('preferredContactMethod')}
                 {['Email', 'Phone'].includes(form.preferredContactMethod) && (
                   <span style={{ font: `500 12px/1.5 ${SANS}`, letterSpacing: 0, textTransform: 'none', color: FOREST_DEEP }}>
                     {(form.preferredContactMethod === 'Email' ? form.email : form.phone).trim()
@@ -539,7 +540,7 @@ export default function CorporateBooking() {
                 )}
               </label>
               {form.preferredContactMethod === FACEBOOK_CONTACT_METHOD && (
-                <label style={labelStyle}>Facebook profile link
+                <label style={labelStyle}><span>Facebook profile link<RequiredMark /></span>
                   <input type="url" maxLength="200" name="contactLink" value={form.contactLink} onChange={changeField} onBlur={touch} placeholder="https://www.facebook.com/your.name" style={inputStyle} />
                   <span style={{ font: `500 11px/1.5 ${SANS}`, letterSpacing: 0, textTransform: 'none', color: form.contactLink && getContactLinkError(form.preferredContactMethod, form.contactLink) ? '#b42318' : '#6b7280' }}>
                     {(form.contactLink && getContactLinkError(form.preferredContactMethod, form.contactLink)) || 'Copy the link from your Facebook profile and paste it here.'}
@@ -559,8 +560,8 @@ export default function CorporateBooking() {
                 <option value="nighttour">{CORPORATE_TOUR_TIME_SLOTS.night.label}</option>
                 <option value="overnight">Overnight Stay (21-hour standard blocks)</option>
               </select></label>
-              <label style={labelStyle}>{isTour ? 'Event date' : 'Check-in'}<input type="date" name="checkIn" min={earliestDate} max={maxDate} value={form.checkIn} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkIn'))} style={inputStyle} />{fieldError('checkIn')}</label>
-              {form.bookingType === 'overnight' && <label style={labelStyle}>Check-out (up to {MAX_CORPORATE_STAY_NIGHTS} nights)<input type="date" name="checkOut" min={form.checkIn || earliestDate} max={lastCheckOut} value={form.checkOut} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkOut'))} style={inputStyle} />{fieldError('checkOut')}</label>}
+              <label style={labelStyle}><span>{isTour ? 'Event date' : 'Check-in'}<RequiredMark /></span><input type="date" name="checkIn" min={earliestDate} max={maxDate} value={form.checkIn} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkIn'))} style={inputStyle} />{fieldError('checkIn')}</label>
+              {form.bookingType === 'overnight' && <label style={labelStyle}><span>Check-out (up to {MAX_CORPORATE_STAY_NIGHTS} nights)<RequiredMark /></span><input type="date" name="checkOut" min={form.checkIn || earliestDate} max={lastCheckOut} value={form.checkOut} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('checkOut'))} style={inputStyle} />{fieldError('checkOut')}</label>}
             </div>
             {form.bookingType === 'overnight' && form.checkIn && form.checkOut && form.checkOut > form.checkIn && (
               <p style={{ margin: '14px 0 0', color: FOREST, font: `600 13px/1.6 ${SANS}` }}>
@@ -576,11 +577,11 @@ export default function CorporateBooking() {
                 </select>
                 </label>
                 {customSchedule && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginTop: '14px' }}>
-                  <label style={labelStyle}>Custom check-in time
+                  <label style={labelStyle}><span>Custom check-in time<RequiredMark /></span>
                     <input type="time" name="preferredCheckInTime" value={form.preferredCheckInTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckInTime'))} style={inputStyle} required />
                     {fieldError('preferredCheckInTime')}
                   </label>
-                  <label style={labelStyle}>Custom check-out time
+                  <label style={labelStyle}><span>Custom check-out time<RequiredMark /></span>
                     <input type="time" name="preferredCheckOutTime" value={form.preferredCheckOutTime} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('preferredCheckOutTime'))} style={inputStyle} required />
                     {fieldError('preferredCheckOutTime')}
                   </label>
@@ -597,7 +598,7 @@ export default function CorporateBooking() {
             <p style={{ margin: '14px 0 0', padding: '10px 12px', background: CREAM, color: '#626355', font: `12px/1.6 ${SANS}` }}>
               {`Overnight group stays can be 1 to ${MAX_CORPORATE_STAY_NIGHTS} nights. Group and corporate bookings must be made at least ${GROUP_ADVANCE_DAYS} days before check-in, so the resort can inspect and prepare the areas. The earliest date you can choose is ${formatLongDate(earliestDate)}.`}
             </p>
-            <label style={{ ...labelStyle, marginTop: '18px' }}>Additional details (optional)<textarea name="notes" maxLength="1000" rows="4" value={form.notes} onChange={changeField} placeholder="Tell us about your retreat, seminar, or event needs." style={{ ...inputStyle, resize: 'vertical' }} /></label>
+            <label style={{ ...labelStyle, marginTop: '18px' }}>Additional details<textarea name="notes" maxLength="1000" rows="4" value={form.notes} onChange={changeField} placeholder="Tell us about your retreat, seminar, or event needs." style={{ ...inputStyle, resize: 'vertical' }} /></label>
           </section>
           )}
 
@@ -605,7 +606,7 @@ export default function CorporateBooking() {
           <section style={{ background: '#fff', border: `1px solid ${LINE}`, padding: '24px', minWidth: 0 }}>
             <h2 style={{ color: FOREST_DEEP, font: `500 28px ${SERIF}`, margin: '0 0 6px' }}>Choose your rooms</h2>
             <p style={{ margin: '0 0 14px', color: '#626355', font: `13px/1.6 ${SANS}` }}>Rooms are optional. Choose the specific available rooms your group wants, or continue without selecting rooms. Every selected room is charged separately at its room rate and added to the group package fee. The resort can also assign rooms later.</p>
-            <label style={{ ...labelStyle, maxWidth: '420px', marginBottom: '14px' }}>Optional meal plan
+            <label style={{ ...labelStyle, maxWidth: '420px', marginBottom: '14px' }}>Meal plan
               <select name="mealPlan" value={form.mealPlan} onChange={changeField} style={inputStyle}>
                 {CORPORATE_MEAL_PLANS.map(plan => <option key={plan.id} value={plan.id}>{plan.label}</option>)}
               </select>

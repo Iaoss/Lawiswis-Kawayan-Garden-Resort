@@ -15,6 +15,7 @@ import { useCottageCatalog } from '../../lib/useCottageCatalog';
 import { IMAGE_WIDTHS, optimizeImage } from '../../lib/imageUrl';
 import { Trees } from 'lucide-react';
 import NumberField from '../../components/ui/number-field';
+import RequiredMark from '../components/RequiredMark';
 
 // Day tour or night tour with just a cottage — no room needed. Guests pay
 // the swimming entrance per person plus the cottage.
@@ -194,7 +195,7 @@ export default function CottageBooking() {
                   </button>
                 ))}
               </div>
-              <label style={label}>Date
+              <label style={label}><span>Date<RequiredMark /></span>
                 <input type="date" required min={today} max={maxDate} value={form.date} onChange={e => set('date', e.target.value)} style={input} />
               </label>
               {cutoffError && <p role="alert" style={{ color: '#b42318', font: `12px ${SANS}`, margin: '10px 0 0' }}>{cutoffError}</p>}
@@ -249,11 +250,11 @@ export default function CottageBooking() {
                 <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE}
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                <label style={label}>First name<input required maxLength={35} value={form.firstName} onBlur={() => touch('firstName')} onChange={e => set('firstName', e.target.value)} style={input} autoComplete="given-name" />{fieldError('firstName')}</label>
-                <label style={label}>Last name<input required maxLength={35} value={form.lastName} onBlur={() => touch('lastName')} onChange={e => set('lastName', e.target.value)} style={input} autoComplete="family-name" />{fieldError('lastName')}</label>
-                <label style={label}>{form.preferredContactMethod === 'Phone' ? 'Mobile number' : 'Mobile number (optional)'}<input onBlur={() => touch('phone')} inputMode="numeric" maxLength={11} placeholder="09XXXXXXXXX" value={form.phone} onChange={e => { const phone = e.target.value.replace(/\D/g, '').slice(0, 11); set('phone', phone); if (phoneTypingError(phone)) touch('phone'); }} style={input} autoComplete="tel" />{fieldError('phone')}</label>
-                <label style={label}>{form.preferredContactMethod === 'Email' ? 'Email' : 'Email (optional)'}<input type="email" maxLength={254} value={form.email} onBlur={() => touch('email')} onChange={e => set('email', e.target.value)} style={input} autoComplete="email" />{fieldError('email')}</label>
-                <label style={label}>Preferred contact method
+                <label style={label}><span>First name<RequiredMark /></span><input required maxLength={35} value={form.firstName} onBlur={() => touch('firstName')} onChange={e => set('firstName', e.target.value)} style={input} autoComplete="given-name" />{fieldError('firstName')}</label>
+                <label style={label}><span>Last name<RequiredMark /></span><input required maxLength={35} value={form.lastName} onBlur={() => touch('lastName')} onChange={e => set('lastName', e.target.value)} style={input} autoComplete="family-name" />{fieldError('lastName')}</label>
+                <label style={label}><span>Mobile number{form.preferredContactMethod === 'Phone' && <RequiredMark />}</span><input onBlur={() => touch('phone')} inputMode="numeric" maxLength={11} placeholder="09XXXXXXXXX" value={form.phone} onChange={e => { const phone = e.target.value.replace(/\D/g, '').slice(0, 11); set('phone', phone); if (phoneTypingError(phone)) touch('phone'); }} style={input} autoComplete="tel" />{fieldError('phone')}</label>
+                <label style={label}><span>Email{form.preferredContactMethod === 'Email' && <RequiredMark />}</span><input type="email" maxLength={254} value={form.email} onBlur={() => touch('email')} onChange={e => set('email', e.target.value)} style={input} autoComplete="email" />{fieldError('email')}</label>
+                <label style={label}><span>Preferred contact method<RequiredMark /></span>
                   <select required value={form.preferredContactMethod} onChange={e => { set('preferredContactMethod', e.target.value); setTouched(previous => ({ ...previous, preferredContactMethod: true, email: true, phone: true })); }} style={input}>
                     <option value="">Select a method</option>
                     {PREFERRED_CONTACT_METHODS.map(method => <option key={method} value={method}>{method}</option>)}
@@ -264,12 +265,12 @@ export default function CottageBooking() {
                   )}
                 </label>
                 {form.preferredContactMethod === FACEBOOK_CONTACT_METHOD && (
-                  <label style={label}>Facebook profile link
+                  <label style={label}><span>Facebook profile link<RequiredMark /></span>
                     <input required type="url" maxLength={200} placeholder="https://www.facebook.com/your.name" value={form.contactLink} onBlur={() => touch('contactLink')} onChange={e => set('contactLink', e.target.value)} style={input} />{fieldError('contactLink')}
                   </label>
                 )}
               </div>
-              <label style={{ ...label, marginTop: 12 }}>Special requests (optional)
+              <label style={{ ...label, marginTop: 12 }}>Special requests
                 <textarea rows={3} maxLength={1000} value={form.notes} onChange={e => set('notes', e.target.value)} style={{ ...input, resize: 'vertical' }} />
               </label>
               <div aria-hidden="true" style={{ position: 'absolute', left: -9999, width: 1, height: 1, overflow: 'hidden' }}>

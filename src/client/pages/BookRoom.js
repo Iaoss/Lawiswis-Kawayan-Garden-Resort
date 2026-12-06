@@ -47,6 +47,7 @@ import { loadPublicRooms } from '../lib/publicRooms';
 import DiscountIdForm, { idEntryError } from '../components/DiscountIdForm';
 import { discountKindsFor } from '../../lib/discountReview';
 import { roomHasStairs } from '../../lib/roomAccess';
+import RequiredMark from '../components/RequiredMark';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
@@ -1576,7 +1577,7 @@ export default function BookRoom() {
                 </section>
               )}
               <div style={{ marginTop: '14px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Special Requests (optional)</label>
+                <label style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Special Requests</label>
                 <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}
                   placeholder="Any special requests or notes..."
                   rows={3}
@@ -1631,18 +1632,18 @@ export default function BookRoom() {
                 Guest Information
               </div>
               <p role="note" style={{ margin: '-6px 0 16px', padding: '10px 12px', background: '#f6f8f1', border: '1px solid #dfe6d2', borderRadius: '10px', fontSize: '12px', lineHeight: 1.55, color: '#374151' }}>
-                <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE}
+                <strong>At least one contact is required.</strong> {CONTACT_REQUIREMENT_NOTE} Fields marked <span style={{ color: '#b91c1c', fontWeight: 700 }}>*</span> are required.
               </p>
               <div className="responsive-grid-2" style={{ gap: '14px' }}>
                 {[
                   { label: 'First Name', key: 'firstName', placeholder: 'Juan', type: 'text', required: true },
                   { label: 'Last Name', key: 'lastName', placeholder: 'dela Cruz', type: 'text', required: true },
-                  { label: form.preferredContactMethod === 'Phone' ? 'Phone Number' : 'Phone Number (optional)', key: 'phone', placeholder: '09XX XXX XXXX', type: 'tel', required: form.preferredContactMethod === 'Phone' },
-                  { label: form.preferredContactMethod === 'Email' ? 'Email Address' : 'Email Address (optional)', key: 'email', placeholder: 'juan@email.com', type: 'email', required: form.preferredContactMethod === 'Email' },
-                  { label: 'Address (optional)', key: 'address', placeholder: 'City, Province', type: 'text', required: false },
+                  { label: 'Phone Number', key: 'phone', placeholder: '09XX XXX XXXX', type: 'tel', required: form.preferredContactMethod === 'Phone' },
+                  { label: 'Email Address', key: 'email', placeholder: 'juan@email.com', type: 'email', required: form.preferredContactMethod === 'Email' },
+                  { label: 'Address', key: 'address', placeholder: 'City, Province', type: 'text', required: false },
                 ].map(f => (
                   <div key={f.key}>
-                    <label style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{f.label}</label>
+                    <label style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{f.label}{f.required && <RequiredMark />}</label>
                     <input id={f.key} name={f.key} required={f.required} type={f.type} value={form[f.key]}
                       maxLength={['firstName', 'lastName'].includes(f.key) ? 35 : f.key === 'phone' ? 11 : undefined}
                       inputMode={f.key === 'phone' ? 'numeric' : undefined}
@@ -1662,7 +1663,7 @@ export default function BookRoom() {
                   </div>
                 ))}
                 <div>
-                  <label htmlFor="preferredContactMethod" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Preferred Contact Method</label>
+                  <label htmlFor="preferredContactMethod" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Preferred Contact Method<RequiredMark /></label>
                   <select id="preferredContactMethod" name="preferredContactMethod" required value={form.preferredContactMethod}
                     aria-invalid={Boolean(fieldErrors.preferredContactMethod)}
                     onChange={e => changeContactMethod(e.target.value)}
@@ -1685,7 +1686,7 @@ export default function BookRoom() {
                   })()}
                   {form.preferredContactMethod === FACEBOOK_CONTACT_METHOD && (
                     <div style={{ marginTop: '8px' }}>
-                      <label htmlFor="contactLink" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px' }}>Facebook profile link</label>
+                      <label htmlFor="contactLink" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px' }}>Facebook profile link<RequiredMark /></label>
                       <input id="contactLink" name="contactLink" type="url" required maxLength={200} value={form.contactLink}
                         onChange={e => setForm(previous => ({ ...previous, contactLink: e.target.value }))}
                         placeholder="https://www.facebook.com/your.name"

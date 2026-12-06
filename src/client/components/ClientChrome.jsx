@@ -59,7 +59,8 @@ export default function ClientChrome({ children }) {
   // Hidden way into the staff portal (no link for guests): type the word
   // "huapro" anywhere outside a text box, press Ctrl + Shift + L (Cmd on a
   // Mac — some graphics software, such as AMD Radeon, takes this one over),
-  // or tap the footer logo 5 times on a phone. It only opens the staff login
+  // or tap the resort logo (top or footer) 5 times, e.g. in the installed
+  // app on a phone. It only opens the staff login
   // page; the login itself protects the portal.
   const logoTapsRef = useRef({ count: 0, timer: null });
   const typedRef = useRef('');
@@ -83,17 +84,25 @@ export default function ClientChrome({ children }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate]);
-  const onFooterLogoTap = () => {
+  // Returns true when this tap was the 5th and the staff login was opened.
+  const countLogoTap = () => {
     const taps = logoTapsRef.current;
     taps.count += 1;
     clearTimeout(taps.timer);
     if (taps.count >= 5) {
       taps.count = 0;
       navigate('/admin/login');
-      return;
+      return true;
     }
     // The 5 taps must come within about 2 seconds of each other.
     taps.timer = setTimeout(() => { taps.count = 0; }, 2000);
+    return false;
+  };
+  const onFooterLogoTap = () => { countLogoTap(); };
+  // The top logo still goes to the home page on a normal tap.
+  const onHeaderLogoTap = () => {
+    if (countLogoTap()) return;
+    if (path !== '/home') navigate('/home');
   };
   useEffect(() => () => clearTimeout(logoTapsRef.current.timer), []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -185,7 +194,7 @@ export default function ClientChrome({ children }) {
           slider; elsewhere it sits at the top. It stays in view when scrolling. */}
       <div className={`client-header-wrap${overHero ? ' is-over-hero' : ''}`}>
         <header className={`client-header client-glass${scrolled ? ' is-scrolled' : ''}`}>
-          <img src={logo} alt="Lawiswis Kawayan Garden Resort" onClick={() => navigate('/home')} className="client-header-logo" />
+          <img src={logo} alt="Lawiswis Kawayan Garden Resort" onClick={onHeaderLogoTap} draggable={false} className="client-header-logo" />
           <nav className="client-desktop-nav" aria-label="Main navigation">
             {renderNavigation(() => {})}
           </nav>
@@ -232,7 +241,7 @@ export default function ClientChrome({ children }) {
         @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .client-glass { background: rgba(16, 26, 20, 0.92); } }
         .client-header { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; gap: 20px; border-radius: 999px; padding: 9px 9px 9px 26px; transition: box-shadow 0.25s ease, background 0.25s ease; }
         .client-header.is-scrolled { background: linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0.08) 100%), rgba(16, 26, 20, 0.62); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 14px 40px rgba(10, 18, 12, 0.35); }
-        .client-header-logo { width: 150px; max-width: 40vw; cursor: pointer; filter: brightness(0) invert(1); flex-shrink: 0; }
+        .client-header-logo { width: 150px; max-width: 40vw; cursor: pointer; filter: brightness(0) invert(1); flex-shrink: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
         .client-desktop-nav { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; }
         .client-nav-link { background: transparent; border: 0; border-radius: 999px; color: rgba(255,255,255,0.86); font: 500 13px ${SANS}; cursor: pointer; padding: 9px 14px; white-space: nowrap; transition: color 0.15s ease, background 0.15s ease; }
         .client-nav-link:hover, .client-nav-link:focus-visible { color: #fff; background: rgba(255,255,255,0.08); }
