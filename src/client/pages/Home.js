@@ -378,7 +378,7 @@ export default function Home() {
           /* The hero grows with its text on phones (large phone text sizes
              used to cut off the last button). The photos stay behind it. */
           .lk-home-hero { height: auto !important; min-height: 0 !important; }
-          .lk-home-hero-content { position: relative !important; inset: auto !important; align-items: flex-start !important; padding: 108px 18px 34px !important; box-sizing: border-box; }
+          .lk-home-hero-content { position: relative !important; inset: auto !important; align-items: center !important; padding: 108px 18px 34px !important; box-sizing: border-box; }
           .lk-home-hero-content > div { width: 100%; max-width: 560px !important; }
           .lk-home-eyebrow { font-size: 10.5px !important; letter-spacing: 0.14em !important; margin-bottom: 10px !important; }
           .lk-home-hero h1 { font-size: clamp(30px, 9vw, 38px) !important; line-height: 1.05 !important; margin-top: 0 !important; margin-bottom: 12px !important; }
@@ -389,7 +389,7 @@ export default function Home() {
           .lk-home-hero-ctas .lk-hero-book { flex: 1 1 auto; }
           .lk-home-hero-ctas .lk-hero-story { flex: 0 1 auto; }
           /* "Already booked?" becomes a quiet text link. */
-          .lk-home-hero-ctas .lk-hero-mine { flex-basis: 100%; background: none !important; border: none !important; padding: 6px 0 0 !important; text-align: left; text-transform: none !important; letter-spacing: 0.01em !important; font-weight: 500 !important; font-size: 12.5px !important; text-decoration: underline; text-underline-offset: 3px; justify-content: flex-start; }
+          .lk-home-hero-ctas .lk-hero-mine { flex-basis: 100%; background: none !important; border: none !important; padding: 6px 0 0 !important; text-align: center; text-transform: none !important; letter-spacing: 0.01em !important; font-weight: 500 !important; font-size: 12.5px !important; text-decoration: underline; text-underline-offset: 3px; justify-content: center; }
           .lk-home-rating { display: none !important; }
           /* Stats: a 2 × 2 grid on phones instead of one tall column. */
           .lk-home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 !important; }
@@ -421,21 +421,21 @@ export default function Home() {
         <HeroSlider offsetY={Math.min(scrollY, 800) * -0.1} showControls={false} />
         <div style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none', background: 'linear-gradient(180deg, rgba(20,25,15,0.55) 0%, rgba(20,25,15,0.35) 45%, rgba(20,25,15,0.7) 100%)' }} />
 
-        <div className="lk-home-hero-content" style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', display: 'flex', alignItems: 'center', padding: '0 60px' }}>
-          <div style={{ maxWidth: '620px', pointerEvents: 'auto' }}>
+        <div className="lk-home-hero-content" style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 60px' }}>
+          <div style={{ maxWidth: '860px', pointerEvents: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div className="lk-home-eyebrow" style={{
-              fontSize: '12px', color: '#e7dfc4', fontWeight: '500', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: '18px', fontFamily: SANS,
+              fontSize: '15px', color: '#fff', fontWeight: '400', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '16px', fontFamily: SANS, textShadow: '0 1px 10px rgba(0,0,0,0.35)',
               opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(14px)', transition: 'opacity 0.9s cubic-bezier(0.16,1,0.3,1), transform 0.9s cubic-bezier(0.16,1,0.3,1)',
-            }}>Since 2006 · Calumpit, Bulacan</div>
+            }}>Welcome to Lawiswis Kawayan</div>
             <h1 style={{
-              color: '#fff', fontSize: '60px', fontWeight: '500', lineHeight: 1.08, marginBottom: '22px', fontFamily: SERIF,
+              color: '#fff', fontSize: '50px', fontWeight: '400', lineHeight: 1.15, marginBottom: '22px', fontFamily: SERIF, textShadow: '0 2px 18px rgba(0,0,0,0.35)',
               opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(18px)',
               transition: 'opacity 0.9s cubic-bezier(0.16,1,0.3,1) 100ms, transform 0.9s cubic-bezier(0.16,1,0.3,1) 100ms',
             }}>
-              The Murmur of<br />Bamboo, an Hour<br />from Manila
+              The Murmur of Bamboo,<br />an Hour from Manila
             </h1>
             <p style={{
-              color: 'rgba(255,255,255,0.82)', fontSize: '14.5px', lineHeight: '1.85', margin: '0 0 34px', maxWidth: '460px', fontFamily: SANS,
+              color: 'rgba(255,255,255,0.88)', fontSize: '16px', lineHeight: '1.8', margin: '0 0 30px', maxWidth: '560px', fontFamily: SANS,
               opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(18px)',
               transition: 'opacity 0.9s cubic-bezier(0.16,1,0.3,1) 220ms, transform 0.9s cubic-bezier(0.16,1,0.3,1) 220ms',
             }}>
@@ -443,21 +443,21 @@ export default function Home() {
             </p>
             <OccupancyBadge style={{ marginBottom: '24px' }} />
             <div style={{
-              display: 'flex', flexWrap: 'wrap', gap: '14px',
+              display: 'flex', flexWrap: 'wrap', gap: '14px 28px', justifyContent: 'center', alignItems: 'center',
               opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(18px)',
               transition: 'opacity 0.9s cubic-bezier(0.16,1,0.3,1) 340ms, transform 0.9s cubic-bezier(0.16,1,0.3,1) 340ms',
             }} className="lk-home-hero-ctas">
-              <button className="lk-hero-book" disabled={!canBook} onClick={openBookingTypeModal}
+              <button className="lk-hero-book lk-outline-light" disabled={!canBook} onClick={openBookingTypeModal}
                 style={{ background: BRASS, color: '#fff', border: 'none', borderRadius: '3px', padding: '15px 32px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.05em', cursor: canBook ? 'pointer' : 'not-allowed', opacity: canBook ? 1 : 0.65, fontFamily: SANS, display: 'flex', alignItems: 'center', gap: '10px', transition: 'transform 0.35s cubic-bezier(0.16,1,0.3,1)' }}
                 onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
                 onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}>
-                {canBook ? <>BOOK YOUR STAY <span>→</span></> : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
+                {canBook ? 'Book your stay' : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
               </button>
-              <button className="lk-hero-story" onClick={() => navigate('/about-us')}
+              <button className="lk-hero-story lk-discover lk-discover-light" onClick={() => navigate('/about-us')}
                 style={{ background: 'transparent', color: '#fff', border: '1.5px solid rgba(255,255,255,0.5)', borderRadius: '3px', padding: '15px 30px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.05em', cursor: 'pointer', fontFamily: SANS }}>
-                OUR STORY
+                Our story
               </button>
-              <button className="lk-hero-mine" onClick={() => navigate('/my-bookings')}
+              <button className="lk-hero-mine lk-discover lk-discover-light" onClick={() => navigate('/my-bookings')}
                 style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '3px', padding: '15px 20px', fontSize: '12px', fontWeight: '600', letterSpacing: '0.035em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: SANS }}>
                 <span className="lk-hero-mine-text">Already booked? View my bookings</span>
               </button>
@@ -513,13 +513,13 @@ export default function Home() {
             Our name, meaning "the murmur of bamboo," comes from a cherished song taught by our founder's late father. Eighteen years on, our 32 rooms still welcome families, corporate teams, and anyone in need of a seamless mix of work and play.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
-            <button onClick={() => navigate('/about-us')}
+            <button className="lk-discover" onClick={() => navigate('/about-us')}
               style={{ background: FOREST, color: '#fff', border: 'none', borderRadius: '3px', padding: '13px 28px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS }}>
-              LEARN MORE
+              Discover more
             </button>
-            <button onClick={() => navigate('/rooms')}
+            <button className="lk-discover" onClick={() => navigate('/rooms')}
               style={{ background: 'transparent', color: FOREST, border: `1.5px solid ${FOREST}`, borderRadius: '3px', padding: '13px 28px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS }}>
-              VIEW ROOMS
+              View rooms
             </button>
           </div>
         </Reveal>
@@ -555,9 +555,9 @@ export default function Home() {
                 Three pools, a function hall for 150+ guests, bonfire evenings, a garden café and a quiet spa — all within the bamboo gardens.
               </p>
             </div>
-            <button onClick={() => navigate('/amenities')}
+            <button className="lk-discover" onClick={() => navigate('/amenities')}
               style={{ background: 'transparent', border: `1px solid ${FOREST}`, color: FOREST, borderRadius: '999px', padding: '11px 20px', cursor: 'pointer', font: `600 11px ${SANS}`, letterSpacing: '.08em' }}>
-              SEE ALL AMENITIES →
+              All amenities
             </button>
           </Reveal>
         </div>
@@ -599,9 +599,9 @@ export default function Home() {
               <div style={{ fontSize: '11px', color: MOSS, fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '12px', fontFamily: SANS }}>Accommodations</div>
               <h2 style={{ fontSize: '32px', fontWeight: '500', color: INK, fontFamily: SERIF }}>Available Rooms</h2>
             </div>
-            <button onClick={() => navigate('/rooms')}
+            <button className="lk-discover" onClick={() => navigate('/rooms')}
               style={{ background: 'transparent', color: FOREST, border: `1.5px solid ${FOREST}`, borderRadius: '3px', padding: '12px 24px', fontSize: '12px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS }}>
-              VIEW ALL ROOMS
+              View all rooms
             </button>
           </div>
         </Reveal>
@@ -630,9 +630,9 @@ export default function Home() {
             <div style={{ fontSize: '11px', color: '#e7dfc4', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '14px', fontFamily: SANS }}>We Can't Wait to Serve You</div>
             <h2 style={{ fontSize: '32px', fontWeight: '500', color: '#fff', fontFamily: SERIF, margin: 0 }}>Ready for Your Bulacan Getaway?</h2>
           </Reveal>
-          <button disabled={!canBook} onClick={openBookingTypeModal}
+          <button className="lk-outline-light" disabled={!canBook} onClick={openBookingTypeModal}
             style={{ background: BRASS, color: '#fff', border: 'none', borderRadius: '3px', padding: '16px 34px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.05em', cursor: canBook ? 'pointer' : 'not-allowed', opacity: canBook ? 1 : 0.65, fontFamily: SANS, whiteSpace: 'nowrap' }}>
-            {canBook ? 'BOOK YOUR STAY →' : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
+            {canBook ? 'Book your stay' : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
           </button>
         </div>
       </div>

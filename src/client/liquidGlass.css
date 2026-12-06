@@ -37,27 +37,12 @@
   .lk-glass-light { background: rgba(35, 42, 27, 0.88); }
 }
 
-/* Back-to-top button. */
-.lk-to-top, .lk-to-top.client-glass {
-  position: fixed; left: 20px; bottom: 20px; z-index: 90; width: 46px; height: 46px; border-radius: 50%;
-  display: grid; place-items: center; color: #fff; font-size: 20px; cursor: pointer; border: 1px solid rgba(255,255,255,0.25);
-  opacity: 0; transform: translateY(14px) scale(0.9); pointer-events: none;
-  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.lk-to-top.is-shown { opacity: 1; transform: none; pointer-events: auto; }
-
-/* Phone menu: a glass sheet that slides in. */
-.client-mobile-menu-backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: rgba(10,18,12,0.38) !important; animation: lk-fade-in 0.25s ease-out; }
-.client-mobile-nav.client-glass { position: absolute; background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.03)), rgba(16, 26, 20, 0.74); border-width: 0 0 0 1px; border-radius: 28px 0 0 28px; animation: lk-sheet-in 0.38s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes lk-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lk-sheet-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-@media (max-width: 640px) {
-  .lk-to-top { left: 12px; bottom: 12px; width: 42px; height: 42px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .lk-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
-  .client-mobile-menu-backdrop, .client-mobile-nav.client-glass { animation: none; }
+  .client-menu-backdrop, .client-menu { animation: none !important; }
   .lk-to-top { transition: none; }
 }

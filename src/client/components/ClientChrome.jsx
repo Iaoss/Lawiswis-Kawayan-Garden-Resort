@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BRASS, FOREST_DEEP, PAPER, SANS, LINE } from './clientTheme';
+import { BRASS, PAPER, SANS } from './clientTheme';
 import { useResortAvailability } from './ResortAvailabilityContext';
 import { BOOKING_TYPE_MODAL_EVENT } from '../lib/bookingTypeModal';
 import { IMAGE_WIDTHS, optimizeImage } from '../../lib/imageUrl';
@@ -8,49 +8,11 @@ import '../mobile.css';
 import '../liquidGlass.css';
 
 const logo = optimizeImage('https://lawiswiskawayanresort.com/wp-content/uploads/2026/02/logo-white-new-01.png', IMAGE_WIDTHS.logo);
-// Floating pill navbar colours.
-const NAV_BG = '#101a14';
-const NAV_CTA = '#FDF1B8';
-
-function NavDropdown({ label, items, onNavigate, active }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const close = event => {
-      if (ref.current && !ref.current.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, []);
-
-  return (
-    <div ref={ref} onMouseEnter={() => { if (window.matchMedia('(hover: hover)').matches) setOpen(true); }} onMouseLeave={() => setOpen(false)} onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }} style={{ position: 'relative' }}>
-      <button
-        onClick={() => setOpen(value => !value)}
-        className={`client-nav-link${active ? ' is-active' : ''}`}
-        aria-expanded={open}
-        aria-haspopup="menu"
-      >
-        {label} <span style={{ fontSize: 9, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▾</span>
-      </button>
-      {open && (
-        // The outer box starts right under the button and its top padding
-        // bridges the gap, so moving the mouse down to the menu keeps it open.
-        <div className="client-dropdown-bridge" style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', paddingTop: 10, zIndex: 300 }}>
-          <div role="menu" className="client-dropdown client-glass" style={{ borderRadius: 18, padding: 6, minWidth: 220 }}>
-            {items.map(item => (
-              <button key={item.label} onClick={() => { onNavigate(item.path); setOpen(false); }}
-                className="client-dropdown-link" role="menuitem">
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+// Header, menu and footer colours: near-black text, a pale stone menu and a
+// soft sage footer.
+const INK_DARK = '#1f201b';
+const MENU_BG = '#F1F1EA';
+const FOOTER_BG = '#C9CABD';
 
 export default function ClientChrome({ children }) {
   const { pathname: path } = useLocation();
@@ -148,138 +110,212 @@ export default function ClientChrome({ children }) {
     window.addEventListener(BOOKING_TYPE_MODAL_EVENT, handleOpen);
     return () => window.removeEventListener(BOOKING_TYPE_MODAL_EVENT, handleOpen);
   }, [canBook, navigate]);
-  const link = (label, href, onNavigate = () => {}) => (
-    <button key={label} onClick={() => { onNavigate(); navigate(href); }} className={`client-nav-link${path === href || (href === '/home' && path === '/') || (href === '/rooms' && path.startsWith('/book/')) ? ' is-active' : ''}`} aria-current={path === href || (href === '/home' && path === '/') ? 'page' : undefined}>
-      {label}
-    </button>
-  );
-  const renderNavigation = onNavigate => (
-    <>
-      {link('Home', '/home', onNavigate)}
-      {link('Amenities', '/amenities', onNavigate)}
-      <NavDropdown label="Our story" onNavigate={href => { onNavigate(); navigate(href); }} active={['/about-us', '/certifications'].includes(path)} items={[
-        { label: 'About Us', path: '/about-us' },
-        { label: 'Certifications & Awards', path: '/certifications' },
-      ]} />
-      <NavDropdown label="Rooms" onNavigate={href => { onNavigate(); navigate(href); }} active={path === '/rooms' || path.startsWith('/book/')} items={[
-        { label: 'Regular Rooms', path: '/rooms?category=Regular%20Rooms' },
-        { label: 'Suite Rooms', path: '/rooms?category=Suite%20Rooms' },
-      ]} />
-      <NavDropdown label="Customer care" onNavigate={href => { onNavigate(); navigate(href); }} active={['/contact-us', '/faqs', '/safety-guidelines', '/health-and-wellness', '/cancellation-policy', '/privacy-policy', '/terms-of-service'].includes(path)} items={[
-        { label: 'Contact Us', path: '/contact-us' },
-        { label: 'FAQs', path: '/faqs' },
-        { label: 'Safety Guidelines', path: '/safety-guidelines' },
-        { label: 'Health and Wellness', path: '/health-and-wellness' },
-        { label: 'Cancellation & Refund Policy', path: '/cancellation-policy' },
-        { label: 'Privacy Policy', path: '/privacy-policy' },
-        { label: 'Terms of Service', path: '/terms-of-service' },
-      ]} />
-      {link('My bookings', '/my-bookings', onNavigate)}
-    </>
-  );
+  // The menu: a few top-level entries; those with a list open in place.
+  const menu = [
+    { label: 'Home', path: '/home' },
+    { label: 'Stay', items: [
+      { label: 'All rooms', path: '/rooms' },
+      { label: 'Regular rooms', path: '/rooms?category=Regular%20Rooms' },
+      { label: 'Suite rooms', path: '/rooms?category=Suite%20Rooms' },
+      { label: 'Group & company packages', path: '/corporate-booking' },
+    ] },
+    { label: 'Amenities', path: '/amenities' },
+    { label: 'Our story', items: [
+      { label: 'About us', path: '/about-us' },
+      { label: 'Certifications & awards', path: '/certifications' },
+    ] },
+    { label: 'Customer care', items: [
+      { label: 'Contact us', path: '/contact-us' },
+      { label: 'FAQs', path: '/faqs' },
+      { label: 'Safety guidelines', path: '/safety-guidelines' },
+      { label: 'Health and wellness', path: '/health-and-wellness' },
+      { label: 'Cancellation & refund policy', path: '/cancellation-policy' },
+    ] },
+    { label: 'My bookings', path: '/my-bookings' },
+  ];
+  const [openGroup, setOpenGroup] = useState(null);
+  useEffect(() => { if (!mobileMenuOpen) setOpenGroup(null); }, [mobileMenuOpen]);
+  const go = href => { setMobileMenuOpen(false); navigate(href); };
+  const solid = !overHero || scrolled || mobileMenuOpen;
+  const bookLabel = canBook ? 'Book a stay' : availabilityLoading ? 'Checking…' : availabilityError ? 'Unavailable' : 'Closed';
 
   return (
-    <div style={{ minHeight: '100vh', background: PAPER, color: '#22261B', fontFamily: SANS }}>
-      <div className="client-announcement-bar" style={{ position: 'relative', zIndex: 51, background: FOREST_DEEP, color: 'rgba(255,255,255,0.72)', padding: '7px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '10px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px' }}>
-          <span><i className="ti ti-map-pin" style={{ fontSize: '12px', marginRight: '5px', color: BRASS }} />402 Brgy. Buguion, Calumpit, Bulacan, PH</span>
-          <span><i className="ti ti-phone" style={{ fontSize: '12px', marginRight: '5px', color: BRASS }} />0917 811 2332</span>
-          <span><i className="ti ti-mail" style={{ fontSize: '12px', marginRight: '5px', color: BRASS }} />lawiswiskawayan123@gmail.com</span>
-        </div>
-        <div style={{ display: 'flex', gap: '14px', fontSize: '13px', alignItems: 'center' }}>
-          <a href="https://www.facebook.com/search/top?q=lawiswis%20kawayan%20garden%20resort" target="_blank" rel="noopener noreferrer" aria-label="Facebook" style={{ color: 'inherit' }}><i className="ti ti-brand-facebook" /></a>
-        </div>
-      </div>
-      {/* Floating pill navbar. On the home page it floats over the photo
-          slider; elsewhere it sits at the top. It stays in view when scrolling. */}
+    <div style={{ minHeight: '100vh', background: PAPER, color: '#2b2b2b', fontFamily: SANS }}>
+      {/* Header: Menu on the left, the logo in the middle, Book a stay on the
+          right. Over the home page photos it is see-through with white text;
+          everywhere else (and once you scroll) it is white. */}
       <div className={`client-header-wrap${overHero ? ' is-over-hero' : ''}`}>
-        <header className={`client-header client-glass${scrolled ? ' is-scrolled' : ''}`}>
+        <header className={`client-header${solid ? ' is-solid' : ''}`}>
+          <button className="client-menu-button" type="button" aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} aria-controls="client-menu" onClick={() => setMobileMenuOpen(value => !value)}>
+            {mobileMenuOpen
+              ? <span aria-hidden="true" className="client-menu-icon">✕</span>
+              : <span aria-hidden="true" className="client-menu-icon client-menu-bars"><i /><i /><i /></span>}
+            <span className="client-menu-word">{mobileMenuOpen ? 'Close' : 'Menu'}</span>
+          </button>
           <img src={logo} alt="Lawiswis Kawayan Garden Resort" onClick={onHeaderLogoTap} draggable={false} className="client-header-logo" />
-          <nav className="client-desktop-nav" aria-label="Main navigation">
-            {renderNavigation(() => {})}
-          </nav>
-          <button type="button" disabled={!canBook} onClick={openBookingModal} className="client-header-cta">
-            {canBook ? 'BOOK NOW' : availabilityLoading ? 'CHECKING…' : availabilityError ? 'UNAVAILABLE' : 'CLOSED'}
-          </button>
-          <button className="client-mobile-menu-toggle" type="button" aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileMenuOpen} aria-controls="client-mobile-menu" onClick={() => setMobileMenuOpen(value => !value)}>
-            <span aria-hidden="true">{mobileMenuOpen ? '×' : '☰'}</span>
-          </button>
+          <button type="button" disabled={!canBook} onClick={openBookingModal} className="client-header-cta">{bookLabel}</button>
         </header>
       </div>
       {mobileMenuOpen && (
-        <div className="client-mobile-menu-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
-          <nav id="client-mobile-menu" className="client-mobile-nav client-glass" aria-label="Mobile navigation">
-            {renderNavigation(() => setMobileMenuOpen(false))}
-            <button type="button" disabled={!canBook} onClick={() => { setMobileMenuOpen(false); openBookingModal(); }} className="client-mobile-book-button">
-              {canBook ? 'BOOK YOUR STAY' : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
-            </button>
+        <div className="client-menu-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
+          <nav id="client-menu" className="client-menu" aria-label="Main navigation">
+            <ul>
+              {menu.map(entry => {
+                const active = entry.path ? path === entry.path || (entry.path === '/home' && path === '/') : entry.items.some(item => path === item.path.split('?')[0]);
+                if (entry.path) {
+                  return (
+                    <li key={entry.label}>
+                      <button type="button" className={`client-menu-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => go(entry.path)}>
+                        {entry.label} <span aria-hidden="true">→</span>
+                      </button>
+                    </li>
+                  );
+                }
+                const open = openGroup === entry.label;
+                return (
+                  <li key={entry.label}>
+                    <button type="button" className={`client-menu-link${active ? ' is-active' : ''}`} aria-expanded={open} onClick={() => setOpenGroup(open ? null : entry.label)}>
+                      {entry.label} <span aria-hidden="true" style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>→</span>
+                    </button>
+                    {open && (
+                      <ul className="client-menu-sub">
+                        {entry.items.map(item => (
+                          <li key={item.label}><button type="button" onClick={() => go(item.path)}>{item.label}</button></li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <button type="button" disabled={!canBook} onClick={() => { setMobileMenuOpen(false); openBookingModal(); }} className="client-menu-book">{bookLabel}</button>
+            <div className="client-menu-small">
+              <button type="button" onClick={() => go('/my-bookings')}>Manage booking</button>
+              <button type="button" onClick={() => go('/contact-us')}>Getting here</button>
+              <a href="tel:09178112332">0917 811 2332</a>
+            </div>
           </nav>
         </div>
       )}
       <main className="client-main">{children}</main>
-      <footer className="client-footer" style={{ background: FOREST_DEEP, color: 'rgba(255,255,255,0.64)', padding: '46px 24px 24px' }}>
-        <div className="client-footer-grid" style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 1fr', gap: '34px' }}>
-          <div className="client-footer-brand"><img src={logo} alt="Lawiswis Kawayan" onClick={onFooterLogoTap} draggable={false} style={{ width: '180px', filter: 'brightness(0) invert(1)', marginBottom: '16px', WebkitTapHighlightColor: 'transparent', userSelect: 'none' }} /><p style={{ maxWidth: '300px', fontSize: '12px', lineHeight: 1.8, margin: 0 }}>A quiet bamboo garden hideaway in Calumpit, Bulacan, where work and play sit comfortably side by side.</p></div>
-          <div><strong style={{ color: '#fff', fontSize: '11px', letterSpacing: '0.1em' }}>EXPLORE</strong><div style={{ display: 'grid', gap: '9px', marginTop: '14px', fontSize: '12px' }}><span onClick={() => navigate('/rooms')} style={{ cursor: 'pointer' }}>Our rooms</span><span onClick={() => navigate('/about-us')} style={{ cursor: 'pointer' }}>Our story</span><span onClick={() => navigate('/amenities')} style={{ cursor: 'pointer' }}>Our amenities</span><span onClick={() => navigate('/contact-us')} style={{ cursor: 'pointer' }}>Contact us</span></div></div>
-          <div><strong style={{ color: '#fff', fontSize: '11px', letterSpacing: '0.1em' }}>POLICIES</strong><div style={{ display: 'grid', gap: '9px', marginTop: '14px', fontSize: '12px' }}><span onClick={() => navigate('/privacy-policy')} style={{ cursor: 'pointer' }}>Privacy Policy</span><span onClick={() => navigate('/terms-of-service')} style={{ cursor: 'pointer' }}>Terms of Service</span><span onClick={() => navigate('/cancellation-policy')} style={{ cursor: 'pointer' }}>Cancellation &amp; Refund Policy</span></div></div>
-          <div className="client-footer-visit"><strong style={{ color: '#fff', fontSize: '11px', letterSpacing: '0.1em' }}>VISIT</strong><p style={{ fontSize: '12px', lineHeight: 1.8, marginTop: '14px' }}>Open daily<br />Day tour 8:00 AM – 5:00 PM<br />Night tour 5:00 PM – 10:00 PM<br />Overnight check-in 10 AM, 2 PM or 6 PM<br />Late arrival after 9 PM (+10%)</p></div>
+      <footer className="client-footer">
+        <div className="client-footer-mark" onClick={onFooterLogoTap} role="presentation">
+          <div className="client-footer-name">Lawiswis Kawayan</div>
+          <div className="client-footer-place">Garden Resort · Calumpit, Bulacan</div>
         </div>
-        <div className="client-footer-bottom" style={{ maxWidth: '1100px', borderTop: `1px solid ${LINE}33`, margin: '30px auto 0', paddingTop: '18px', fontSize: '10px' }}>© 2026 Lawiswis Kawayan Garden Resort</div>
+        <div className="client-footer-grid">
+          <div>
+            <h4>Get to know us</h4>
+            <button type="button" onClick={() => navigate('/about-us')}>Our story</button>
+            <button type="button" onClick={() => navigate('/certifications')}>Awards & certifications</button>
+            <button type="button" onClick={() => navigate('/amenities')}>Amenities</button>
+            <button type="button" onClick={() => navigate('/contact-us')}>Contact us</button>
+          </div>
+          <div>
+            <h4>Useful information</h4>
+            <button type="button" onClick={() => navigate('/rooms')}>Rooms & suites</button>
+            <button type="button" onClick={() => navigate('/corporate-booking')}>Group packages</button>
+            <button type="button" onClick={() => navigate('/faqs')}>FAQ</button>
+            <button type="button" onClick={() => navigate('/safety-guidelines')}>Safety guidelines</button>
+            <button type="button" onClick={() => navigate('/my-bookings')}>Manage booking</button>
+          </div>
+          <div>
+            <h4>Visit us</h4>
+            <p>402 Brgy. Buguion, Calumpit, Bulacan<br />Day tour 8 AM – 5 PM<br />Night tour 5 PM – 10 PM<br />Overnight check-in 10 AM, 2 PM or 6 PM</p>
+          </div>
+          <div>
+            <h4>Stay in touch</h4>
+            <p><a href="tel:09178112332">0917 811 2332</a><br /><a href="mailto:lawiswiskawayan123@gmail.com">lawiswiskawayan123@gmail.com</a></p>
+            <a className="client-footer-social" href="https://www.facebook.com/search/top?q=lawiswis%20kawayan%20garden%20resort" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><i className="ti ti-brand-facebook" /></a>
+            <button type="button" className="client-footer-cta" disabled={!canBook} onClick={openBookingModal}>{bookLabel}</button>
+          </div>
+        </div>
+        <div className="client-footer-bottom">
+          <nav aria-label="Policies">
+            <button type="button" onClick={() => navigate('/privacy-policy')}>Privacy notice</button>
+            <button type="button" onClick={() => navigate('/terms-of-service')}>Terms of use</button>
+            <button type="button" onClick={() => navigate('/cancellation-policy')}>Cancellation & refund</button>
+          </nav>
+          <div>© 2026 Lawiswis Kawayan Garden Resort. All rights reserved.</div>
+        </div>
       </footer>
-      <button type="button" aria-label="Back to top" className={`lk-to-top client-glass${showTop ? ' is-shown' : ''}`} tabIndex={showTop ? 0 : -1}
+      <button type="button" aria-label="Back to top" className={`lk-to-top${showTop ? ' is-shown' : ''}`} tabIndex={showTop ? 0 : -1}
         onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>
         <i className="ti ti-arrow-up" aria-hidden="true" />
       </button>
       <style>{`
-        .client-header-wrap { position: sticky; top: 12px; z-index: 50; padding: 12px 16px 0; }
-        .client-header-wrap.is-over-hero { height: 0; padding-top: 0; }
-        .client-header-wrap.is-over-hero .client-header { transform: translateY(12px); }
-        /* Liquid glass: translucent dark tint, strong blur and saturation, a light
-           rim and an inner highlight so it reads as a curved glass pill. */
-        .client-glass { position: relative; isolation: isolate; background: linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.10) 100%), rgba(16, 26, 20, 0.42); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); border: 1px solid rgba(255,255,255,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 rgba(255,255,255,0.06), 0 10px 30px rgba(10, 18, 12, 0.22); }
-        .client-glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; background: radial-gradient(120% 140% at 15% -20%, rgba(255,255,255,0.28), transparent 55%); }
-        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .client-glass { background: rgba(16, 26, 20, 0.92); } }
-        .client-header { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; gap: 20px; border-radius: 999px; padding: 9px 9px 9px 26px; transition: box-shadow 0.25s ease, background 0.25s ease; }
-        .client-header.is-scrolled { background: linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0.08) 100%), rgba(16, 26, 20, 0.62); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 14px 40px rgba(10, 18, 12, 0.35); }
-        .client-header-logo { width: 150px; max-width: 40vw; cursor: pointer; filter: brightness(0) invert(1); flex-shrink: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-        .client-desktop-nav { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; }
-        .client-nav-link { background: transparent; border: 0; border-radius: 999px; color: rgba(255,255,255,0.86); font: 500 13px ${SANS}; cursor: pointer; padding: 9px 14px; white-space: nowrap; transition: color 0.15s ease, background 0.15s ease; }
-        .client-nav-link:hover, .client-nav-link:focus-visible { color: #fff; background: rgba(255,255,255,0.08); }
-        .client-nav-link.is-active { color: #fff; background: rgba(255,255,255,0.12); }
-        .client-nav-link:focus-visible, .client-dropdown-link:focus-visible, .client-header-cta:focus-visible { outline: 2px solid ${NAV_CTA}; outline-offset: 3px; }
-        .client-header-cta { flex-shrink: 0; margin-left: auto; border: 0; border-radius: 999px; padding: 13px 24px; background: ${NAV_CTA}; color: ${NAV_BG}; font: 700 12px ${SANS}; letter-spacing: 0.1em; cursor: pointer; white-space: nowrap; transition: transform 0.15s ease, background 0.15s ease; }
-        .client-header-cta:hover:not(:disabled) { background: #fff6cf; transform: translateY(-1px); }
-        .client-header-cta:disabled { opacity: 0.6; cursor: not-allowed; }
-        .client-dropdown { animation: client-dropdown-in 0.18s ease-out; background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)), rgba(16, 26, 20, 0.72); }
-        @keyframes client-dropdown-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-        .client-dropdown-link { display: block; width: 100%; text-align: left; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; color: rgba(255,255,255,0.86); font: 13px ${SANS}; cursor: pointer; }
-        .client-dropdown-link:hover { background: rgba(255,255,255,0.08); color: #fff; }
-        .client-mobile-menu-toggle { display: none; border: 0; border-radius: 999px; background: rgba(255,255,255,0.1); color: #fff; width: 44px; height: 44px; font-size: 22px; line-height: 1; cursor: pointer; }
-        .client-mobile-menu-backdrop { position: fixed; inset: 0; z-index: 200; background: rgba(10,18,12,0.62); }
-        .client-mobile-nav { position: absolute; inset: 0 0 0 auto; width: min(360px, 88vw); overflow-y: auto; background: ${NAV_BG}; padding: 86px 24px 28px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; box-shadow: -16px 0 40px rgba(0,0,0,0.25); }
-        .client-mobile-nav .client-nav-link { width: 100%; text-align: left; padding: 14px 12px; font-size: 14px; }
-        .client-mobile-nav .client-dropdown-bridge { position: static !important; transform: none !important; padding-top: 0 !important; }
-        .client-mobile-nav .client-dropdown { animation: none; background: rgba(255,255,255,0.04) !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-        .client-mobile-nav [role="menu"] { position: static !important; min-width: 0 !important; box-shadow: none !important; margin-bottom: 6px; }
-        .client-mobile-book-button { border: 0; border-radius: 999px; padding: 14px; margin-top: 12px; background: ${NAV_CTA}; color: ${NAV_BG}; font: 700 12px ${SANS}; letter-spacing: 0.1em; }
-        @media (max-width: 1050px) {
-          .client-header { gap: 10px !important; padding: 8px 8px 8px 20px !important; }
-          .client-desktop-nav { display: none !important; }
-          .client-header-cta { padding: 11px 16px; font-size: 11px; }
-          .client-mobile-menu-toggle { display: inline-grid; place-items: center; flex-shrink: 0; }
-          .client-announcement-bar { padding: 7px 16px !important; }
-          .client-announcement-bar > div:first-child { gap: 8px 14px !important; }
-          footer > div:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .client-header-wrap { position: sticky; top: 0; z-index: 50; }
+        .client-header-wrap.is-over-hero { height: 0; }
+        .client-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 72px; padding: 0 40px; color: #fff; background: linear-gradient(180deg, rgba(0,0,0,0.38), rgba(0,0,0,0)); transition: background .3s ease, color .3s ease, box-shadow .3s ease; }
+        .client-header.is-solid { background: #fff; color: ${INK_DARK}; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .client-menu-button { justify-self: start; display: inline-flex; align-items: center; gap: 14px; border: 0; background: none; color: inherit; cursor: pointer; padding: 10px 0; font: 400 14px ${SANS}; letter-spacing: .18em; text-transform: uppercase; }
+        .client-menu-icon { width: 16px; display: inline-grid; place-items: center; font-size: 16px; }
+        .client-menu-bars { display: inline-flex; gap: 4px; height: 15px; width: auto; }
+        .client-menu-bars i { display: block; width: 2px; height: 100%; background: currentColor; }
+        .client-header-logo { justify-self: center; height: 44px; width: auto; max-width: 40vw; object-fit: contain; cursor: pointer; filter: brightness(0) invert(1); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; transition: filter .3s ease; }
+        .client-header.is-solid .client-header-logo { filter: brightness(0); }
+        .client-header-cta { justify-self: end; border: 1px solid currentColor; border-radius: 0; background: transparent; color: inherit; padding: 11px 20px; font: 400 14px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: background .2s ease, color .2s ease; }
+        .client-header-cta:hover:not(:disabled) { background: ${INK_DARK}; border-color: ${INK_DARK}; color: #fff; }
+        .client-header:not(.is-solid) .client-header-cta:hover:not(:disabled) { background: #fff; border-color: #fff; color: ${INK_DARK}; }
+        .client-header-cta:disabled { opacity: .6; cursor: not-allowed; }
+        .client-menu-button:focus-visible, .client-header-cta:focus-visible, .client-menu button:focus-visible, .client-footer button:focus-visible { outline: 2px solid ${BRASS}; outline-offset: 3px; }
+
+        .client-menu-backdrop { position: fixed; inset: 72px 0 0 0; z-index: 49; background: rgba(255,255,255,0.72); animation: client-fade .25s ease; }
+        .client-menu { position: absolute; inset: 0 auto 0 0; width: min(360px, 100vw); overflow-y: auto; background: ${MENU_BG}; border-right: 1px solid #d9d9cf; padding: 34px 40px 40px 60px; box-sizing: border-box; animation: client-slide .3s cubic-bezier(.2,.7,.2,1); }
+        .client-menu ul { list-style: none; margin: 0; padding: 0; }
+        .client-menu-link { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 18px 0; color: ${INK_DARK}; font: 400 14px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+        .client-menu-link span { font-size: 13px; }
+        .client-menu-link:hover, .client-menu-link.is-active { color: ${BRASS}; }
+        .client-menu-sub { padding: 0 0 10px 2px !important; }
+        .client-menu-sub button { display: block; border: 0; background: none; padding: 8px 0; color: #55574c; font: 300 14px ${SANS}; letter-spacing: .03em; cursor: pointer; text-align: left; }
+        .client-menu-sub button:hover { color: ${BRASS}; }
+        .client-menu-book { margin-top: 26px; border: 1px solid ${INK_DARK}; background: transparent; color: ${INK_DARK}; padding: 12px 22px; font: 400 12px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+        .client-menu-book:hover:not(:disabled) { background: ${INK_DARK}; color: #fff; }
+        .client-menu-small { display: grid; justify-items: start; gap: 14px; margin-top: 24px; }
+        .client-menu-small button, .client-menu-small a { border: 0; background: none; padding: 0; color: ${INK_DARK}; font: 400 11px ${SANS}; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; text-decoration: none; }
+        @keyframes client-slide { from { transform: translateX(-100%); } to { transform: none; } }
+        @keyframes client-fade { from { opacity: 0; } to { opacity: 1; } }
+
+        .client-footer { background: ${FOOTER_BG}; color: ${INK_DARK}; padding: 80px 24px 34px; }
+        .client-footer-mark { text-align: center; cursor: default; user-select: none; -webkit-tap-highlight-color: transparent; margin-bottom: 70px; }
+        .client-footer-name { font: 400 26px 'Marcellus', serif; letter-spacing: .24em; text-transform: uppercase; }
+        .client-footer-place { margin-top: 8px; font: 400 12px ${SANS}; letter-spacing: .36em; text-transform: uppercase; }
+        .client-footer-grid { max-width: 1300px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; }
+        .client-footer h4 { margin: 0 0 16px; font: 300 17px ${SANS}; letter-spacing: .04em; }
+        .client-footer-grid button { display: block; border: 0; background: none; padding: 0; margin: 0 0 11px; color: ${INK_DARK}; font: 400 12.5px ${SANS}; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; text-align: left; }
+        .client-footer-grid button:hover, .client-footer a:hover { color: #000; text-decoration: underline; text-underline-offset: 4px; }
+        .client-footer p { margin: 0 0 14px; font: 300 14px/1.8 ${SANS}; letter-spacing: .03em; }
+        .client-footer a { color: inherit; text-decoration: none; }
+        .client-footer-social { display: inline-block; font-size: 20px; margin-bottom: 18px; }
+        .client-footer-grid .client-footer-cta { border: 1px solid ${INK_DARK}; padding: 12px 22px; margin: 0; }
+        .client-footer-grid .client-footer-cta:hover:not(:disabled) { background: ${INK_DARK}; color: #fff; text-decoration: none; }
+        .client-footer-bottom { max-width: 1300px; margin: 70px auto 0; text-align: center; font: 300 12px ${SANS}; letter-spacing: .05em; }
+        .client-footer-bottom nav { display: flex; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .client-footer-bottom nav button { border: 0; border-left: 1px solid ${INK_DARK}; background: none; padding: 0 12px; color: ${INK_DARK}; font: 400 11px ${SANS}; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+        .client-footer-bottom nav button:first-child { border-left: 0; }
+
+        .lk-to-top { position: fixed; right: 40px; bottom: 110px; z-index: 40; width: 38px; height: 38px; border-radius: 999px; border: 1px solid ${INK_DARK}; background: rgba(255,255,255,0.9); color: ${INK_DARK}; display: grid; place-items: center; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+        .lk-to-top.is-shown { opacity: 1; pointer-events: auto; }
+
+        @media (max-width: 900px) {
+          .client-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 640px) {
-          /* One short line on phones: phone number and Facebook only. */
-          .client-announcement-bar { flex-wrap: nowrap !important; }
-          .client-announcement-bar > div:first-child > span:not(:nth-child(2)) { display: none; }
-          .client-header-wrap { padding: 10px 10px 0 !important; }
-          .client-header { padding: 6px 6px 6px 14px !important; gap: 8px !important; }
-          .client-header-logo { width: 118px !important; }
-          .client-header-cta { padding: 10px 14px !important; font-size: 10.5px !important; letter-spacing: 0.08em !important; }
-          .client-mobile-menu-toggle { width: 38px !important; height: 38px !important; font-size: 19px !important; }
+          .client-header { height: 60px; padding: 0 16px; }
+          .client-menu-word { display: none; }
+          .client-header-logo { height: 34px; }
+          .client-header-cta { padding: 9px 12px; font-size: 11px; letter-spacing: .12em; }
+          .client-menu-backdrop { inset: 60px 0 0 0; }
+          .client-menu { width: 100vw; padding: 20px 28px 32px; }
+          .client-menu-link { padding: 15px 0; }
+          .client-footer { padding: 56px 22px 28px; }
+          .client-footer-mark { margin-bottom: 44px; }
+          .client-footer-name { font-size: 20px; letter-spacing: .18em; }
+          .client-footer-place { font-size: 10px; letter-spacing: .24em; }
+          .client-footer-grid { grid-template-columns: 1fr; gap: 30px; }
+          .lk-to-top { right: 18px; bottom: 96px; }
+          .client-footer-bottom nav { flex-direction: column; align-items: center; gap: 10px; }
+          .client-footer-bottom nav button { border-left: 0; }
         }
       `}</style>
     </div>

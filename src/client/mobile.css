@@ -14,15 +14,6 @@
   .guest-chat-fab svg { width: 22px; height: 22px; }
   .guest-chat-panel { width: calc(100vw - 24px) !important; max-width: none !important; min-width: 0 !important; }
 
-  /* Footer: short and in two columns instead of one long list. */
-  .client-footer { padding: 30px 20px 18px !important; }
-  .client-footer-grid { grid-template-columns: 1fr 1fr !important; gap: 22px 18px !important; }
-  .client-footer-brand, .client-footer-visit { grid-column: 1 / -1; }
-  .client-footer-brand img { width: 140px !important; margin-bottom: 10px !important; }
-  .client-footer-brand p { font-size: 11.5px !important; line-height: 1.6 !important; }
-  .client-footer-visit p { margin-top: 8px !important; font-size: 11.5px !important; line-height: 1.7 !important; }
-  .client-footer-bottom { margin-top: 18px !important; padding-top: 12px !important; }
-
   /* Rooms page: the room-type filters in one row you can swipe. */
   .rooms-filter-row {
     flex-wrap: nowrap !important; overflow-x: auto; margin: 0 -16px 28px !important; padding: 0 16px 4px;

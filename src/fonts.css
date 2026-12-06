@@ -1,8 +1,8 @@
 /* Fonts by area (the <html> element's data-area, set in App.js):
      portal (admin, receptionist, housekeeper): Inter, plain and easy to
        read in tables, forms and numbers.
-     guest website: Jost for text (light, airy, a little Art Deco) and
-       Cormorant Garamond for the serif headings (elegant, high contrast).
+     guest website: light Jost for text, Marcellus for uppercase
+       headings (a quiet luxury-hotel look).
    Most pages name a font in their inline styles ('Poppins', 'Inter',
    'Fraunces'); these rules replace those, so every page follows its area.
    Icons (Tabler <i class="ti">) and code keep their own fonts. */
@@ -23,11 +23,53 @@ html[data-area="guest"] body,
 html[data-area="guest"] body *:not(i):not(.ti):not([class*=" ti-"]):not(code):not(pre):not(kbd):not(samp) {
   font-family: 'Jost', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
 }
-/* Headings that asked for the serif font. Repeating [style] makes this win
-   over the rule above. */
+/* A quiet luxury-hotel look: light body text with a little air between the
+   letters, and classic uppercase headings in Marcellus. */
+html[data-area="guest"] body { font-weight: 300; letter-spacing: 0.015em; color: #2b2b2b; }
+html[data-area="guest"] body p { letter-spacing: 0.025em; }
+html[data-area="guest"] body strong, html[data-area="guest"] body b { font-weight: 500; }
+/* Headings, and anything that asked for the serif font. Repeating [style]
+   makes this win over the rule above. */
+html[data-area="guest"] body h1:not(i),
+html[data-area="guest"] body h2:not(i),
+html[data-area="guest"] body h3:not(i),
 html[data-area="guest"] body [style*="Fraunces"][style][style]:not(i),
 html[data-area="guest"] body [style*="Fraunces"][style][style] *:not(i):not(.ti):not([class*=" ti-"]),
 html[data-area="guest"] body [style*="serif"][style*="Georgia"][style][style]:not(i) {
-  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif !important;
-  letter-spacing: 0;
+  font-family: 'Marcellus', 'Optima', Georgia, serif !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+}
+html[data-area="guest"] body h1:not(i),
+html[data-area="guest"] body h2:not(i) {
+  text-transform: uppercase;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+}
+/* Square corners on the plain rectangular buttons and boxes. */
+html[data-area="guest"] main [style*="border-radius: 3px"],
+html[data-area="guest"] main [style*="border-radius: 4px"] {
+  border-radius: 0 !important;
+}
+
+/* Buttons in the hotel style.
+   .lk-discover: uppercase words with a thin line under them ("Discover more").
+   .lk-outline-light: a square white outline button on photos. */
+html[data-area="guest"] .lk-discover {
+  background: transparent !important; color: #1f201b !important; border: 0 !important;
+  border-bottom: 1px solid currentColor !important; border-radius: 0 !important;
+  padding: 10px 20px !important; font-size: 14px !important; font-weight: 400 !important;
+  letter-spacing: 0.18em !important; text-transform: uppercase; transition: opacity .2s ease;
+}
+html[data-area="guest"] .lk-discover:hover { opacity: 0.65; }
+html[data-area="guest"] .lk-discover-light { color: #fff !important; }
+html[data-area="guest"] .lk-outline-light {
+  background: transparent !important; color: #fff !important; border: 1px solid #fff !important;
+  border-radius: 0 !important; padding: 14px 28px !important; font-size: 14px !important;
+  font-weight: 400 !important; letter-spacing: 0.18em !important; text-transform: uppercase;
+  transition: background .2s ease, color .2s ease;
+}
+html[data-area="guest"] .lk-outline-light:hover:not(:disabled) { background: #fff !important; color: #1f201b !important; }
+@media (max-width: 640px) {
+  html[data-area="guest"] .lk-discover, html[data-area="guest"] .lk-outline-light { font-size: 12px !important; padding: 11px 16px !important; letter-spacing: 0.14em !important; }
 }
