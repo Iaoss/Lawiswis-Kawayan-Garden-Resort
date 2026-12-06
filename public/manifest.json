@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "short_name": "Lawiswis Kawayan",
   "name": "Lawiswis Kawayan Garden Resort",
   "icons": [
@@ -17,7 +18,7 @@
       "sizes": "512x512"
     }
   ],
-  "start_url": "https://lawiswis-kawayan-garden-resort.vercel.app/admin/login",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#3b4636",

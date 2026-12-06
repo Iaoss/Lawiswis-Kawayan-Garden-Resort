@@ -59,14 +59,24 @@ function ScrollToTopOnPageChange() {
   return null;
 }
 
-function InstalledStaffLaunchRedirect() {
+// Installing the app: guest pages use the guest app (opens the resort
+// website); staff pages under /admin use the staff app (opens staff sign-in).
+// The two have different ids, so a phone can have both.
+function InstallManifestForSection() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   useEffect(() => {
-    const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-      || window.navigator.standalone === true;
-    if (pathname === '/' && standalone) navigate('/admin/login', { replace: true });
-  }, [pathname, navigate]);
+    const staff = pathname === '/admin' || pathname.startsWith('/admin/');
+    const link = document.querySelector('link[rel="manifest"]');
+    const href = `${process.env.PUBLIC_URL}/${staff ? 'staff-manifest.json' : 'manifest.json'}`;
+    if (link && link.getAttribute('href') !== href) link.setAttribute('href', href);
+    let title = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (!title) {
+      title = document.createElement('meta');
+      title.setAttribute('name', 'apple-mobile-web-app-title');
+      document.head.appendChild(title);
+    }
+    title.setAttribute('content', staff ? 'Resort Staff' : 'Lawiswis Kawayan');
+  }, [pathname]);
   return null;
 }
 
@@ -110,7 +120,7 @@ function App() {
           TEST SITE · test data and PayMongo test mode only
         </div>
       )}
-      <InstalledStaffLaunchRedirect />
+      <InstallManifestForSection />
       <ScrollToTopOnPageChange />
       <Suspense fallback={<PageLoading />}>
       <Routes>
