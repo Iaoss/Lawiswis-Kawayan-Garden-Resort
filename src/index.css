@@ -331,3 +331,25 @@ code {
     opacity: 1;
   }
 }
+
+/* Steps (src/components/ui/steps.tsx): panel and text shades in the
+   resort's colours. (The component's sample theme was blue and would have
+   replaced the site's own --primary and --accent, so only these are added.) */
+:root {
+  --color-panel: #ffffff;
+  --color-ink: #22261b;
+  --color-ink-dark: #232a1b;
+  --color-ink-light: #8d8877;
+  --color-ink-muted: #c9c2ab;
+  --color-ink-success: #3b4530;
+}
+
+.dark,
+:root[data-dark="true"] {
+  --color-panel: #1c1c1c;
+  --color-ink: #f0f0f0;
+  --color-ink-dark: #ffffff;
+  --color-ink-light: #a3a39a;
+  --color-ink-muted: #6b6b63;
+  --color-ink-success: #b5cf86;
+}

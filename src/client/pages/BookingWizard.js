@@ -61,7 +61,9 @@ export default function BookingWizard() {
   const [step, setStep] = useState(() => {
     const wanted = params.get('step');
     if (wanted === 'room' && params.get('checkIn')) return 2;
-    return presetRoomId || params.get('type') === 'personal' ? 1 : 0;
+    // Step 1 is "Your stay". (There used to be a separate "what kind of
+    // booking?" step; group bookings are now a link on the first step.)
+    return 1;
   });
   const [stay, setStay] = useState(() => (['overnight', 'day', 'night'].includes(params.get('stay')) ? params.get('stay') : 'overnight'));
   const [checkIn, setCheckIn] = useState(() => params.get('checkIn') || '');
@@ -348,35 +350,14 @@ export default function BookingWizard() {
   return (
     <main style={{ background: PAPER, minHeight: '70vh', padding: 'clamp(28px, 6vw, 64px) 16px', fontFamily: SANS }}>
       <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-        <BookingSteps current={step} onStep={index => setStep(index)} />
+        <BookingSteps current={step - 1} onStep={index => setStep(index + 1)} />
 
         {!resortLoading && !resortOpen && (
           <div role="alert" style={{ background: '#fef2f2', color: '#991b1b', padding: 14, marginBottom: 18, font: `13px ${SANS}` }}>Reservations are temporarily closed.</div>
         )}
 
-        {step === 0 && (
-          <section style={card}>
-            <div style={{ color: BRASS, font: `600 11px ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: 10 }}>Step 1 of 6</div>
-            <h1 style={{ color: FOREST_DEEP, font: `500 clamp(28px, 5vw, 40px)/1.15 ${SERIF}`, margin: '0 0 8px' }}>What kind of booking?</h1>
-            <p style={{ color: '#6b6a5c', font: `14px/1.7 ${SANS}`, margin: '0 0 22px' }}>Pick the one that fits your group.</p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
-              <button type="button" onClick={() => setStep(1)} style={choice(false)}>
-                <span style={{ display: 'block', color: FOREST, font: `600 11px ${SANS}`, letterSpacing: '.1em', textTransform: 'uppercase', marginBottom: 10 }}>Personal booking</span>
-                <strong style={{ display: 'block', font: `500 24px ${SERIF}`, marginBottom: 6 }}>1–{MAX_PERSONAL_GUESTS} guests</strong>
-                <span style={{ color: '#6b6a5c', font: `13px/1.6 ${SANS}` }}>Overnight stay, or a day or night tour with a room or a cottage-only booking.</span>
-              </button>
-              <button type="button" onClick={() => navigate('/corporate-booking')} style={{ ...choice(false), background: FOREST, color: '#fff', borderColor: FOREST }}>
-                <span style={{ display: 'block', color: '#e4d4a7', font: `600 11px ${SANS}`, letterSpacing: '.1em', textTransform: 'uppercase', marginBottom: 10 }}>Corporate / big group</span>
-                <strong style={{ display: 'block', font: `500 24px ${SERIF}`, marginBottom: 6 }}>{MIN_GROUP_GUESTS}–250 guests</strong>
-                <span style={{ color: 'rgba(255,255,255,.8)', font: `13px/1.6 ${SANS}` }}>Group packages have a flat one-time bundle fee for the whole group. Book at least 1 week ahead.</span>
-              </button>
-            </div>
-          </section>
-        )}
-
         {step === 1 && (
           <section style={card}>
-            <div style={{ color: BRASS, font: `600 11px ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: 10 }}>Step 2 of 6</div>
             <h1 style={{ color: FOREST_DEEP, font: `500 clamp(28px, 5vw, 40px)/1.15 ${SERIF}`, margin: '0 0 8px' }}>When are you coming?</h1>
             {presetRoom && <p style={{ color: '#6b6a5c', font: `14px ${SANS}`, margin: '0 0 6px' }}>You picked <strong style={{ color: FOREST }}>{presetRoom.title}</strong>. We'll check it's free for your dates.</p>}
             <div className="wizard-stay-options keep-columns" style={{ display: 'grid', gridTemplateColumns: isPhone ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: isPhone ? 6 : 10, margin: isPhone ? '14px 0' : '18px 0' }}>
@@ -404,6 +385,10 @@ export default function BookingWizard() {
               <div style={label}>Adults{counter(adults, setAdults, 1, 'adults')}</div>
               <div style={label}>Children (under 10){counter(children, setChildren, 0, 'children')}</div>
             </div>
+            <p style={{ color: '#6b6a5c', font: `13px/1.6 ${SANS}`, margin: '12px 0 0' }}>
+              Coming with {MIN_GROUP_GUESTS} or more people, or booking for a company?{' '}
+              <button type="button" onClick={() => navigate('/corporate-booking')} style={{ border: 0, background: 'none', padding: 0, color: FOREST, textDecoration: 'underline', cursor: 'pointer', font: `600 13px ${SANS}` }}>Book a group package →</button>
+            </p>
             {!isTour && checkIn && checkOut && !getStayDurationError(checkIn, checkOut) && (
               <p style={{ color: FOREST, font: `600 13px ${SANS}`, margin: '16px 0 0' }}>{nights} night{nights === 1 ? '' : 's'} · {longDate(checkIn)} → {longDate(checkOut)}</p>
             )}
@@ -418,7 +403,7 @@ export default function BookingWizard() {
             </label>
             {(liveWhenError || whenError) && <p role="alert" style={{ color: '#b42318', font: `13px ${SANS}`, margin: '14px 0 0' }}>{liveWhenError || whenError}</p>}
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 22, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => (presetRoomId ? navigate('/rooms') : setStep(0))} style={secondary}>← Back</button>
+              <button type="button" onClick={() => navigate(presetRoomId ? '/rooms' : '/')} style={secondary}>← Back</button>
               <button type="button" onClick={goToRooms} disabled={!resortOpen} style={{ ...primary, opacity: resortOpen ? 1 : 0.6 }}>See available rooms →</button>
             </div>
           </section>
@@ -427,7 +412,6 @@ export default function BookingWizard() {
         {step === 2 && (
           <section>
             <div style={{ ...card, marginBottom: 16 }}>
-              <div style={{ color: BRASS, font: `600 11px ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: 10 }}>Step 3 of 6</div>
               <h1 style={{ color: FOREST_DEEP, font: `500 clamp(28px, 5vw, 40px)/1.15 ${SERIF}`, margin: '0 0 6px' }}>Choose a room</h1>
               <p style={{ color: '#6b6a5c', font: `14px/1.6 ${SANS}`, margin: 0 }}>
                 {STAYS.find(option => option.id === stay).name} · {isTour ? longDate(checkIn) : `${longDate(checkIn)} → ${longDate(checkOut)}`} · {adults} adult{Number(adults) === 1 ? '' : 's'}{Number(children) ? `, ${children} child${Number(children) === 1 ? '' : 'ren'}` : ''}

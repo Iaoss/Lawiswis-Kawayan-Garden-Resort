@@ -1,37 +1,44 @@
 import React from 'react';
-import { BRASS, FOREST, FOREST_DEEP, LINE, SANS } from './clientTheme';
+import { StepsContainer, StepsItem, StepsList, StepsNav, StepsProgress, StepsRoot } from '../../components/ui/steps.tsx';
+import { FOREST_DEEP, LINE, SANS, SERIF } from './clientTheme';
 
-// Progress bar for the booking flow, shared by the step-by-step booking
-// page (/book) and the room booking page (/book/:roomId).
-export const BOOKING_STEPS = ['Type', 'When', 'Room', 'Stay details', 'Your details', 'Review & pay'];
+// Progress header for the booking flow, shared by the step-by-step booking
+// page (/book), the room booking page (/book/:roomId) and group bookings.
+// Built on the Steps component (src/components/ui/steps.tsx): "Step 2 of 4",
+// a progress bar, and the steps in a row. Finished steps can be clicked to
+// go back to them.
+export const BOOKING_STEPS = ['Your stay', 'Room', 'Details', 'Review & pay'];
+
+// Resort green for the progress bar (Tailwind's "primary" is an HSL triple).
+const FOREST_HSL = '89 18% 23%';
 
 export default function BookingSteps({ current, onStep, style, steps = BOOKING_STEPS }) {
+  const active = Math.min(Math.max(current, 0), steps.length - 1);
   return (
-    <nav aria-label="Booking steps" style={{ marginBottom: 24, ...style }}>
+    <nav aria-label="Booking steps" className="booking-steps" style={{ marginBottom: 24, fontFamily: SANS, '--primary': FOREST_HSL, ...style }}>
       <style>{`
-        .booking-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; overflow-x: auto; scrollbar-width: none; }
-        .booking-steps::-webkit-scrollbar { display: none; }
-        .booking-steps li { flex: 1 0 auto; min-width: 72px; }
-        @media (max-width: 640px) { .booking-steps .booking-step-label { display: none; } .booking-steps li.is-current .booking-step-label { display: inline; } }
+        /* StepsRoot fills its parent's height; here it should only be as tall as it needs. */
+        .booking-steps > div { height: auto; }
+        .booking-steps [data-status] { flex: 0 0 auto; }
+        .booking-steps [data-status] svg { flex: none; }
+        @media (max-width: 640px) {
+          .booking-steps [data-status]:not([data-status='active']) > span { display: none; }
+        }
       `}</style>
-      <ol className="booking-steps">
-        {steps.map((label, index) => {
-          const done = index < current;
-          const active = index === current;
-          const clickable = done && typeof onStep === 'function';
-          return (
-            <li key={label} className={active ? 'is-current' : ''}>
-              <button type="button" disabled={!clickable} onClick={() => clickable && onStep(index)} aria-current={active ? 'step' : undefined}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'none', padding: '0 0 8px', cursor: clickable ? 'pointer' : 'default', borderBottom: `3px solid ${active ? BRASS : done ? FOREST : LINE}`, textAlign: 'left', fontFamily: SANS }}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', font: `700 11px ${SANS}`, background: active ? BRASS : done ? FOREST : '#fff', color: active || done ? '#fff' : '#8d8877', border: `1px solid ${active ? BRASS : done ? FOREST : LINE}` }}>
-                  {done ? '✓' : index + 1}
-                </span>
-                <span className="booking-step-label" style={{ font: `${active ? 700 : 500} 12px ${SANS}`, color: active ? FOREST_DEEP : done ? FOREST : '#8d8877', whiteSpace: 'nowrap' }}>{label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      <StepsRoot activeStep={active} totalSteps={steps.length} onStepChange={onStep} variant="wizard">
+        <StepsContainer className="bg-panel shadow-sm" style={{ border: `1px solid ${LINE}`, borderRadius: 16 }}>
+          <StepsNav
+            style={{ border: 0, padding: '16px 20px 8px' }}
+            title={<span style={{ color: FOREST_DEEP, font: `500 20px/1.2 ${SERIF}` }}>{steps[active]}</span>}
+          />
+          <StepsProgress style={{ padding: '0 20px' }} />
+          <StepsList className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ padding: '12px 20px 16px', gap: 20 }}>
+            {steps.map(label => (
+              <StepsItem key={label} label={<span className="text-[13px]">{label}</span>} />
+            ))}
+          </StepsList>
+        </StepsContainer>
+      </StepsRoot>
     </nav>
   );
 }

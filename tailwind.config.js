@@ -17,6 +17,15 @@ module.exports = {
           DEFAULT: 'hsl(var(--primary) / <alpha-value>)',
           foreground: 'hsl(var(--primary-foreground))',
         },
+        // Steps (src/components/ui/steps.tsx): panels and text shades.
+        panel: 'var(--color-panel)',
+        ink: {
+          DEFAULT: 'var(--color-ink)',
+          dark: 'var(--color-ink-dark)',
+          light: 'var(--color-ink-light)',
+          muted: 'var(--color-ink-muted)',
+          success: 'var(--color-ink-success)',
+        },
         // Alert toast colours (src/components/ui/alert-toast.tsx).
         success: {
           DEFAULT: 'hsl(var(--success) / <alpha-value>)',

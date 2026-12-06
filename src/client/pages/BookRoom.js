@@ -196,7 +196,11 @@ export default function BookRoom() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   // The form is split into steps so it isn't all on one screen:
   // 0 Stay details, 1 Your details, 2 Review & pay.
+  // 0: your details (stay extras + who is booking), 1: review & pay.
   const [formStep, setFormStep] = useState(0);
+  // Stay type and guest counts were chosen on the first step; they show as
+  // a summary here, with a Change link that opens them again.
+  const [editStay, setEditStay] = useState(false);
   useCottageCatalog(); // the admin's current cottage list
   // Saving the guest's details on this device is opt-in (off unless they
   // already chose to save them before). See the Privacy Policy.
@@ -860,6 +864,7 @@ export default function BookRoom() {
     if (firstBad) { document.getElementById(firstBad)?.focus(); return false; }
     return true;
   };
+  const showStayControls = editStay || Boolean(guestCountViolation) || Boolean(tourCutoffError);
   const goToFormStep = next => {
     setErrorMsg('');
     setFormStep(next);
@@ -868,9 +873,8 @@ export default function BookRoom() {
   };
   const nextFormStep = () => {
     setErrorMsg('');
-    if (formStep === 0 && !checkStayStep()) return;
-    if (formStep === 1 && !checkDetailsStep()) return;
-    goToFormStep(Math.min(2, formStep + 1));
+    if (formStep === 0 && (!checkStayStep() || !checkDetailsStep())) return;
+    goToFormStep(1);
   };
   // Back to the room choice step, keeping the dates and guests.
   const backToRoomChoice = () => {
@@ -881,7 +885,7 @@ export default function BookRoom() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     // Enter on an earlier step moves to the next step instead of paying.
-    if (formStep < 2) { nextFormStep(); return; }
+    if (formStep < 1) { nextFormStep(); return; }
     if (!resortAvailable || availabilityError) {
       setErrorMsg(availabilityError || unavailableReason || 'Reservations are temporarily closed.');
       return;
@@ -897,7 +901,7 @@ export default function BookRoom() {
     };
     setFieldErrors(guestErrors);
     if (Object.values(guestErrors).some(Boolean)) {
-      setFormStep(1);
+      setFormStep(0);
       setErrorMsg('Please correct your contact details.');
       return;
     }
@@ -1282,13 +1286,13 @@ export default function BookRoom() {
         <div className="booking-layout">
         {/* Booking Form */}
         <div>
-          <BookingSteps current={3 + formStep} onStep={index => (index <= 2 ? backToRoomChoice() : goToFormStep(index - 3))} />
+          <BookingSteps current={2 + formStep} onStep={index => (index <= 1 ? backToRoomChoice() : goToFormStep(index - 2))} />
           <button type="button" onClick={() => (formStep === 0 ? backToRoomChoice() : goToFormStep(formStep - 1))} style={{ padding: 0, border: 0, background: 'transparent', color: ACCENT, fontSize: '12px', cursor: 'pointer', marginBottom: '14px' }}>
-            ← {formStep === 0 ? 'Back to room choice' : formStep === 1 ? 'Back to stay details' : 'Back to your details'}
+            ← {formStep === 0 ? 'Back to room choice' : 'Back to your details'}
           </button>
-          <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#111', marginBottom: '6px' }}>{['Stay details', 'Your details', 'Review & pay'][formStep]}</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#111', marginBottom: '6px' }}>{['Your details', 'Review & pay'][formStep]}</h1>
           <p style={{ fontSize: '13px', color: '#9ca3af', marginBottom: '28px' }}>
-            {[`Times, guests and extras for ${room.roomName || `Room ${room.roomNumber}`}`, 'Who is booking, and how we should reach you', 'Check the price, choose how much to pay, and agree to the terms'][formStep]}
+            {[`Arrival time and extras for ${room.roomName || `Room ${room.roomNumber}`}, and how we can reach you`, 'Check the price, choose how much to pay, and agree to the terms'][formStep]}
           </p>
 
           <form onSubmit={handleSubmit}>
@@ -1305,6 +1309,14 @@ export default function BookRoom() {
                   {singleDay
                     ? <><strong>Date:</strong> {form.checkIn} <span style={{ margin: '0 12px' }}>·</span> Single-day booking (day tour)</>
                     : <><strong>Check-in:</strong> {form.checkIn} <span style={{ margin: '0 12px' }}>·</span> <strong>Check-out:</strong> {form.checkOut}</>}
+                  {!showStayControls && (
+                    <div style={{ marginTop: 6 }}>
+                      <strong>{form.bookingType === 'daytour' ? (form.tourPeriod === 'night' ? 'Night tour' : 'Day tour') : 'Overnight stay'}</strong>
+                      <span style={{ margin: '0 8px' }}>·</span>
+                      {form.adults} adult{Number(form.adults) === 1 ? '' : 's'}{Number(form.children) ? `, ${form.children} child${Number(form.children) === 1 ? '' : 'ren'}` : ''}
+                      <button type="button" onClick={() => setEditStay(true)} style={{ marginLeft: '14px', border: 0, background: 'transparent', color: DARK, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Change stay type or guests</button>
+                    </div>
+                  )}
                   {resortAvailable && !dateEditor.open && <button type="button" onClick={openDateEditor} style={{ marginLeft: '14px', border: 0, background: 'transparent', color: DARK, textDecoration: 'underline', cursor: 'pointer', font: "inherit" }}>Change dates</button>}
                   {resortAvailable && dateEditor.open && renderDateEditor()}
                   {!resortAvailable && <div style={{ marginTop: 5 }}>{availabilityError || unavailableReason || 'Reservations are temporarily closed.'}</div>}
@@ -1313,6 +1325,7 @@ export default function BookRoom() {
                     return closedPeriod ? <div role="alert" style={{ marginTop: 6, color: '#991b1b', fontWeight: 600 }}>{closedPeriodMessage(closedPeriod)}</div> : null;
                   })()}
                 </div>
+                {showStayControls && (
                 <div>
                   <label htmlFor="booking-type" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Booking Type</label>
                   <select id="booking-type"
@@ -1324,6 +1337,8 @@ export default function BookRoom() {
                     <option value="night" disabled={nightTourClosed}>Night tour (5:00 PM–10:00 PM){nightTourClosed ? ' — closed for today' : ''}</option>
                   </select>
                 </div>
+                )}
+                {showStayControls && (
                 <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'flex-start', gap: '9px', padding: '10px 12px', border: '1px solid #d8e7db', borderRadius: '9px', color: '#355a42', fontSize: '12px', lineHeight: 1.5 }}>
                   <input
                     type="checkbox"
@@ -1333,6 +1348,7 @@ export default function BookRoom() {
                   />
                   <span>We need step-free access or mobility assistance. Show rooms without stairs.</span>
                 </label>
+                )}
                 {form.bookingType === 'overnight' ? (
                   <div>
                     <label htmlFor="overnight-time-slot" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Check-in / Check-out Time</label>
@@ -1359,7 +1375,7 @@ export default function BookRoom() {
                     {tourCutoffError}
                   </div>
                 )}
-                {[
+                {showStayControls && [
                   { key: 'adults', label: 'Adults', min: 1, rate: extraGuestRate },
                   { key: 'children', label: 'Children (under 10)', min: 0, rate: extraGuestRate },
                 ].map(guestType => {
@@ -1622,10 +1638,6 @@ export default function BookRoom() {
               </div>
             </div>
 
-            </>
-            )}
-            {formStep === 1 && (
-            <>
             {/* Guest Info */}
             <div style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '24px', marginBottom: '16px' }}>
               <div style={{ fontWeight: '600', fontSize: '14px', color: '#111', marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1726,7 +1738,7 @@ export default function BookRoom() {
 
             </>
             )}
-            {formStep === 2 && (
+            {formStep === 1 && (
             <>
             {/* Payment Method */}
             <div style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e5e7eb', padding: '24px', marginBottom: '20px' }}>
@@ -1964,7 +1976,7 @@ export default function BookRoom() {
             </button>
             </>
             )}
-            {formStep < 2 && (
+            {formStep < 1 && (
               <>
                 {formStep === 0 && !errorMsg && (!datesValid || tourCutoffError || guestCountViolation) && (
                   <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '12px' }}>{!datesValid ? 'Choose valid dates for your stay.' : tourCutoffError || guestCountViolation}</div>
@@ -1981,7 +1993,7 @@ export default function BookRoom() {
                   </button>
                   <button type="button" onClick={nextFormStep}
                     style={{ flex: '1 1 220px', background: DARK, color: '#d4f550', border: 'none', borderRadius: '14px', padding: '16px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', fontFamily: "'Poppins', sans-serif" }}>
-                    {formStep === 0 ? 'Next: your details →' : 'Next: review & pay →'}
+                    Next: review & pay →
                   </button>
                 </div>
               </>
