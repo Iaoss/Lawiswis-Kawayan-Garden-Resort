@@ -19,6 +19,19 @@ async function updateToken(action, token) {
   return result;
 }
 
+// Chromium browsers say "Registration failed - push service error" when
+// their push service is switched off. Brave does this by default.
+export function explainPushError(error) {
+  const text = String(error?.message || error || '');
+  if (/push service error|push service not available|AbortError/i.test(text) || error?.name === 'AbortError') {
+    const brave = typeof navigator !== 'undefined' && navigator.brave;
+    return brave
+      ? 'Brave blocks phone alerts. Turn on Settings > Privacy and security > "Use Google services for push messaging", restart Brave, then try again.'
+      : 'This browser could not reach its push service. Try Chrome or Edge, or check that notifications are allowed.';
+  }
+  return text || 'Phone alerts could not be updated.';
+}
+
 async function getMessagingToken() {
   const vapidKey = process.env.REACT_APP_FIREBASE_VAPID_KEY;
   if (!vapidKey) throw new Error('Phone alerts are not configured. Add the Firebase web-push VAPID key to the site environment.');

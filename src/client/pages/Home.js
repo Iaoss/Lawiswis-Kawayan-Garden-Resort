@@ -375,14 +375,21 @@ export default function Home() {
           *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
         }
         @media (max-width: 700px) {
-          .lk-home-hero { height: auto !important; min-height: 640px !important; }
-          .lk-home-hero-content { align-items: flex-start !important; padding: 96px 20px 110px !important; box-sizing: border-box; }
+          /* The hero grows with its text on phones (large phone text sizes
+             used to cut off the last button). The photos stay behind it. */
+          .lk-home-hero { height: auto !important; min-height: 0 !important; }
+          .lk-home-hero-content { position: relative !important; inset: auto !important; align-items: flex-start !important; padding: 108px 18px 34px !important; box-sizing: border-box; }
           .lk-home-hero-content > div { width: 100%; max-width: 560px !important; }
-          .lk-home-hero h1 { font-size: clamp(30px, 8.6vw, 40px) !important; line-height: 1.12 !important; margin-top: 0 !important; margin-bottom: 14px !important; }
-          .lk-home-hero-content p { font-size: 14px !important; line-height: 1.7 !important; margin-bottom: 18px !important; }
-          .lk-home-hero-content [class*="occupancy"], .lk-home-hero-content [role="status"] { font-size: 12px !important; }
-          .lk-home-hero-ctas { gap: 10px !important; }
-          .lk-home-hero-ctas button { padding: 13px 16px !important; }
+          .lk-home-eyebrow { font-size: 10.5px !important; letter-spacing: 0.14em !important; margin-bottom: 10px !important; }
+          .lk-home-hero h1 { font-size: clamp(30px, 9vw, 38px) !important; line-height: 1.05 !important; margin-top: 0 !important; margin-bottom: 12px !important; }
+          .lk-home-hero-content p { font-size: 13.5px !important; line-height: 1.6 !important; margin-bottom: 16px !important; }
+          .lk-home-hero-content .occupancy-glass { font-size: 11.5px !important; padding: 7px 12px !important; margin-bottom: 18px !important; }
+          .lk-home-hero-ctas { gap: 8px !important; }
+          .lk-home-hero-ctas button { padding: 12px 14px !important; font-size: 11.5px !important; justify-content: center; }
+          .lk-home-hero-ctas .lk-hero-book { flex: 1 1 auto; }
+          .lk-home-hero-ctas .lk-hero-story { flex: 0 1 auto; }
+          /* "Already booked?" becomes a quiet text link. */
+          .lk-home-hero-ctas .lk-hero-mine { flex-basis: 100%; background: none !important; border: none !important; padding: 6px 0 0 !important; text-align: left; text-transform: none !important; letter-spacing: 0.01em !important; font-weight: 500 !important; font-size: 12.5px !important; text-decoration: underline; text-underline-offset: 3px; justify-content: flex-start; }
           .lk-home-rating { display: none !important; }
           /* Stats: a 2 × 2 grid on phones instead of one tall column. */
           .lk-home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 !important; }
@@ -416,7 +423,7 @@ export default function Home() {
 
         <div className="lk-home-hero-content" style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', display: 'flex', alignItems: 'center', padding: '0 60px' }}>
           <div style={{ maxWidth: '620px', pointerEvents: 'auto' }}>
-            <div style={{
+            <div className="lk-home-eyebrow" style={{
               fontSize: '12px', color: '#e7dfc4', fontWeight: '500', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: '18px', fontFamily: SANS,
               opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(14px)', transition: 'opacity 0.9s cubic-bezier(0.16,1,0.3,1), transform 0.9s cubic-bezier(0.16,1,0.3,1)',
             }}>Since 2006 · Calumpit, Bulacan</div>
@@ -440,19 +447,19 @@ export default function Home() {
               opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(18px)',
               transition: 'opacity 0.9s cubic-bezier(0.16,1,0.3,1) 340ms, transform 0.9s cubic-bezier(0.16,1,0.3,1) 340ms',
             }} className="lk-home-hero-ctas">
-              <button disabled={!canBook} onClick={openBookingTypeModal}
+              <button className="lk-hero-book" disabled={!canBook} onClick={openBookingTypeModal}
                 style={{ background: BRASS, color: '#fff', border: 'none', borderRadius: '3px', padding: '15px 32px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.05em', cursor: canBook ? 'pointer' : 'not-allowed', opacity: canBook ? 1 : 0.65, fontFamily: SANS, display: 'flex', alignItems: 'center', gap: '10px', transition: 'transform 0.35s cubic-bezier(0.16,1,0.3,1)' }}
                 onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
                 onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}>
                 {canBook ? <>BOOK YOUR STAY <span>→</span></> : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
               </button>
-              <button onClick={() => navigate('/about-us')}
+              <button className="lk-hero-story" onClick={() => navigate('/about-us')}
                 style={{ background: 'transparent', color: '#fff', border: '1.5px solid rgba(255,255,255,0.5)', borderRadius: '3px', padding: '15px 30px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.05em', cursor: 'pointer', fontFamily: SANS }}>
                 OUR STORY
               </button>
-              <button onClick={() => navigate('/my-bookings')}
-                style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '3px', padding: '15px 20px', fontSize: '12px', fontWeight: '600', letterSpacing: '0.035em', cursor: 'pointer', fontFamily: SANS }}>
-                ALREADY BOOKED? VIEW MY BOOKINGS
+              <button className="lk-hero-mine" onClick={() => navigate('/my-bookings')}
+                style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '3px', padding: '15px 20px', fontSize: '12px', fontWeight: '600', letterSpacing: '0.035em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: SANS }}>
+                <span className="lk-hero-mine-text">Already booked? View my bookings</span>
               </button>
             </div>
           </div>

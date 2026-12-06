@@ -276,8 +276,8 @@ export default function BookingWizard() {
     navigate(`/book-cottage?${new URLSearchParams({ date: checkIn, tour: stay, adults: String(adults), children: String(children) })}`);
   };
 
-  const card = { background: '#fff', border: `1px solid ${LINE}`, padding: 'clamp(18px, 4vw, 28px)', minWidth: 0 };
-  const choice = active => ({ textAlign: 'left', border: `1.5px solid ${active ? FOREST : LINE}`, background: active ? CREAM : '#fff', padding: '16px 18px', cursor: 'pointer', fontFamily: SANS, color: FOREST_DEEP, minWidth: 0 });
+  const card = { background: '#fff', border: `1px solid ${LINE}`, padding: isPhone ? '20px 16px' : 'clamp(18px, 4vw, 28px)', minWidth: 0 };
+  const choice = active => ({ border: `1.5px solid ${active ? FOREST : LINE}`, background: active ? CREAM : '#fff', padding: isPhone ? '11px 6px' : '16px 18px', textAlign: isPhone ? 'center' : 'left', cursor: 'pointer', fontFamily: SANS, color: FOREST_DEEP, minWidth: 0 });
   const label = { display: 'grid', gap: 6, color: FOREST_DEEP, font: `600 11px/1.4 ${SANS}`, letterSpacing: '.06em', textTransform: 'uppercase', minWidth: 0 };
   const input = { border: `1px solid ${LINE}`, padding: '12px', font: `14px ${SANS}`, color: INK, background: '#fff', minWidth: 0, width: '100%', boxSizing: 'border-box' };
   const primary = { border: 0, background: FOREST, color: '#fff', padding: '14px 22px', font: `600 13px ${SANS}`, letterSpacing: '.05em', cursor: 'pointer' };
@@ -294,8 +294,8 @@ export default function BookingWizard() {
         max={Math.max(min, MAX_PERSONAL_GUESTS - other)}
         onChange={next => setValue(next === '' ? '' : Number(next))}
         style={{ marginTop: 2 }}
-        buttonStyle={{ ...secondary, padding: 0, borderRadius: 0, width: 44, minWidth: 44, height: 44, fontSize: 16 }}
-        inputStyle={{ borderRadius: 0, border: `1px solid ${LINE}`, color: INK, font: `600 16px ${SANS}`, maxWidth: 96 }}
+        buttonStyle={{ ...secondary, padding: 0, borderRadius: 0, width: isPhone ? 38 : 44, minWidth: isPhone ? 38 : 44, height: isPhone ? 40 : 44, fontSize: 16 }}
+        inputStyle={{ borderRadius: 0, border: `1px solid ${LINE}`, color: INK, font: `600 16px ${SANS}`, maxWidth: isPhone ? 64 : 96 }}
       />
     );
   };
@@ -365,7 +365,7 @@ export default function BookingWizard() {
                 const closed = option.id !== 'overnight' && checkIn === today && Boolean(getTourCutoffError(today, option.id));
                 return (
                   <button key={option.id} type="button" aria-pressed={stay === option.id} onClick={() => { setStay(option.id); setWhenError(''); }} style={choice(stay === option.id)}>
-                    <strong style={{ display: 'block', font: `600 15px ${SANS}` }}>{isPhone && option.phoneName ? option.phoneName : option.name}</strong>
+                    <strong style={{ display: 'block', font: `600 ${isPhone ? 14 : 15}px ${SANS}` }}>{isPhone && option.phoneName ? option.phoneName : option.name}</strong>
                     <span style={{ font: `12px ${SANS}`, color: '#6b6a5c' }}>{closed ? (isPhone ? 'Closed today' : 'Closed for today — pick another date') : (isPhone ? option.phoneHint : option.hint)}</span>
                   </button>
                 );
@@ -383,7 +383,7 @@ export default function BookingWizard() {
             </div>
             <div className="keep-columns" style={{ display: 'grid', gridTemplateColumns: isPhone ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: isPhone ? 10 : 14, marginTop: 18 }}>
               <div style={label}>Adults{counter(adults, setAdults, 1, 'adults')}</div>
-              <div style={label}>Children (under 10){counter(children, setChildren, 0, 'children')}</div>
+              <div style={label}>{isPhone ? 'Kids under 10' : 'Children (under 10)'}{counter(children, setChildren, 0, 'children')}</div>
             </div>
             <p style={{ color: '#6b6a5c', font: `13px/1.6 ${SANS}`, margin: '12px 0 0' }}>
               Coming with {MIN_GROUP_GUESTS} or more people, or booking for a company?{' '}

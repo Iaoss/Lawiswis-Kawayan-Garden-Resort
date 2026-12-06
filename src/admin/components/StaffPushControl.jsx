@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { auth } from '../../firebase/firebase';
-import { getStaffPushEnabled, registerStaffPush, unregisterStaffPush } from '../lib/staffPush';
+import { explainPushError, getStaffPushEnabled, registerStaffPush, unregisterStaffPush } from '../lib/staffPush';
 
 export default function StaffPushControl({ dark = false }) {
   const [enabled, setEnabled] = useState(false);
@@ -16,7 +16,7 @@ export default function StaffPushControl({ dark = false }) {
       })
       .catch(loadError => {
         console.error('Staff phone alert status could not be loaded:', loadError);
-        if (active) setError(loadError.message || 'Phone alert status could not be loaded.');
+        // Just show alerts as off; the reason is shown if they try to turn them on.
       })
       .finally(() => {
         if (active) setReady(true);
@@ -38,7 +38,7 @@ export default function StaffPushControl({ dark = false }) {
       }
     } catch (toggleError) {
       console.error('Staff phone alerts could not be updated:', toggleError);
-      setError(toggleError.message || 'Phone alerts could not be updated.');
+      setError(explainPushError(toggleError));
     } finally {
       setBusy(false);
     }

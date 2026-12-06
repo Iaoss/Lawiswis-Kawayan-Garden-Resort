@@ -21,8 +21,11 @@ export default function BookingSteps({ current, onStep, style, steps = BOOKING_S
         .booking-steps > div { height: auto; }
         .booking-steps [data-status] { flex: 0 0 auto; }
         .booking-steps [data-status] svg { flex: none; }
+        /* Phones: just "Step 1 of 4", the step's name and the bar. The row
+           of step dots only repeated the same thing. */
         @media (max-width: 640px) {
-          .booking-steps [data-status]:not([data-status='active']) > span { display: none; }
+          .booking-steps .booking-steps-list { display: none !important; }
+          .booking-steps .booking-steps-bar { padding-bottom: 14px !important; }
         }
       `}</style>
       <StepsRoot activeStep={active} totalSteps={steps.length} onStepChange={onStep} variant="wizard">
@@ -31,8 +34,8 @@ export default function BookingSteps({ current, onStep, style, steps = BOOKING_S
             style={{ border: 0, padding: '16px 20px 8px' }}
             title={<span style={{ color: FOREST_DEEP, font: `500 20px/1.2 ${SERIF}` }}>{steps[active]}</span>}
           />
-          <StepsProgress style={{ padding: '0 20px' }} />
-          <StepsList className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ padding: '12px 20px 16px', gap: 20 }}>
+          <StepsProgress className="booking-steps-bar" style={{ padding: '0 20px' }} />
+          <StepsList className="booking-steps-list overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ padding: '12px 20px 16px', gap: 20 }}>
             {steps.map(label => (
               <StepsItem key={label} label={<span className="text-[13px]">{label}</span>} />
             ))}

@@ -58,28 +58,16 @@ function Day({ date, list, inMonth, isToday, isChosen, t, onHover, onChoose }) {
       >
         {date.getDate()}
       </span>
-      {count > 0 && !hovered && (
-        <motion.span
-          layoutId={`bubble-${key}`}
-          className="absolute bottom-1 right-1 flex items-center justify-center text-[10px] font-bold"
-          style={{ width: 20, height: 20, borderRadius: 999, background: t.BUBBLE, color: t.BUBBLE_TEXT }}
+      {count > 0 && (
+        // Just the number of bookings, small, in the corner.
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 right-2 text-[11px] font-semibold leading-none"
+          style={{ color: t.ACCENT, opacity: hovered ? 1 : 0.85, fontVariantNumeric: 'tabular-nums' }}
         >
           {count}
-        </motion.span>
+        </span>
       )}
-      <AnimatePresence>
-        {count > 0 && hovered && (
-          <span className="absolute inset-0 flex items-center justify-center">
-            <motion.span
-              layoutId={`bubble-${key}`}
-              className="flex items-center justify-center text-xs font-bold"
-              style={{ width: 40, height: 40, borderRadius: 999, background: t.BUBBLE, color: t.BUBBLE_TEXT }}
-            >
-              {count}
-            </motion.span>
-          </span>
-        )}
-      </AnimatePresence>
     </motion.button>
   );
 }
