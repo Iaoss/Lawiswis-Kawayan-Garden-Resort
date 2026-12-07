@@ -1,4 +1,5 @@
 import { serverNow } from './serverClock';
+import { bookedCheckOutTime } from './bookedTimes';
 import { canStayOnAgencyCredit, isAgencyBilled } from './agencyBilling';
 
 // Shared reservation status, overstay and analytics helpers.
@@ -104,14 +105,16 @@ function parseClock(value, fallback = DEFAULT_CHECKOUT_TIME) {
 export function getScheduledCheckOutMs(reservation) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(reservation?.checkOut || '');
   if (!match) return null;
-  const { hours, minutes } = parseClock(reservation.checkOutTime);
+  const { hours, minutes } = parseClock(bookedCheckOutTime(reservation));
   const booked = Date.UTC(+match[1], +match[2] - 1, +match[3], hours - MANILA_OFFSET_HOURS, minutes);
   const extended = Number(reservation.lateCheckoutUntil);
   return Number.isFinite(extended) && extended > booked ? extended : booked;
 }
 
-// Longest late check-out staff can give in one go.
-export const MAX_LATE_CHECKOUT_HOURS = 6;
+// Longest late check-out staff can give in one go. The resort sets no limit
+// as long as nobody has the room booked next (checked when extending); this
+// only keeps a typo from adding days.
+export const MAX_LATE_CHECKOUT_HOURS = 24;
 // How early a checked-in guest shows as "due to check out".
 export const CHECKOUT_DUE_WINDOW_MINUTES = 120;
 
@@ -175,8 +178,11 @@ export function overstayBaseRate(reservation) {
 export const HOURLY_EXTENSION_RATE = 0.1;
 
 // Null means the recorded rate or hours cannot be used to calculate a charge.
+// The rate is the booked room rate, or for a group package (which has no
+// room rate) the package price per night. A room booking without its rate
+// gets no fee, so staff check the booking first.
 export function getHourlyExtensionFee(reservation, hours) {
-  const rate = Number(reservation?.baseRate);
+  const rate = reservation?.type === 'corporate' ? overstayBaseRate(reservation) : Number(reservation?.baseRate);
   const count = Number(hours);
   if (!Number.isFinite(rate) || rate <= 0 || !Number.isInteger(count) || count < 1 || count > MAX_LATE_CHECKOUT_HOURS) return null;
   const fee = Math.round(rate * HOURLY_EXTENSION_RATE * count * 100) / 100;

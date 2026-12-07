@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { staffApi } from '../lib/staffApi';
 import {
-  CORPORATE_FEATURE_ROWS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS,
+  CORPORATE_FEATURE_ROWS, CORPORATE_OVERNIGHT_TIME_SLOTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS,
   getCorporateNights, getCorporatePackage, getGroupGuestError, isCorporateFeatureIncluded,
 } from '../../lib/corporatePackages';
 import { PREFERRED_CONTACT_METHODS, getContactDetailsError } from '../../lib/preferredContactMethods';
@@ -11,6 +11,7 @@ import { guestFieldError, phoneTypingError } from '../../lib/liveFieldErrors';
 const empty = {
   companyName: '', firstName: '', lastName: '', email: '', phone: '', preferredContactMethod: '', contactLink: '',
   totalGuests: MIN_GROUP_GUESTS, bookingType: 'overnight', checkIn: '', checkOut: '', notes: '',
+  scheduleOption: 'morning', tourPeriod: 'day', customCheckIn: '', customCheckOut: '',
 };
 
 // Walk-in → Corporate / group. A group representative books at the desk.
@@ -56,6 +57,8 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
     if (!NAME_PATTERN.test(form.firstName.trim()) || !NAME_PATTERN.test(form.lastName.trim())) { setError('Enter the contact person’s first and last name.'); return; }
     if (!form.checkIn || (!isTour && !form.checkOut) || nights < 1) { setError(isTour ? 'Choose the event date.' : 'Choose a check-out date after check-in.'); return; }
     if (form.checkIn > maxDate || (!isTour && form.checkOut > maxDate)) { setError(`Choose dates through ${maxDate}.`); return; }
+    const custom = !isTour && form.scheduleOption === 'custom';
+    if (custom && (!form.customCheckIn || !form.customCheckOut)) { setError('Enter the agreed check-in and check-out times.'); return; }
     setBusy(true);
     try {
       const result = await staffApi('staff-billing', {
@@ -65,6 +68,11 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
           email: form.email.trim(), phone: form.phone.trim(), preferredContactMethod: form.preferredContactMethod,
           contactLink: form.contactLink.trim(), totalGuests: guests, bookingType: form.bookingType,
           checkIn: form.checkIn, checkOut, notes: form.notes,
+          ...(isTour
+            ? { tourPeriod: form.tourPeriod, scheduleOption: form.tourPeriod }
+            : custom
+              ? { scheduleOption: 'custom', preferredCheckInTime: form.customCheckIn, preferredCheckOutTime: form.customCheckOut }
+              : { scheduleOption: form.scheduleOption }),
         },
       });
       onCreated({ ...result, form: { ...form, checkOut, totalGuests: guests }, nights: Math.max(1, nights), packageId: pkg?.id });
@@ -118,7 +126,32 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
           </div>
           {field('checkIn', isTour ? 'Event date' : 'Check-in', { type: 'date', min: today, max: maxDate, required: true })}
           {!isTour && field('checkOut', 'Check-out', { type: 'date', min: form.checkIn || today, max: maxDate, required: true })}
+          <div>
+            <label style={label}>Time</label>
+            {isTour ? (
+              <select value={form.tourPeriod} onChange={e => set('tourPeriod', e.target.value)} style={inp}>
+                <option value="day">Day tour · 8:00 AM – 5:00 PM</option>
+                <option value="night">Night tour · 5:00 PM – 10:00 PM</option>
+              </select>
+            ) : (
+              <select value={form.scheduleOption} onChange={e => set('scheduleOption', e.target.value)} style={inp}>
+                {CORPORATE_OVERNIGHT_TIME_SLOTS.map(slot => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
+                <option value="custom">Agreed times (earlier arrival / later departure)</option>
+              </select>
+            )}
+          </div>
+          {!isTour && form.scheduleOption === 'custom' && (
+            <>
+              {field('customCheckIn', 'Agreed check-in time', { type: 'time', required: true })}
+              {field('customCheckOut', 'Agreed check-out time', { type: 'time', required: true })}
+            </>
+          )}
         </div>
+        {!isTour && form.scheduleOption === 'custom' && (
+          <p style={{ margin: '8px 0 0', fontSize: 11.5, color: MUTED }}>
+            Only for times agreed with the group. Hours beyond the usual 21-hour stay are charged at 10% of the room rate per hour once rooms are assigned in Billing.
+          </p>
+        )}
         <div style={{ marginTop: 12 }}>
           <label style={label}>Notes (optional)</label>
           <textarea value={form.notes} onChange={e => set('notes', e.target.value)} maxLength={1000} rows={3} style={{ ...inp, resize: 'vertical' }} />

@@ -11,6 +11,7 @@ import { getContactDetailsError } from '../src/lib/preferredContactMethods';
 import { closedPeriodMessage, findClosedPeriod } from '../src/lib/closedDates';
 import { DEFAULT_PAYMENT_TERMS_DAYS, normalizeAgencyDetails } from '../src/lib/agencyBilling';
 import { staffStamp } from '../src/lib/staffLabel';
+import { formatClock24 } from '../src/lib/bookedTimes';
 import { checkResortCapacity } from '../lib/resortCapacity';
 import { getRoomMaximumGuests, stayRangesOverlap } from '../src/lib/bookingPricing';
 import { readSeasonPeriods } from '../lib/seasonStore';
@@ -183,6 +184,11 @@ export async function createCorporateReservation(body, staff = null) {
       if (requestedScheduleOption && requestedScheduleOption !== 'custom' && !preset) {
         return reply(400, { error: 'Choose a valid overnight time block.' });
       }
+      // Other times (arriving earlier or leaving later) are agreed with the
+      // resort first, so only staff can save them.
+      if (custom && !staff) {
+        return reply(400, { error: 'Choose one of the three check-in times. To arrive earlier or leave later, contact the resort.' });
+      }
       if (custom) {
         if (!preferredCheckInTime || !preferredCheckOutTime) {
           return reply(400, { error: 'Choose both a custom check-in and check-out time.' });
@@ -280,8 +286,9 @@ export async function createCorporateReservation(body, staff = null) {
       roomExtensionFee: 0,
       preferredCheckInTime: normalizedCheckInTime,
       preferredCheckOutTime: normalizedCheckOutTime,
-      checkInTime: isDayTour ? 'Flexible day-tour arrival' : 'Flexible check-in',
-      checkOutTime: isDayTour ? 'Flexible day-tour departure' : 'Flexible check-out',
+      // The booked times, e.g. "8:00 AM" / "5:00 PM", like every other booking.
+      checkInTime: formatClock24(normalizedCheckInTime),
+      checkOutTime: formatClock24(normalizedCheckOutTime),
       adults: totalGuests,
       children: 0,
       totalGuests,

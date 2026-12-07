@@ -28,7 +28,7 @@ export const CORPORATE_MEAL_PLANS = [
 
 export const CORPORATE_TOUR_TIME_SLOTS = {
   day: { id: 'daytour', label: 'Day Tour · 8:00 AM – 5:00 PM', checkIn: '08:00', checkOut: '17:00' },
-  night: { id: 'nighttour', label: 'Night Tour · 5:00 PM – 12:00 MN', checkIn: '17:00', checkOut: '00:00' },
+  night: { id: 'nighttour', label: 'Night Tour · 5:00 PM – 10:00 PM', checkIn: '17:00', checkOut: '22:00' },
 };
 
 export const CORPORATE_OVERNIGHT_TIME_SLOTS = [
@@ -71,7 +71,8 @@ export const CORPORATE_FEATURE_ROWS = [
   },
   { id: 'whole-property', label: 'Whole property rental option', tableTitle: 'Whole property can be rented', eligiblePackages: ['flex'], group: 'Resort access' },
   { id: 'function-hall', label: 'Function hall and other amenity discounts', tableTitle: 'Discounts on the use of function halls and other amenities', eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
-  { id: 'flexible-times', label: 'Flexible check-in / check-out', tableTitle: 'Flexible check-in/check-out time', eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
+  // Earlier arrival or later departure is arranged with the resort when a
+  // group asks; it is not listed as a package perk.
   { id: 'accommodation', label: 'Optional accommodation and meal packages', tableTitle: 'Optional accommodation package', details: ['Without meals', 'With plated meals', 'With managed buffet meals'], eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
 ];
 
@@ -165,7 +166,7 @@ export function isCorporateFeatureIncluded(packageId, nights, featureId) {
   if (featureId === 'bundle-2') return duration >= 2 && duration <= 3 && isCorporateFeatureOffered(packageId, featureId);
   if (featureId === 'bundle-3') return duration >= 4 && isCorporateFeatureOffered(packageId, featureId);
   if (featureId === 'whole-property') return isCorporateFeatureOffered(packageId, featureId);
-  if (['function-hall', 'flexible-times', 'accommodation'].includes(featureId)) return true;
+  if (['function-hall', 'accommodation'].includes(featureId)) return true;
   return false;
 }
 

@@ -1,3 +1,5 @@
+import { bookedCheckInTime, bookedCheckOutTime } from './bookedTimes';
+
 // When a guest actually checked in and out (saved by the server as
 // checkedInAt / checkedOutAt), formatted in Philippine time.
 
@@ -108,8 +110,8 @@ export function getStayTimingDetails(reservation = {}) {
   const r = reservation;
   const actualIn = toMillis(r.checkedInAt);
   const actualOut = toMillis(r.checkedOutAt);
-  const bookedIn = scheduledMillis(r.checkIn, r.checkInTime);
-  const bookedOut = scheduledMillis(r.checkOut || r.checkIn, r.checkOutTime);
+  const bookedIn = scheduledMillis(r.checkIn, bookedCheckInTime(r));
+  const bookedOut = scheduledMillis(r.checkOut || r.checkIn, bookedCheckOutTime(r));
   return {
     checkIn: {
       actual: formatStayDateTimeLong(actualIn),
@@ -137,7 +139,7 @@ export function getUpcomingCheckIns(reservations = [], now = Date.now()) {
   const nowMs = typeof now === 'number' ? now : now.getTime();
   return reservations
     .filter(r => ['pending', 'confirmed'].includes(String(r.status || '').toLowerCase()))
-    .map(r => ({ r, at: scheduledMillis(r.checkIn, r.checkInTime) }))
+    .map(r => ({ r, at: scheduledMillis(r.checkIn, bookedCheckInTime(r)) }))
     .filter(({ at }) => at !== null
       && nowMs >= at - CHECKIN_REMINDER_LEAD_MINUTES * 60000
       && nowMs <= at + CHECKIN_REMINDER_KEEP_MINUTES * 60000)

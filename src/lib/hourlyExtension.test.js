@@ -24,7 +24,9 @@ test('calculates 10% of the booked room rate for each hour', () => {
   expect(getHourlyExtensionFee(stay, 3)).toBe(900);
   expect(getHourlyExtensionFee({ ...stay, baseRate: 0, totalAmount: 6000 }, 2)).toBeNull();
   expect(getHourlyExtensionFee({ ...stay, baseRate: 0, totalAmount: 0 }, 1)).toBeNull();
-  expect(getHourlyExtensionFee(stay, 7)).toBeNull();
+  // Up to 24 hours (no limit when the room is free; this only stops typos).
+  expect(getHourlyExtensionFee(stay, 10)).toBe(3000);
+  expect(getHourlyExtensionFee(stay, 25)).toBeNull();
 });
 
 test('server charges the required fee and extends from the scheduled time even if it is in the past', async () => {
@@ -70,4 +72,29 @@ test('rejects extension when a rate cannot be calculated', async () => {
   await handler({ method: 'POST', body: { action: 'extend-checkout', reservationId: 'one', hours: 1 } }, response);
   expect(response.status).toHaveBeenCalledWith(409);
   expect(update).not.toHaveBeenCalled();
+});
+
+test('extends only while nobody else has the room booked next', async () => {
+  const ref = { id: 'one' };
+  const roomStay = { ...stay, roomId: 'r101', roomNumber: '101' };
+  const next = { status: 'confirmed', roomId: 'r101', roomNumber: '101', guestName: 'Next Guest', checkIn: '2026-11-12', checkOut: '2026-11-13', checkInTime: '3:00 PM', expiresAt: null };
+  const query = {};
+  adminDb.collection.mockReturnValue({ doc: () => ref, where: () => query });
+  const run = hours => {
+    const update = jest.fn();
+    adminDb.runTransaction.mockImplementation(fn => fn({
+      get: async target => (target === ref ? { exists: true, data: () => roomStay } : { docs: [{ id: 'two', data: () => next }] }),
+      update,
+    }));
+    const response = res();
+    return handler({ method: 'POST', body: { action: 'extend-checkout', reservationId: 'one', hours } }, response).then(() => ({ response, update }));
+  };
+  // 12:00 noon + 2 h = 2:00 PM, before the next guest at 3:00 PM.
+  const ok = await run(2);
+  expect(ok.response.status).toHaveBeenCalledWith(200);
+  // 12:00 noon + 4 h = 4:00 PM: the room is booked from 3:00 PM.
+  const blocked = await run(4);
+  expect(blocked.response.status).toHaveBeenCalledWith(409);
+  expect(blocked.response.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Room 101 is booked from') }));
+  expect(blocked.update).not.toHaveBeenCalled();
 });

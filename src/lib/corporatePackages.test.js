@@ -70,7 +70,7 @@ describe('corporate package matrix', () => {
 
   test('provides the specified tour and overnight time presets', () => {
     expect(CORPORATE_TOUR_TIME_SLOTS.day).toMatchObject({ checkIn: '08:00', checkOut: '17:00' });
-    expect(CORPORATE_TOUR_TIME_SLOTS.night).toMatchObject({ checkIn: '17:00', checkOut: '00:00' });
+    expect(CORPORATE_TOUR_TIME_SLOTS.night).toMatchObject({ checkIn: '17:00', checkOut: '22:00' });
     expect(CORPORATE_OVERNIGHT_TIME_SLOTS.map(({ checkIn, checkOut }) => [checkIn, checkOut])).toEqual([
       ['11:00', '08:00'],
       ['15:00', '12:00'],

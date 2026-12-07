@@ -55,6 +55,9 @@ import { arrivedGuestCount, bookedGuestCount, normalizeArrivedGuests } from '../
 import { syncCorporateRoomBlocks } from '../lib/corporateRooms';
 import { staffStamp } from '../src/lib/staffLabel';
 import { runOnce } from '../lib/offlineRequests';
+import { scheduledMillis } from '../src/lib/stayTimes';
+import { bookedCheckInTime } from '../src/lib/bookedTimes';
+import { holdsRoom } from '../src/lib/unpaidBookings';
 
 // Room status to set after a reservation changes (unchanged from the old
 // browser-side behaviour).
@@ -241,6 +244,40 @@ function flagOverstay({ transaction, reservationRef, reservation, staff, note })
   return { flagged: true, overstayLabel: formatDuration(overstay.ms) };
 }
 
+// The rooms a booking holds: its own room, or a group's assigned rooms.
+function roomsOf(reservation) {
+  if (reservation?.type === 'corporate') {
+    return (Array.isArray(reservation.assignedRooms) ? reservation.assignedRooms : [])
+      .map(item => ({ roomId: item.roomId || '', roomNumber: item.roomNumber || item.room?.roomNumber || '' }))
+      .filter(room => room.roomId || room.roomNumber);
+  }
+  return reservation?.roomId || reservation?.roomNumber ? [{ roomId: reservation.roomId || '', roomNumber: reservation.roomNumber || '' }] : [];
+}
+
+// Guests can stay longer as long as nobody else has the room booked in the
+// extra time. Returns a message naming the next booking, or ''. Reads only,
+// so it runs before any writes in the transaction.
+async function nextBookingConflict(transaction, { id, reservation, from, until }) {
+  for (const room of roomsOf(reservation)) {
+    const [byId, byNumber] = await Promise.all([
+      room.roomId ? transaction.get(adminDb.collection('reservations').where('roomId', '==', room.roomId)) : Promise.resolve({ docs: [] }),
+      room.roomNumber ? transaction.get(adminDb.collection('reservations').where('roomNumber', '==', room.roomNumber)) : Promise.resolve({ docs: [] }),
+    ]);
+    for (const doc of [...byId.docs, ...byNumber.docs]) {
+      const other = doc.data();
+      if (doc.id === id || other.corporateId === id || other.groupId === id) continue;
+      if (other.status === 'checked-in' || !holdsRoom(other)) continue;
+      if (room.roomId && other.roomId && other.roomId !== room.roomId) continue;
+      const start = scheduledMillis(other.checkIn, bookedCheckInTime(other))
+        ?? scheduledMillis(other.checkIn, '12:00 AM');
+      if (start === null || start < from || start >= until) continue;
+      const when = new Date(start).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
+      return `Room ${room.roomNumber || other.roomNumber || ''} is booked from ${when} (${other.guestName || 'another guest'}). The guest must check out on time, or move to a free room.`.replace('Room  is', 'The room is');
+    }
+  }
+  return '';
+}
+
 function extendCheckout({ transaction, reservationRef, reservation, staff, hours, note }) {
   if (reservation.status !== 'checked-in') throw new StatusError(409, 'Only a checked-in guest can extend their stay.');
   const extraHours = Number(hours);
@@ -380,6 +417,15 @@ export default async function handler(req, res) {
           const group = await transaction.get(adminDb.collection('reservations').where('groupId', '==', reservation.groupId));
           members = group.docs.filter(doc => doc.data().status === 'checked-in')
             .map(doc => ({ ref: doc.ref, data: doc.data() }));
+        }
+        const extraHours = Number(req.body?.hours);
+        if (Number.isInteger(extraHours) && extraHours > 0) {
+          for (const member of members) {
+            const from = getScheduledCheckOutMs(member.data);
+            if (from === null) continue;
+            const conflict = await nextBookingConflict(transaction, { id: member.ref.id, reservation: member.data, from, until: from + extraHours * 3600000 });
+            if (conflict) throw new StatusError(409, conflict);
+          }
         }
         const extensions = members.map(member => extendCheckout({
           transaction, reservationRef: member.ref, reservation: member.data, staff,

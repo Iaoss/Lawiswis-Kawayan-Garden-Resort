@@ -1,4 +1,5 @@
 import PillTabs, { FolderPanel } from '../components/PillTabs';
+import { bookedCheckInTime, bookedCheckOutTime } from '../../lib/bookedTimes';
 import StayLongerPanel from '../components/StayLongerPanel';
 import BookingCalendar from '../../components/ui/visualize-booking';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -213,7 +214,6 @@ const ROW_CSS = `
   .lk-res-row .lk-res-actions { grid-column: 1 / -1; }
 }
 `;
-const isFlexibleTime = value => /^flexible/i.test(String(value || ''));
 
 // The page is split into tabs so each job has its own screen.
 const RESERVATION_TABS = [
@@ -408,14 +408,13 @@ function ReservationBoard({
     const roomsOnCard = r.groupRooms || [r];
     const unpaid = roomsOnCard.some(owes);
     const roomNames = roomsOnCard.map(x => x.roomNumber || '—');
-    const flexible = isFlexibleTime(r.checkInTime) && isFlexibleTime(r.checkOutTime);
     return (
       <div key={r.id} role="button" tabIndex={0} onClick={() => onSelect(r.id)} className="lk-res-row"
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(r.id); } }}
         style={{ background: t.CARD, border: `1px solid ${t.BORDER}`, borderRadius: 14, padding: '14px 16px', cursor: 'pointer' }}>
         <div className="lk-res-time">
-          <div style={{ fontSize: 12, fontWeight: 700, color: t.TEXT }}>{flexible ? 'Flexible check-in' : r.checkInTime || '2:00 PM'}</div>
-          <div style={{ fontSize: 11, color: t.MUTED, marginTop: 2 }}>{flexible ? 'Flexible check-out' : r.checkOutTime || '12:00 PM'}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: t.TEXT }}>{bookedCheckInTime(r) || '2:00 PM'}</div>
+          <div style={{ fontSize: 11, color: t.MUTED, marginTop: 2 }}>{bookedCheckOutTime(r) || '12:00 PM'}</div>
         </div>
         <div style={{ width: 3, alignSelf: 'stretch', minHeight: 44, borderRadius: 3, background: color }} />
         <div>
@@ -1635,17 +1634,24 @@ export default function Reservations() {
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 600, color: MUTED, marginBottom: '6px' }}>Extra time</div>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {Array.from({ length: MAX_LATE_CHECKOUT_HOURS }, (_, i) => i + 1).map(h => (
+                  {[1, 2, 3, 4, 6, 8].map(h => (
                     <button key={h} type="button" onClick={() => setExtendDialog(d => ({ ...d, hours: h }))}
                       style={{ ...inp, padding: '7px 12px', fontWeight: 600, background: Number(extendDialog.hours) === h ? ACCENT : CARD2, color: Number(extendDialog.hours) === h ? ACCENT_TEXT : TEXT }}>
                       {h} hr{h === 1 ? '' : 's'}
                     </button>
                   ))}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: MUTED }}>
+                    Other
+                    <input type="number" min={1} max={MAX_LATE_CHECKOUT_HOURS} step={1} aria-label="Extra hours" value={extendDialog.hours}
+                      onChange={e => setExtendDialog(d => ({ ...d, hours: Math.min(MAX_LATE_CHECKOUT_HOURS, Math.max(1, Math.floor(Number(e.target.value) || 1))) }))}
+                      style={{ ...inp, width: 70, padding: '7px 8px' }} /> hrs
+                  </label>
                 </div>
+                <div style={{ fontSize: '11px', color: MUTED, marginTop: 6 }}>No limit as long as nobody has the room booked next; the system checks this when you save.</div>
               </div>
               <div style={{ fontSize: '12px', color: TEXT }}>
                 <strong>Required extension fee: {totalFee === null ? 'Unavailable' : money(totalFee)}</strong>
-                <div style={{ color: MUTED }}>10% of each room’s booked rate per hour. {until !== null && `New check-out: ${formatStayDateTime(until)}.`} {extensionRooms.length > 1 && 'Each room is extended from its own scheduled check-out.'}</div>
+                <div style={{ color: MUTED }}>10% of the booked rate per hour (for a group, its package price per night). {until !== null && `New check-out: ${formatStayDateTime(until)}.`} {extensionRooms.length > 1 && 'Each room is extended from its own scheduled check-out.'}</div>
                 {totalFee === null && <div role="alert" style={{ color: '#dc2626' }}>A booked rate is missing or the calculated fee is invalid. Check the reservation before extending.</div>}
               </div>
               <label style={{ display: 'grid', gap: '5px', fontSize: '11px', fontWeight: 600, color: MUTED }}>

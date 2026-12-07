@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { bookedCheckInTime, bookedCheckOutTime } from '../../lib/bookedTimes';
 import { Columns3, Grid } from 'lucide-react';
 
 // Month calendar of bookings (based on the "visualize booking" calendar).
@@ -171,7 +172,7 @@ export default function BookingCalendar({ days, bookingsOn, month, todayKey, t, 
                         <span className="mb-1 flex items-center justify-between gap-2 text-xs" style={{ color: t.MUTED }}>
                           <span>{longDay(date)}</span>
                           <span>
-                            {r.checkIn === iso(date) ? `Arrives${r.checkInTime ? ` ${r.checkInTime}` : ''}` : r.checkOut === iso(date) ? `Leaves${r.checkOutTime ? ` ${r.checkOutTime}` : ''}` : 'Staying'}
+                            {r.checkIn === iso(date) ? `Arrives${bookedCheckInTime(r) ? ` ${bookedCheckInTime(r)}` : ''}` : r.checkOut === iso(date) ? `Leaves${bookedCheckOutTime(r) ? ` ${bookedCheckOutTime(r)}` : ''}` : 'Staying'}
                           </span>
                         </span>
                         <span className="block text-base font-semibold" style={{ textDecoration: r.status === 'cancelled' ? 'line-through' : 'none' }}>

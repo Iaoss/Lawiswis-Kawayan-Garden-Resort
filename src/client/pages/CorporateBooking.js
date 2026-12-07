@@ -571,7 +571,6 @@ export default function CorporateBooking() {
                 <label style={{ ...labelStyle, marginTop: '18px' }}>Check-in / check-out time
                 <select value={form.scheduleOption} onChange={selectOvernightTimeChoice} style={inputStyle}>
                   {CORPORATE_OVERNIGHT_TIME_SLOTS.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-                  <option value="custom">Custom Time</option>
                 </select>
                 </label>
                 {customSchedule && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginTop: '14px' }}>
@@ -591,7 +590,7 @@ export default function CorporateBooking() {
             <p style={{ margin: '8px 0 0', color: '#626355', font: `12px/1.6 ${SANS}` }}>
               {customSchedule
                 ? `Custom schedule is subject to resort availability confirmation. ${scheduleDurationHours === null ? '' : `${formatHours(scheduleDurationHours)} hours total${roomExtensionHours > 0 ? ` · ${formatHours(roomExtensionHours)} extra hours` : ''}.`}`
-                : 'The selected time block is subject to resort availability confirmation.'}
+                : 'The selected time block is subject to resort availability confirmation. Need to arrive earlier or leave later? Contact the resort first; extra hours are 10% of your package rate per hour.'}
             </p>
             <p style={{ margin: '14px 0 0', padding: '10px 12px', background: CREAM, color: '#626355', font: `12px/1.6 ${SANS}` }}>
               {`Overnight group stays can be 1 to ${MAX_CORPORATE_STAY_NIGHTS} nights. Group and corporate bookings must be made at least ${GROUP_ADVANCE_DAYS} days before check-in, so the resort can inspect and prepare the areas. The earliest date you can choose is ${formatLongDate(earliestDate)}.`}
