@@ -61,7 +61,8 @@ import { runOnce } from '../lib/offlineRequests';
 import { checkResortCapacity } from '../lib/resortCapacity';
 import { roomHasStairs } from '../src/lib/roomAccess';
 import { bookingWindow } from '../src/lib/bookingWindow';
-import { getCorporateRoomExtensionFee } from '../src/lib/corporatePackages';
+import { CORPORATE_OVERNIGHT_TIME_SLOTS, getCorporateNights, getCorporateRoomExtensionFee, getCorporateStayDurationError } from '../src/lib/corporatePackages';
+import { formatClock24 } from '../src/lib/bookedTimes';
 
 // The resort has no card terminal: guests pay at the counter by cash or QR
 // (GCash / QR Ph). 'card' stays accepted only for older bookings.
@@ -191,10 +192,51 @@ async function recordPayment({ staff, reservationId, amount, method, officialRec
   return { ...result, paymentId: paymentRef.id, receipt, receiptError };
 }
 
+// The new dates and times when a group stays longer: a day tour that stays
+// overnight, or an overnight group adding nights. `stayChange` is
+// { checkOut: 'YYYY-MM-DD', scheduleOption: 'morning' | 'afternoon' | 'evening' }
+// (the time block may be left out when the group already stays overnight).
+// Returns the fields to save on the group booking.
+function groupStayChange(reservation, stayChange) {
+  const checkIn = String(reservation.checkIn || '').slice(0, 10);
+  const currentOut = String(reservation.checkOut || reservation.checkIn || '').slice(0, 10);
+  const checkOut = String(stayChange?.checkOut || '').slice(0, 10);
+  const wasTour = reservation.roomBookingType === 'daytour';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkOut) || checkOut <= checkIn || (!wasTour && checkOut <= currentOut)) {
+    throw new BillingError(400, wasTour ? 'Choose a check-out date after the tour date.' : 'Choose a check-out date after the current one.');
+  }
+  const lengthError = getCorporateStayDurationError(checkIn, checkOut);
+  if (lengthError) throw new BillingError(400, lengthError);
+  const slot = CORPORATE_OVERNIGHT_TIME_SLOTS.find(item => item.id === stayChange.scheduleOption);
+  if (wasTour && !slot) throw new BillingError(400, 'Choose the check-out time.');
+  const nights = getCorporateNights('overnight', checkIn, checkOut);
+  const guests = Number(reservation.totalGuests || 0);
+  return {
+    checkOut,
+    nights,
+    roomBookingType: 'overnight',
+    tourPeriod: '',
+    ...(slot ? {
+      scheduleOption: slot.id,
+      checkOutTime: formatClock24(slot.checkOut),
+      preferredCheckOutTime: slot.checkOut,
+      roomExtensionHours: 0,
+    } : {}),
+    // The package fee is flat; only the per-guest-per-night figure changes.
+    ...(guests > 0 && Number(reservation.packageBundleFee) > 0
+      ? { packagePerDiemRate: Number(reservation.packageBundleFee) / (guests * nights) }
+      : {}),
+    lateCheckoutUntil: null,
+    stayChangedAt: new Date().toISOString(),
+  };
+}
+
 // Rooms for a corporate / group booking. Staff pick the rooms; each gets a
 // 0-peso room block on the group's dates so no one else can book it.
-// Sending the full list replaces the previous one.
-async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree }) {
+// Sending the full list replaces the previous one. Rooms are optional and
+// may be for only part of the group. With `stayChange` the group also stays
+// longer (see groupStayChange) and every room is charged for the new stay.
+export async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree, stayChange, preview = false }) {
   if (!Array.isArray(roomIds) || roomIds.length > MAX_ROOMS_PER_BOOKING || roomIds.some(id => typeof id !== 'string' || !id)) {
     throw new BillingError(400, `A group can have up to ${MAX_ROOMS_PER_BOOKING} rooms.`);
   }
@@ -206,8 +248,12 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
     const { ref, reservation } = await getReservation(transaction, reservationId);
     if (reservation.type !== 'corporate') throw new BillingError(409, 'Rooms can only be assigned to a corporate or group booking.');
     if (!['pending', 'confirmed', 'checked-in'].includes(reservation.status)) throw new BillingError(409, 'This booking is no longer active.');
-    const checkIn = String(reservation.checkIn || '').slice(0, 10);
-    const checkOut = String(reservation.checkOut || reservation.checkIn || '').slice(0, 10);
+    const stayUpdates = stayChange ? groupStayChange(reservation, stayChange) : {};
+    // The booking as it will be after this change (same as now without stayChange).
+    const stay = { ...reservation, ...stayUpdates };
+    if (stayChange && !wanted.length) throw new BillingError(400, 'Choose at least one room for the night.');
+    const checkIn = String(stay.checkIn || '').slice(0, 10);
+    const checkOut = String(stay.checkOut || stay.checkIn || '').slice(0, 10);
     const current = Array.isArray(reservation.assignedRooms) ? reservation.assignedRooms : [];
     const keep = current.filter(item => wanted.includes(item.roomId));
     const remove = current.filter(item => !wanted.includes(item.roomId));
@@ -223,6 +269,12 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
       if (!roomSnap.exists) throw new BillingError(404, 'One of the rooms could not be found.');
       const room = roomSnap.data();
       const alreadyAssigned = current.some(item => item.roomId === roomId);
+      if (alreadyAssigned && stayChange) {
+        const block = current.find(item => item.roomId === roomId);
+        if (await roomIsTaken(transaction, { roomId, roomNumber: room.roomNumber, checkIn, checkOut, ignoreId: block?.blockId || '' })) {
+          throw new BillingError(409, `Room ${room.roomNumber} is already booked for the new dates.`);
+        }
+      }
       if (!alreadyAssigned) {
         if (blockedRoomStatus(room.status, checkIn, manilaDateKey())) {
           throw new BillingError(409, `Room ${room.roomNumber} isn’t available right now.`);
@@ -237,25 +289,22 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
         throw new BillingError(400, 'Rooms with stairs can’t be selected when a guest needs step-free access.');
       }
     }
-    const selectedRoomCapacity = selected
-      .reduce((sum, { room }) => sum + (Number(getRoomMaximumGuests(room)) || 0), 0);
-    if (selected.length && selectedRoomCapacity < Number(reservation.totalGuests || reservation.adults || 0)) {
-      throw new BillingError(400, 'The selected rooms need enough combined capacity for everyone.');
-    }
+    // Rooms can be for only part of the group (e.g. a few guests stay the
+    // night): staff decide, so there is no capacity rule here.
 
     const seasonPeriods = selected.length ? await readSeasonPeriods() : [];
     const roomChargeItems = selected.map(({ roomId, room }) => {
-      const roomBookingType = reservation.roomBookingType === 'daytour' ? 'daytour' : 'overnight';
+      const roomBookingType = stay.roomBookingType === 'daytour' ? 'daytour' : 'overnight';
       const amount = priceBookingDetails(room, {
         bookingType: roomBookingType,
-        tourPeriod: roomBookingType === 'daytour' ? reservation.tourPeriod || 'day' : '',
+        tourPeriod: roomBookingType === 'daytour' ? stay.tourPeriod || 'day' : '',
         checkIn,
         checkOut,
-        nights: Number(reservation.nights) || 1,
+        nights: Number(stay.nights) || 1,
         adults: 1,
         children: 0,
-        checkInTime: reservation.checkInTime || '',
-        checkOutTime: reservation.checkOutTime || '',
+        checkInTime: stay.checkInTime || '',
+        checkOutTime: stay.checkOutTime || '',
       }, { seasonPeriods }).subtotalAmount;
       return {
         id: `corporate-room-${roomId}`,
@@ -267,15 +316,22 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
       };
     });
     const baseRoomTotal = roomChargeItems.reduce((sum, item) => sum + item.amount, 0);
-    const roomExtensionFee = getCorporateRoomExtensionFee(baseRoomTotal, Number(reservation.roomExtensionHours || 0));
+    const roomExtensionFee = getCorporateRoomExtensionFee(baseRoomTotal, Number(stay.roomExtensionHours || 0));
     const extensionItems = roomExtensionFee > 0 ? [{
       id: 'corporate-room-time-extension',
       kind: 'corporate-time-extension',
-      description: `Custom schedule extension · ${reservation.roomExtensionHours} extra hours at 10% per hour`,
+      description: `Custom schedule extension · ${stay.roomExtensionHours} extra hours at 10% per hour`,
       amount: roomExtensionFee,
       addedAt: new Date().toISOString(),
     }] : [];
     const previousItems = Array.isArray(reservation.extraChargeItems) ? reservation.extraChargeItems : [];
+    if (preview) {
+      const previousRooms = previousItems
+        .filter(item => ['corporate-room', 'corporate-extra-room', 'corporate-time-extension'].includes(item.kind))
+        .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const roomsTotal = money(baseRoomTotal + roomExtensionFee);
+      return { preview: true, roomChargeItems, roomExtensionFee, roomsTotal, difference: money(roomsTotal - previousRooms), checkOut, nights: Number(stay.nights) || 1, checkOutTime: stay.checkOutTime || '' };
+    }
     const isCorporateRoomCharge = item => ['corporate-room', 'corporate-extra-room', 'corporate-time-extension'].includes(item.kind);
     const otherItems = previousItems.filter(item => !isCorporateRoomCharge(item));
     const previousRoomCharges = previousItems
@@ -298,10 +354,10 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
         companyName: reservation.companyName || '',
         checkIn,
         checkOut,
-        checkInTime: reservation.checkInTime || '',
-        checkOutTime: reservation.checkOutTime || '',
+        checkInTime: stay.checkInTime || '',
+        checkOutTime: stay.checkOutTime || '',
         bookingType: 'corporate',
-        roomBookingType: reservation.roomBookingType || 'overnight',
+        roomBookingType: stay.roomBookingType || 'overnight',
         status: reservation.status,
         totalAmount: 0,
         amountPaid: 0,
@@ -320,7 +376,18 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
         maxGuests: getRoomMaximumGuests(room) || null, blockId: blockRef.id,
       })),
     ].map(item => ({ ...item, roomRateCharged: true, isExtra: false }));
+    // Rooms the group keeps move to the new dates with it.
+    if (stayChange) {
+      keep.forEach(item => {
+        if (item.blockId) {
+          transaction.update(adminDb.collection('reservations').doc(item.blockId), {
+            checkOut, checkOutTime: stay.checkOutTime || '', roomBookingType: 'overnight',
+          });
+        }
+      });
+    }
     transaction.update(ref, {
+      ...stayUpdates,
       assignedRooms,
       assignedRoomCount: assignedRooms.length,
       roomsAssignedBy: staff.name || staff.email || staff.uid,
@@ -330,7 +397,7 @@ async function assignCorporateRooms({ staff, reservationId, roomIds, stepFree })
       extraChargeItems: [...otherItems, ...roomChargeItems, ...extensionItems],
       paymentStatus: paymentStatusFor(total, Number(reservation.amountPaid || 0)),
     });
-    return { assignedRooms, added: added.length, removed: remove.length, extraCharges, roomChargeItems, roomExtensionFee, companyName: groupName };
+    return { assignedRooms, added: added.length, removed: remove.length, extraCharges, roomChargeItems, roomExtensionFee, companyName: groupName, ...(stayChange ? { stayChanged: true, checkOut, nights: Number(stay.nights) || 1, checkOutTime: stay.checkOutTime || '' } : {}) };
   });
 }
 

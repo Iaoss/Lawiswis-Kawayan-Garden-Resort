@@ -750,6 +750,7 @@ export default function Reservations() {
   const [editTarget, setEditTarget] = useState(null); // reservation being edited
   const [moveRooms, setMoveRooms] = useState({}); // change request id -> other room to approve in
   const [assignTarget, setAssignTarget] = useState(null); // corporate booking getting rooms
+  const [assignStayLonger, setAssignStayLonger] = useState(false); // …and staying longer
   const [cancelReason, setCancelReason] = useState('');
   const [cancelBusy, setCancelBusy] = useState(false);
   const [decisionBusy, setDecisionBusy] = useState('');
@@ -1489,11 +1490,15 @@ export default function Reservations() {
         {assignTarget && (
           <AssignRoomsDialog
             reservation={assignTarget}
+            stayLonger={assignStayLonger}
             colors={{ CARD, CARD2, BORDER: BORDER2, TEXT, MUTED, ACCENT, ACCENT_TEXT }}
-            onClose={() => setAssignTarget(null)}
+            onClose={() => { setAssignTarget(null); setAssignStayLonger(false); }}
             onSaved={result => {
               setAssignTarget(null);
-              setToast({ type: 'success', text: result.assignedRooms.length
+              setAssignStayLonger(false);
+              setToast({ type: 'success', text: result.stayChanged
+                ? `${result.companyName} now stays until ${result.checkOut}${result.checkOutTime ? ` ${result.checkOutTime}` : ''} in Room${result.assignedRooms.length === 1 ? '' : 's'} ${result.assignedRooms.map(item => item.roomNumber).join(', ')}. Collect the room charges in Billing.`
+                : result.assignedRooms.length
                 ? `Rooms for ${result.companyName}: ${result.assignedRooms.map(item => item.roomNumber).join(', ')}.`
                 : `No rooms assigned to ${result.companyName}.` });
             }}
@@ -1609,9 +1614,22 @@ export default function Reservations() {
                 value={extendDialog.mode || 'hours'} onChange={mode => setExtendDialog(d => ({ ...d, mode }))}
                 items={[
                   { id: 'hours', label: 'A few more hours', icon: 'ti-clock-plus' },
-                  { id: 'longer', label: extendDialog.reservation.bookingType === 'daytour' ? 'Stay overnight' : 'Add nights', icon: 'ti-moon' },
+                  { id: 'longer', label: (extendDialog.reservation.type === 'corporate' ? extendDialog.reservation.roomBookingType : extendDialog.reservation.bookingType) === 'daytour' ? 'Stay overnight' : 'Add nights', icon: 'ti-moon' },
                 ]} />
-              {extendDialog.mode === 'longer' ? (
+              {extendDialog.mode === 'longer' && extendDialog.reservation.type === 'corporate' ? (
+                <>
+                  <div style={{ fontSize: '12px', color: MUTED }}>
+                    A group needs rooms to stay {extendDialog.reservation.roomBookingType === 'daytour' ? 'overnight' : 'longer'}. Next, choose the new check-out and the rooms for the guests who are staying (not necessarily everyone). The package fee stays the same; only the rooms are charged.
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                    <button type="button" onClick={() => setExtendDialog(null)} style={{ ...inp, fontWeight: 600 }}>Cancel</button>
+                    <button type="button" onClick={() => { const target = extendDialog.reservation; setExtendDialog(null); setAssignStayLonger(true); setAssignTarget(target); }}
+                      style={{ background: ACCENT, color: ACCENT_TEXT, border: 'none', borderRadius: '10px', padding: '9px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                      Choose rooms and check-out
+                    </button>
+                  </div>
+                </>
+              ) : extendDialog.mode === 'longer' ? (
                 <>
                   {extensionRooms.length > 1 && (
                     <div style={{ fontSize: '12px', color: '#b45309' }}>This changes Room {extendDialog.reservation.roomNumber || ''} only. Extend the other rooms from their own bookings.</div>

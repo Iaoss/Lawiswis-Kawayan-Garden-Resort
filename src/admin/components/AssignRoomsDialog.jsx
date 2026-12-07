@@ -1,20 +1,39 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { staffApi } from '../lib/staffApi';
 import { getRoomDisplayRates, getRoomMaximumGuests } from '../../lib/bookingPricing';
-import { CORPORATE_FEATURE_ROWS, isCorporateFeatureIncluded } from '../../lib/corporatePackages';
+import { CORPORATE_FEATURE_ROWS, CORPORATE_OVERNIGHT_TIME_SLOTS, getCorporateNights, isCorporateFeatureIncluded } from '../../lib/corporatePackages';
+import { formatClock24 } from '../../lib/bookedTimes';
+import { money } from '../lib/money';
 import { getCollectionSnapshot } from '../lib/liveCollection';
 import { roomHasStairs } from '../../lib/roomAccess';
 
+const addDays = (key, days) => {
+  const date = new Date(`${key}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
 // Picks rooms for a corporate / group booking. Shows the package inclusions,
 // the rooms free on the group's dates and how many guests they hold.
-// "Suggest rooms" picks the fewest free rooms that fit everyone.
-export default function AssignRoomsDialog({ reservation, colors, onClose, onSaved }) {
+// "Suggest rooms" picks the fewest free rooms that fit everyone. Rooms are
+// optional and can be for only part of the group.
+// With stayLonger, the group also stays longer: a day tour becomes an
+// overnight stay, or an overnight group adds nights. Staff pick the new
+// check-out and the rooms for the night; the package fee stays the same and
+// the rooms are charged for the new stay.
+export default function AssignRoomsDialog({ reservation, colors, onClose, onSaved, stayLonger = false }) {
   const { CARD, CARD2, BORDER, TEXT, MUTED, ACCENT = '#9cb56f', ACCENT_TEXT = '#0a1a0a' } = colors;
   const guests = Number(reservation.totalGuests || reservation.adults || 0);
   const checkIn = String(reservation.checkIn || '').slice(0, 10);
-  const checkOut = String(reservation.checkOut || reservation.checkIn || '').slice(0, 10);
-  const nights = Number(reservation.nights) || 1;
-  const roomRateKind = reservation.roomBookingType === 'daytour' ? 'daytour' : 'overnight';
+  const wasTour = reservation.roomBookingType === 'daytour';
+  const currentOut = String(reservation.checkOut || reservation.checkIn || '').slice(0, 10);
+  const minOut = wasTour ? addDays(checkIn, 1) : addDays(currentOut, 1);
+  const [newOut, setNewOut] = useState(minOut);
+  const [slotId, setSlotId] = useState(wasTour ? 'morning' : '');
+  const checkOut = stayLonger ? newOut : currentOut;
+  const nights = stayLonger ? getCorporateNights('overnight', checkIn, newOut) || 1 : Number(reservation.nights) || 1;
+  const roomRateKind = !stayLonger && wasTour ? 'daytour' : 'overnight';
+  const [quote, setQuote] = useState(null);
   const assigned = useMemo(() => (Array.isArray(reservation.assignedRooms) ? reservation.assignedRooms : []), [reservation.assignedRooms]);
   const [rooms, setRooms] = useState([]);
   const [freeIds, setFreeIds] = useState(null);
@@ -62,6 +81,24 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
     current.includes(id) ? current.filter(x => x !== id) : [...current, id]
   ));
 
+  const stayChange = stayLonger ? { checkOut: newOut, ...(slotId ? { scheduleOption: slotId } : {}) } : undefined;
+  const datesOk = !stayLonger || (newOut >= minOut && (!wasTour || slotId));
+  // Price of the rooms for the new stay (stay longer only).
+  useEffect(() => {
+    if (!stayLonger) return undefined;
+    setQuote(null);
+    if (!datesOk || !picked.length) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      staffApi('staff-billing', { action: 'assign-corporate-rooms', reservationId: reservation.id, roomIds: picked, stepFree, stayChange, preview: true })
+        .then(result => { if (active) { setQuote(result); setError(''); } })
+        .catch(err => { if (active) setError(err.message || 'The room price could not be worked out.'); });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+    // stayChange is rebuilt from newOut / slotId each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stayLonger, datesOk, picked, newOut, slotId, reservation.id, stepFree]);
+
   const save = async () => {
     setBusy(true);
     setError('');
@@ -71,6 +108,7 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
         reservationId: reservation.id,
         roomIds: picked,
         stepFree,
+        ...(stayChange ? { stayChange } : {}),
       });
       onSaved?.(result);
     } catch (saveError) {
@@ -86,10 +124,31 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.55)', zIndex: 1100, display: 'grid', placeItems: 'center', padding: 16 }}>
       <section role="dialog" aria-modal="true" aria-label="Assign rooms"
         style={{ background: CARD, color: TEXT, width: '100%', maxWidth: 640, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', borderRadius: 16, padding: 20, border: `1px solid ${BORDER}` }}>
-        <div style={{ fontSize: 16, fontWeight: 700 }}>Assign rooms · {reservation.companyName || reservation.guestName}</div>
+        <div style={{ fontSize: 16, fontWeight: 700 }}>{stayLonger ? (wasTour ? 'Stay overnight' : 'Add nights') : 'Assign rooms'} · {reservation.companyName || reservation.guestName}</div>
         <div style={{ fontSize: 12, color: MUTED, margin: '2px 0 12px' }}>
           {reservation.packageName} · {guests} guests · {checkIn}{checkOut !== checkIn ? ` → ${checkOut}` : ''}
         </div>
+
+        {stayLonger && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, background: CARD2, borderRadius: 10, padding: 12, marginBottom: 12 }}>
+            <label style={{ display: 'grid', gap: 4, fontSize: 11, fontWeight: 600, color: MUTED }}>
+              New check-out date
+              <input type="date" value={newOut} min={minOut} onChange={e => setNewOut(e.target.value)}
+                style={{ border: `1px solid ${BORDER}`, background: CARD, color: TEXT, borderRadius: 8, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit' }} />
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 11, fontWeight: 600, color: MUTED }}>
+              Check-out time
+              <select value={slotId} onChange={e => setSlotId(e.target.value)}
+                style={{ border: `1px solid ${BORDER}`, background: CARD, color: TEXT, borderRadius: 8, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit' }}>
+                {!wasTour && <option value="">Keep {reservation.checkOutTime || 'the current time'}</option>}
+                {CORPORATE_OVERNIGHT_TIME_SLOTS.map(slot => <option key={slot.id} value={slot.id}>{formatClock24(slot.checkOut)} ({slot.label})</option>)}
+              </select>
+            </label>
+            <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: MUTED }}>
+              The package fee stays the same. Only the rooms below are charged, at their overnight rate for {nights} night{nights === 1 ? '' : 's'}. Choose rooms for the guests who are staying; it doesn’t have to be everyone.
+            </div>
+          </div>
+        )}
 
         <div style={{ background: CARD2, borderRadius: 10, padding: 12, fontSize: 12, marginBottom: 12 }}>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>Included in this package</div>
@@ -103,7 +162,8 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: !picked.length ? MUTED : capacity >= guests ? '#16a34a' : TEXT }}>
-            {picked.length ? `${picked.length} room${picked.length === 1 ? '' : 's'} · capacity for ${capacity} of ${guests} guests` : 'No rooms selected · no room charge'}
+            {picked.length ? `${picked.length} room${picked.length === 1 ? '' : 's'} · beds for ${capacity} of ${guests} guests` : 'No rooms selected · no room charge'}
+            {picked.length > 0 && capacity < guests && <div style={{ fontSize: 11, fontWeight: 400, color: MUTED }}>Fine if only part of the group needs rooms.</div>}
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" onClick={suggest} disabled={!choices.length} style={btn}>Suggest rooms</button>
@@ -138,13 +198,25 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
           </div>
         )}
 
+        {stayLonger && picked.length > 0 && datesOk && (
+          <div style={{ fontSize: 12, marginTop: 12, background: CARD2, borderRadius: 10, padding: 12 }}>
+            {quote
+              ? <><strong>Rooms for the new stay: {money(quote.roomsTotal)}</strong>{quote.difference > 0 ? ` (+${money(quote.difference)} to collect)` : ''}<div style={{ color: MUTED }}>Check-out {quote.checkOut}{quote.checkOutTime ? `, ${quote.checkOutTime}` : ''} · package fee unchanged.</div></>
+              : !error && <span style={{ color: MUTED }}>Working out the room price…</span>}
+          </div>
+        )}
         {error && <div role="alert" style={{ color: '#dc2626', fontSize: 12, marginTop: 10 }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button type="button" onClick={onClose} style={btn}>Cancel</button>
-          <button type="button" onClick={save} disabled={busy || (picked.length > 0 && capacity < guests)}
-            style={{ ...btn, background: ACCENT, color: ACCENT_TEXT, border: 0, fontWeight: 700, opacity: busy || (picked.length > 0 && capacity < guests) ? 0.6 : 1 }}>
-            {busy ? 'Saving…' : 'Save rooms'}
-          </button>
+          {(() => {
+            const blocked = busy || (stayLonger && (!datesOk || !picked.length || !quote));
+            return (
+              <button type="button" onClick={save} disabled={blocked}
+                style={{ ...btn, background: ACCENT, color: ACCENT_TEXT, border: 0, fontWeight: 700, opacity: blocked ? 0.6 : 1 }}>
+                {busy ? 'Saving…' : stayLonger ? (wasTour ? 'Stay overnight' : 'Add nights') : 'Save rooms'}
+              </button>
+            );
+          })()}
         </div>
       </section>
     </div>
