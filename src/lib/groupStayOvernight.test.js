@@ -54,11 +54,11 @@ beforeEach(() => {
 });
 
 test('a group day tour stays overnight in rooms for part of the group; only the rooms are added', async () => {
-  const preview = await assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning' }, preview: true });
+  const preview = await assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning', overnightGuests: 4 }, preview: true });
   expect(preview).toMatchObject({ preview: true, roomsTotal: 3500, difference: 3500, checkOut: '2026-12-11', checkOutTime: '8:00 AM' });
   expect(store.get('reservations/g1').roomBookingType).toBe('daytour'); // preview saves nothing
 
-  const result = await assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning' } });
+  const result = await assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning', overnightGuests: 4 } });
   expect(result).toMatchObject({ stayChanged: true, checkOut: '2026-12-11' });
   const group = store.get('reservations/g1');
   expect(group).toMatchObject({ roomBookingType: 'overnight', checkOut: '2026-12-11', checkOutTime: '8:00 AM', nights: 1, totalAmount: 50000, extraCharges: 3500, paymentStatus: 'partial' });
@@ -69,12 +69,19 @@ test('a group day tour stays overnight in rooms for part of the group; only the 
 
 test('refuses a room someone else has booked tonight', async () => {
   store.set('reservations/other', { roomId: 'r2', roomNumber: '102', status: 'confirmed', checkIn: '2026-12-10', checkOut: '2026-12-11', guestName: 'Ana' });
-  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r2'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning' } }))
+  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r2'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning', overnightGuests: 4 } }))
     .rejects.toThrow(/Room 102/);
   expect(store.get('reservations/g1').roomBookingType).toBe('daytour');
 });
 
 test('needs a check-out time and at least one room', async () => {
-  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11' } })).rejects.toThrow(/check-out time/);
-  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: [], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning' } })).rejects.toThrow(/at least one room/);
+  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', overnightGuests: 4 } })).rejects.toThrow(/check-out time/);
+  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: [], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning', overnightGuests: 4 } })).rejects.toThrow(/at least one room/);
+});
+
+test('saves how many guests stay overnight and refuses a bad number', async () => {
+  await expect(assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning', overnightGuests: 31 } }))
+    .rejects.toThrow(/staying overnight/);
+  await assignCorporateRooms({ staff, reservationId: 'g1', roomIds: ['r1'], stayChange: { checkOut: '2026-12-11', scheduleOption: 'morning', overnightGuests: 4 } });
+  expect(store.get('reservations/g1')).toMatchObject({ overnightGuests: 4, overnightGuestsFrom: '2026-12-10', stayedOverFromTour: true });
 });

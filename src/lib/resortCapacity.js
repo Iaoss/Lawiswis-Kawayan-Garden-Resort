@@ -51,7 +51,17 @@ export function peopleOnDate(reservations, date, { max = RESORT_MAX_GUESTS, now 
   reservations.forEach(reservation => {
     if (!counts(reservation) || ignore.has(reservation.id) || !holdsRoom(reservation, now)) return;
     const slot = getSlotOnDate(reservation, date);
-    if (slot) totals[slot] += guestsOfBooking(reservation);
+    // A group where only some guests stay the night (overnightGuests, from
+    // overnightGuestsFrom on). A day tour that stayed over still had the
+    // whole group in the day on its first date.
+    const staying = whole(reservation.overnightGuests);
+    const from = String(reservation.overnightGuestsFrom || '');
+    if (slot === 'overnight' && staying && from && date >= from) {
+      totals.overnight += staying;
+      if (reservation.stayedOverFromTour && date === String(reservation.checkIn || '').slice(0, 10)) {
+        totals.day += Math.max(0, guestsOfBooking(reservation) - staying);
+      }
+    } else if (slot) totals[slot] += guestsOfBooking(reservation);
     // Day visitors join on the check-in date, for a day or night tour.
     const visitors = dayVisitorsOf(reservation);
     if (visitors && String(reservation.checkIn || '').slice(0, 10) === date) {

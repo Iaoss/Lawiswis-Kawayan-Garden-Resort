@@ -1771,6 +1771,7 @@ export default function Reservations() {
             ...(s.assignedRooms?.length ? [['Selected rooms', s.assignedRooms.map(room => (
               `${room.roomNumber || 'Room'}${room.roomRateCharged || room.isExtra ? ' (charged separately)' : ''}`
             )).join(', ')]] : []),
+            ...(s.type === 'corporate' && Number(s.overnightGuests) > 0 ? [['Staying overnight', `${s.overnightGuests} of ${s.totalGuests || s.overnightGuests} guests`]] : []),
             ...(s.type === 'corporate' ? [['Meal plan', s.mealPlanLabel || 'No meals']] : []),
             ...(s.type === 'corporate' && s.wholePropertyRental ? [['Whole-property rental', 'Requested; availability and separate price to be confirmed']] : []),
             ...(selectedGroupRooms.length > 1 ? [['Rooms in this booking', selectedGroupRooms.map(x => (

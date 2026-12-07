@@ -194,7 +194,8 @@ async function recordPayment({ staff, reservationId, amount, method, officialRec
 
 // The new dates and times when a group stays longer: a day tour that stays
 // overnight, or an overnight group adding nights. `stayChange` is
-// { checkOut: 'YYYY-MM-DD', scheduleOption: 'morning' | 'afternoon' | 'evening' }
+// { checkOut: 'YYYY-MM-DD', scheduleOption: 'morning' | 'afternoon' | 'evening',
+//   overnightGuests: how many of the group stay for the new nights }
 // (the time block may be left out when the group already stays overnight).
 // Returns the fields to save on the group booking.
 function groupStayChange(reservation, stayChange) {
@@ -211,7 +212,16 @@ function groupStayChange(reservation, stayChange) {
   if (wasTour && !slot) throw new BillingError(400, 'Choose the check-out time.');
   const nights = getCorporateNights('overnight', checkIn, checkOut);
   const guests = Number(reservation.totalGuests || 0);
+  const staying = Number(stayChange.overnightGuests);
+  if (!Number.isInteger(staying) || staying < 1 || (guests > 0 && staying > guests)) {
+    throw new BillingError(400, `Enter how many guests are staying overnight (1 to ${guests || 'the group size'}).`);
+  }
   return {
+    // Guests staying from this night on (the rest went home). Counted in
+    // the resort's guest total instead of the whole group.
+    overnightGuests: staying,
+    overnightGuestsFrom: wasTour ? checkIn : (reservation.overnightGuestsFrom || currentOut),
+    ...(wasTour ? { stayedOverFromTour: true } : {}),
     checkOut,
     nights,
     roomBookingType: 'overnight',

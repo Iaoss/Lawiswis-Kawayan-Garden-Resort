@@ -30,6 +30,10 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
   const minOut = wasTour ? addDays(checkIn, 1) : addDays(currentOut, 1);
   const [newOut, setNewOut] = useState(minOut);
   const [slotId, setSlotId] = useState(wasTour ? 'morning' : '');
+  // How many of the group stay the night (the rest go home).
+  const [staying, setStaying] = useState(() => String(Number(reservation.overnightGuests) || guests || ''));
+  const stayingCount = Number(staying);
+  const stayingOk = Number.isInteger(stayingCount) && stayingCount >= 1 && (!guests || stayingCount <= guests);
   const checkOut = stayLonger ? newOut : currentOut;
   const nights = stayLonger ? getCorporateNights('overnight', checkIn, newOut) || 1 : Number(reservation.nights) || 1;
   const roomRateKind = !stayLonger && wasTour ? 'daytour' : 'overnight';
@@ -81,8 +85,8 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
     current.includes(id) ? current.filter(x => x !== id) : [...current, id]
   ));
 
-  const stayChange = stayLonger ? { checkOut: newOut, ...(slotId ? { scheduleOption: slotId } : {}) } : undefined;
-  const datesOk = !stayLonger || (newOut >= minOut && (!wasTour || slotId));
+  const stayChange = stayLonger ? { checkOut: newOut, overnightGuests: stayingCount, ...(slotId ? { scheduleOption: slotId } : {}) } : undefined;
+  const datesOk = !stayLonger || (newOut >= minOut && (!wasTour || slotId) && stayingOk);
   // Price of the rooms for the new stay (stay longer only).
   useEffect(() => {
     if (!stayLonger) return undefined;
@@ -97,7 +101,7 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
     return () => { active = false; clearTimeout(timer); };
     // stayChange is rebuilt from newOut / slotId each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stayLonger, datesOk, picked, newOut, slotId, reservation.id, stepFree]);
+  }, [stayLonger, datesOk, picked, newOut, slotId, stayingCount, reservation.id, stepFree]);
 
   const save = async () => {
     setBusy(true);
@@ -143,6 +147,12 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
                 {!wasTour && <option value="">Keep {reservation.checkOutTime || 'the current time'}</option>}
                 {CORPORATE_OVERNIGHT_TIME_SLOTS.map(slot => <option key={slot.id} value={slot.id}>{formatClock24(slot.checkOut)} ({slot.label})</option>)}
               </select>
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12, color: MUTED }}>
+              Guests staying overnight
+              <input type="number" min={1} max={guests || undefined} step={1} value={staying} onChange={e => setStaying(e.target.value)}
+                style={{ border: `1px solid ${stayingOk ? BORDER : '#dc2626'}`, background: CARD, color: TEXT, borderRadius: 8, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit' }} />
+              <span style={{ fontSize: 11 }}>{stayingOk ? `of ${guests || '?'} in the group · only these count in tonight’s guest total` : `Enter 1 to ${guests || 'the group size'}.`}</span>
             </label>
             <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: MUTED }}>
               The package fee stays the same. Only the rooms below are charged, at their overnight rate for {nights} night{nights === 1 ? '' : 's'}. Choose rooms for the guests who are staying; it doesn’t have to be everyone.
