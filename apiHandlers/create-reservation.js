@@ -213,9 +213,13 @@ export default async function handler(req, res) {
     const stayError = getStayDurationError(checkIn, checkOut, { allowSingleDay: singleDay });
     if (stayError) return res.status(400).json({ error: stayError });
     // A booking for today can't start after its check-in time has passed.
+    // "Late arrival after 9 PM" is booked at the front desk (walk-in) only.
+    if (bookingType !== 'daytour' && timeSlot.lateArrival) {
+      return res.status(400).json({ error: 'Arriving after 9:00 PM is booked at the front desk as a walk-in. Online, choose the 11:00 AM, 3:00 PM or 7:00 PM check-in.' });
+    }
     const cutoffError = bookingType === 'daytour'
       ? getTourCutoffError(checkIn, tourPeriod)
-      : getOvernightCutoffError(checkIn, timeSlot.id);
+      : getOvernightCutoffError(checkIn, timeSlot.id, new Date(), { online: true });
     if (cutoffError) return res.status(400).json({ error: cutoffError, code: 'CHECK_IN_CUTOFF_PASSED' });
 
     // "Today" is the Philippine date (the server runs in UTC, so between

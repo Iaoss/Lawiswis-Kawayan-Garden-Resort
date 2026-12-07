@@ -13,6 +13,10 @@ export const OVERNIGHT_TIME_SLOTS = [
   { id: LATE_ARRIVAL_SLOT_ID, label: 'Late arrival after 9:00 PM → 12:00 PM check-out (+10% room rate)', checkIn: 'After 9:00 PM', checkOut: '12:00 PM', startMinutes: 21 * 60, cutoffMinutes: 24 * 60, lateArrival: true },
 ];
 
+// The check-in times guests can book online. "Late arrival after 9 PM" is
+// for walk-ins at the front desk only.
+export const ONLINE_OVERNIGHT_TIME_SLOTS = OVERNIGHT_TIME_SLOTS.filter(slot => !slot.lateArrival);
+
 export function isLateArrivalTime(checkInTime) {
   return checkInTime === OVERNIGHT_TIME_SLOTS.find(slot => slot.lateArrival).checkIn;
 }
@@ -67,14 +71,18 @@ export function isTourStartPassed(date, tourPeriod = 'day', now = new Date()) {
 }
 
 // True when every overnight check-in time for `date` has already passed.
-export function areOvernightCheckInsClosed(date, now = new Date()) {
-  return OVERNIGHT_TIME_SLOTS.every(slot => isCheckInPassed(date, slot, now));
+// Pass { online: true } for website bookings (no after-9 PM option).
+export function areOvernightCheckInsClosed(date, now = new Date(), { online = false } = {}) {
+  return (online ? ONLINE_OVERNIGHT_TIME_SLOTS : OVERNIGHT_TIME_SLOTS).every(slot => isCheckInPassed(date, slot, now));
 }
 
 // Error message when today's overnight check-in time has already passed, or ''.
-export function getOvernightCutoffError(date, slotId, now = new Date()) {
+export function getOvernightCutoffError(date, slotId, now = new Date(), { online = false } = {}) {
   const slot = OVERNIGHT_TIME_SLOTS.find(item => item.id === slotId);
   if (!isCheckInPassed(date, slot, now)) return '';
+  if (online && areOvernightCheckInsClosed(date, now, { online })) {
+    return "Today's online check-in times have passed. Arriving tonight after 9:00 PM? Walk in at the front desk, or choose another check-in date.";
+  }
   return areOvernightCheckInsClosed(date, now)
     ? "All of today's overnight check-in times have passed. Please choose another check-in date."
     : `Today's ${slot.checkIn} check-in can no longer be booked. Please choose a later check-in time.`;

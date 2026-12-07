@@ -14,6 +14,7 @@ import {
   DAYTOUR_TIME_SLOT,
   NIGHTTOUR_TIME_SLOT,
   OVERNIGHT_TIME_SLOTS,
+  ONLINE_OVERNIGHT_TIME_SLOTS,
   getGuestCountViolation,
   getRoomCapacityPolicy,
   getStayDurationError,
@@ -260,8 +261,8 @@ export default function BookRoom() {
   const nightTourClosed = Boolean(getTourCutoffError(form.checkIn, 'night'));
   const tourCutoffError = form.bookingType === 'daytour'
     ? getTourCutoffError(form.checkIn, form.tourPeriod)
-    : getOvernightCutoffError(form.checkIn, form.overnightTimeSlot);
-  const nextOpenOvernightSlot = OVERNIGHT_TIME_SLOTS.find(slot => !isCheckInPassed(form.checkIn, slot));
+    : getOvernightCutoffError(form.checkIn, form.overnightTimeSlot, new Date(), { online: true });
+  const nextOpenOvernightSlot = ONLINE_OVERNIGHT_TIME_SLOTS.find(slot => !isCheckInPassed(form.checkIn, slot));
   const historyPagination = usePagination(bookingHistory, { pageSize: 5 });
 
   // ── Change dates without leaving this page ──
@@ -1355,7 +1356,7 @@ export default function BookRoom() {
                     <label htmlFor="overnight-time-slot" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Check-in / Check-out Time</label>
                     <select id="overnight-time-slot" value={form.overnightTimeSlot} onChange={e => setForm(previous => ({ ...previous, overnightTimeSlot: e.target.value }))}
                       style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '11px 14px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none', boxSizing: 'border-box' }}>
-                      {OVERNIGHT_TIME_SLOTS.map(slot => {
+                      {ONLINE_OVERNIGHT_TIME_SLOTS.map(slot => {
                         const passed = isCheckInPassed(form.checkIn, slot);
                         return <option key={slot.id} value={slot.id} disabled={passed}>{slot.label}{passed ? ' — passed for today' : ''}</option>;
                       })}
@@ -1363,7 +1364,7 @@ export default function BookRoom() {
                     <div style={{ fontSize: '10px', color: lateArrivalChosen ? '#9a3412' : '#9ca3af', marginTop: '5px', lineHeight: 1.5 }}>
                       {lateArrivalChosen
                         ? `Arriving after 9:00 PM adds ${Math.round(LATE_ARRIVAL_SURCHARGE_RATE * 100)}% of the room rate${pricing?.lateArrivalSurcharge ? ` (₱${pricing.lateArrivalSurcharge.toLocaleString()})` : ''}. Late arrivals and midnight walk-ins are welcome.`
-                        : 'Check-in times are flexible as long as the room is free. Arriving after 9:00 PM? Choose the late arrival option.'}
+                        : 'Check-in times are flexible as long as the room is free. Arriving after 9:00 PM? Walk in at the front desk.'}
                     </div>
                   </div>
                 ) : (
