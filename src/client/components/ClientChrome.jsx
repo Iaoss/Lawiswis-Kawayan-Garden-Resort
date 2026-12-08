@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BRASS, PAPER, SANS } from './clientTheme';
+import { BRASS, PAPER, RESORT_IMAGES, ROOM_IMAGES, SANS } from './clientTheme';
 import { useResortAvailability } from './ResortAvailabilityContext';
 import { BOOKING_TYPE_MODAL_EVENT } from '../lib/bookingTypeModal';
 import { IMAGE_WIDTHS, optimizeImage } from '../../lib/imageUrl';
@@ -110,29 +110,52 @@ export default function ClientChrome({ children }) {
     window.addEventListener(BOOKING_TYPE_MODAL_EVENT, handleOpen);
     return () => window.removeEventListener(BOOKING_TYPE_MODAL_EVENT, handleOpen);
   }, [canBook, navigate]);
-  // The menu: a few top-level entries; those with a list open in place.
+  // The menu: top-level entries on the left. One with a panel opens it on
+  // the right (on a phone it replaces the list, with a Back link): a heading,
+  // photo cards, then small labelled links.
   const menu = [
     { label: 'Home', path: '/home' },
-    { label: 'Stay', items: [
-      { label: 'All rooms', path: '/rooms' },
-      { label: 'Regular rooms', path: '/rooms?category=Regular%20Rooms' },
-      { label: 'Suite rooms', path: '/rooms?category=Suite%20Rooms' },
-      { label: 'Group & company packages', path: '/corporate-booking' },
-    ] },
-    { label: 'Amenities', path: '/amenities' },
-    { label: 'Our story', items: [
-      { label: 'About us', path: '/about-us' },
-      { label: 'Certifications & awards', path: '/certifications' },
-    ] },
-    { label: 'Customer care', items: [
-      { label: 'Contact us', path: '/contact-us' },
-      { label: 'FAQs', path: '/faqs' },
-      { label: 'Safety guidelines', path: '/safety-guidelines' },
-      { label: 'Health and wellness', path: '/health-and-wellness' },
-      { label: 'Cancellation & refund policy', path: '/cancellation-policy' },
-    ] },
+    { label: 'Stay', panel: {
+      heading: 'Rooms & Suites',
+      cards: [
+        { title: 'Regular Rooms', text: 'Garden rooms for couples and families.', image: ROOM_IMAGES.aruga, path: '/rooms?category=Regular%20Rooms' },
+        { title: 'Suite Rooms', text: 'More space, a step above.', image: ROOM_IMAGES['main villa'], path: '/rooms?category=Suite%20Rooms' },
+      ],
+      links: [
+        { group: 'All rooms', label: 'View every room', path: '/rooms' },
+        { group: 'Groups', label: 'Group & company packages', path: '/corporate-booking' },
+      ],
+    } },
+    { label: 'See & do', panel: {
+      heading: 'Experiences',
+      cards: [
+        { title: 'Pools & gardens', text: 'Quiet pools under the bamboo.', image: RESORT_IMAGES.pool, path: '/amenities' },
+        { title: 'Spa & wellness', text: 'Slow down and recharge.', image: RESORT_IMAGES.spa, path: '/amenities' },
+      ],
+      links: [{ group: 'Everything at the resort', label: 'Amenities', path: '/amenities' }],
+    } },
+    { label: 'Our story', panel: {
+      heading: 'Lawiswis Kawayan',
+      cards: [
+        { title: 'About us', text: 'A garden hideaway since 2006.', image: RESORT_IMAGES.garden, path: '/about-us' },
+        { title: 'Certifications', text: 'Awards and recognition.', image: RESORT_IMAGES.dining, path: '/certifications' },
+      ],
+      links: [],
+    } },
+    { label: 'Customer care', panel: {
+      heading: 'Customer care',
+      cards: [],
+      links: [
+        { group: 'Help', label: 'Contact us', path: '/contact-us' },
+        { group: 'Help', label: 'FAQs', path: '/faqs' },
+        { group: 'Policies', label: 'Safety guidelines', path: '/safety-guidelines' },
+        { group: 'Policies', label: 'Health and wellness', path: '/health-and-wellness' },
+        { group: 'Policies', label: 'Cancellation & refund policy', path: '/cancellation-policy' },
+      ],
+    } },
     { label: 'My bookings', path: '/my-bookings' },
   ];
+  const panelPaths = entry => [...entry.panel.cards, ...entry.panel.links].map(item => item.path.split('?')[0]);
   const [openGroup, setOpenGroup] = useState(null);
   useEffect(() => { if (!mobileMenuOpen) setOpenGroup(null); }, [mobileMenuOpen]);
   const go = href => { setMobileMenuOpen(false); navigate(href); };
@@ -159,41 +182,66 @@ export default function ClientChrome({ children }) {
       {mobileMenuOpen && (
         <div className="client-menu-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
           <nav id="client-menu" className="client-menu" aria-label="Main navigation">
-            <ul>
-              {menu.map(entry => {
-                const active = entry.path ? path === entry.path || (entry.path === '/home' && path === '/') : entry.items.some(item => path === item.path.split('?')[0]);
-                if (entry.path) {
+            <div className={`client-menu-main${openGroup ? ' has-panel' : ''}`}>
+              <ul>
+                {menu.map(entry => {
+                  const active = entry.path ? path === entry.path || (entry.path === '/home' && path === '/') : panelPaths(entry).includes(path);
+                  if (entry.path) {
+                    return (
+                      <li key={entry.label}>
+                        <button type="button" className={`client-menu-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}
+                          onMouseEnter={() => setOpenGroup(null)} onClick={() => go(entry.path)}>
+                          {entry.label} <span aria-hidden="true">→</span>
+                        </button>
+                      </li>
+                    );
+                  }
+                  const open = openGroup === entry.label;
                   return (
                     <li key={entry.label}>
-                      <button type="button" className={`client-menu-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => go(entry.path)}>
+                      <button type="button" className={`client-menu-link${active || open ? ' is-active' : ''}`} aria-expanded={open} aria-controls="client-menu-panel"
+                        onMouseEnter={() => { if (window.matchMedia('(hover: hover) and (min-width: 821px)').matches) setOpenGroup(entry.label); }}
+                        onClick={() => setOpenGroup(open ? null : entry.label)}>
                         {entry.label} <span aria-hidden="true">→</span>
                       </button>
                     </li>
                   );
-                }
-                const open = openGroup === entry.label;
-                return (
-                  <li key={entry.label}>
-                    <button type="button" className={`client-menu-link${active ? ' is-active' : ''}`} aria-expanded={open} onClick={() => setOpenGroup(open ? null : entry.label)}>
-                      {entry.label} <span aria-hidden="true" style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>→</span>
-                    </button>
-                    {open && (
-                      <ul className="client-menu-sub">
-                        {entry.items.map(item => (
-                          <li key={item.label}><button type="button" onClick={() => go(item.path)}>{item.label}</button></li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <button type="button" disabled={!canBook} onClick={() => { setMobileMenuOpen(false); openBookingModal(); }} className="client-menu-book">{bookLabel}</button>
-            <div className="client-menu-small">
-              <button type="button" onClick={() => go('/my-bookings')}>Manage booking</button>
-              <button type="button" onClick={() => go('/contact-us')}>Getting here</button>
-              <a href="tel:09178112332">0917 811 2332</a>
+                })}
+              </ul>
+              <button type="button" disabled={!canBook} onClick={() => { setMobileMenuOpen(false); openBookingModal(); }} className="client-menu-book">{bookLabel}</button>
+              <div className="client-menu-small">
+                <button type="button" onClick={() => go('/my-bookings')}>Manage booking</button>
+                <button type="button" onClick={() => go('/contact-us')}>Getting here</button>
+                <a href="tel:09178112332">0917 811 2332</a>
+              </div>
             </div>
+            {(() => {
+              const entry = menu.find(item => item.label === openGroup);
+              if (!entry?.panel) return null;
+              const { heading, cards, links } = entry.panel;
+              const groups = [...new Set(links.map(link => link.group))];
+              return (
+                <section id="client-menu-panel" className="client-menu-panel" aria-label={entry.label} key={entry.label}>
+                  <button type="button" className="client-menu-back" onClick={() => setOpenGroup(null)}><span aria-hidden="true">←</span> {entry.label}</button>
+                  <h2 className="client-menu-heading">{heading}</h2>
+                  {cards.map(card => (
+                    <button key={card.title} type="button" className="client-menu-card" onClick={() => go(card.path)}>
+                      {card.image && <img src={card.image} alt="" loading="lazy" />}
+                      <strong>{card.title}</strong>
+                      <span>{card.text}</span>
+                    </button>
+                  ))}
+                  {groups.map(group => (
+                    <div key={group} className="client-menu-group">
+                      <div className="client-menu-group-label">{group}</div>
+                      {links.filter(link => link.group === group).map(link => (
+                        <button key={link.label} type="button" onClick={() => go(link.path)}>{link.label}</button>
+                      ))}
+                    </div>
+                  ))}
+                </section>
+              );
+            })()}
           </nav>
         </div>
       )}
@@ -261,14 +309,24 @@ export default function ClientChrome({ children }) {
         .client-menu-button:focus-visible, .client-header-cta:focus-visible, .client-menu button:focus-visible, .client-footer button:focus-visible { outline: 2px solid ${BRASS}; outline-offset: 3px; }
 
         .client-menu-backdrop { position: fixed; inset: 72px 0 0 0; z-index: 49; background: rgba(255,255,255,0.72); animation: client-fade .25s ease; }
-        .client-menu { position: absolute; inset: 0 auto 0 0; width: min(360px, 100vw); overflow-y: auto; background: ${MENU_BG}; border-right: 1px solid #d9d9cf; padding: 34px 40px 40px 60px; box-sizing: border-box; animation: client-slide .3s cubic-bezier(.2,.7,.2,1); }
+        .client-menu { position: absolute; inset: 0 auto 0 0; display: flex; max-width: 100vw; background: ${MENU_BG}; border-right: 1px solid #d9d9cf; box-sizing: border-box; animation: client-slide .3s cubic-bezier(.2,.7,.2,1); }
+        .client-menu-main { width: 360px; flex: 0 0 360px; overflow-y: auto; padding: 34px 40px 40px 60px; box-sizing: border-box; }
+        .client-menu-panel { width: 440px; flex: 0 0 440px; overflow-y: auto; border-left: 1px solid #d9d9cf; padding: 40px 48px 48px; box-sizing: border-box; animation: client-fade .25s ease; }
+        .client-menu-back { display: none; }
+        .client-menu-heading { margin: 0 0 22px; padding-top: 18px; border-top: 1px solid #cfcfc4; font: 400 22px 'Marcellus', serif; letter-spacing: .02em; text-transform: none; color: ${INK_DARK}; }
+        .client-menu-card { display: grid; gap: 6px; width: 100%; margin: 0 0 26px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: ${INK_DARK}; }
+        .client-menu-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; margin-bottom: 10px; transition: opacity .2s; }
+        .client-menu-card:hover img { opacity: .88; }
+        .client-menu-card strong { font: 400 15px ${SANS}; letter-spacing: .18em; text-transform: uppercase; }
+        .client-menu-card span { font: 300 14px ${SANS}; color: #55574c; }
+        .client-menu-group { border-top: 1px solid #d9d9cf; padding: 16px 0 6px; }
+        .client-menu-group-label { font: 300 13px ${SANS}; color: #8a8b80; margin-bottom: 8px; }
+        .client-menu-group button { display: block; border: 0; background: none; padding: 7px 0; color: ${INK_DARK}; font: 400 14px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; text-align: left; }
+        .client-menu-group button:hover, .client-menu-card:hover strong { color: ${BRASS}; }
         .client-menu ul { list-style: none; margin: 0; padding: 0; }
         .client-menu-link { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 18px 0; color: ${INK_DARK}; font: 400 14px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
         .client-menu-link span { font-size: 13px; }
         .client-menu-link:hover, .client-menu-link.is-active { color: ${BRASS}; }
-        .client-menu-sub { padding: 0 0 10px 2px !important; }
-        .client-menu-sub button { display: block; border: 0; background: none; padding: 8px 0; color: #55574c; font: 300 14px ${SANS}; letter-spacing: .03em; cursor: pointer; text-align: left; }
-        .client-menu-sub button:hover { color: ${BRASS}; }
         .client-menu-book { margin-top: 26px; border: 1px solid ${INK_DARK}; background: transparent; color: ${INK_DARK}; padding: 12px 22px; font: 400 12px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
         .client-menu-book:hover:not(:disabled) { background: ${INK_DARK}; color: #fff; }
         .client-menu-small { display: grid; justify-items: start; gap: 14px; margin-top: 24px; }
@@ -300,13 +358,21 @@ export default function ClientChrome({ children }) {
         @media (max-width: 900px) {
           .client-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
+        @media (max-width: 820px) {
+          .client-menu { width: min(440px, 100vw); }
+          .client-menu-main { width: 100%; flex-basis: 100%; }
+          .client-menu-main.has-panel { display: none; }
+          .client-menu-panel { width: 100%; flex-basis: 100%; border-left: 0; padding: 22px 28px 40px; }
+          .client-menu-back { display: inline-flex; gap: 10px; border: 0; background: none; padding: 6px 0 18px; color: ${INK_DARK}; font: 400 13px ${SANS}; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+        }
         @media (max-width: 640px) {
           .client-header { height: 60px; padding: 0 16px; }
           .client-menu-word { display: none; }
           .client-header-logo { height: 34px; }
           .client-header-cta { padding: 9px 12px; font-size: 11px; letter-spacing: .12em; }
           .client-menu-backdrop { inset: 60px 0 0 0; }
-          .client-menu { width: 100vw; padding: 20px 28px 32px; }
+          .client-menu { width: 100vw; }
+          .client-menu-main { width: 100%; flex-basis: 100%; padding: 20px 28px 32px; }
           .client-menu-link { padding: 15px 0; }
           .client-footer { padding: 56px 22px 28px; }
           .client-footer-mark { margin-bottom: 44px; }

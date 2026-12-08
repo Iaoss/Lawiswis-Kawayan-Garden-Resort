@@ -305,7 +305,10 @@ export default function BookingWizard() {
     return (
       <article key={room.id} style={{ background: '#fff', border: `1px solid ${badge === 'Your pick' ? FOREST : LINE}`, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <div style={{ position: 'relative', height: 170, overflow: 'hidden' }}>
-          <img src={room.cover} alt={room.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          <button type="button" onClick={() => { setDetailsFor(entry); setPhotoIndex(0); }} aria-label={`View ${room.title} details`}
+            style={{ display: 'block', width: '100%', height: '100%', padding: 0, border: 0, background: 'none', cursor: 'zoom-in' }}>
+            <img src={room.cover} alt={room.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          </button>
           {badge && <span style={{ position: 'absolute', top: 12, left: 12, background: badge === 'Your pick' ? FOREST : BRASS, color: '#fff', padding: '5px 10px', font: `600 10px ${SANS}`, letterSpacing: '.08em', textTransform: 'uppercase' }}>{badge}</span>}
         </div>
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>

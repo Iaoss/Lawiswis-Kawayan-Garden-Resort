@@ -200,6 +200,8 @@ export default function CorporateBooking() {
   const stairRoomsHidden = stepFree && freeRoomIds ? allRooms.filter(room => freeRoomIds.includes(room.id) && roomHasStairs(room)).length : 0;
   const suggestedRoomSets = useMemo(() => suggestRoomCombinations(freeRooms, totalGuests, 5), [freeRooms, totalGuests]);
   const [photoIndex, setPhotoIndex] = useState({});
+  // Room whose description is shown over its photo (tap the photo again to hide).
+  const [infoRoomId, setInfoRoomId] = useState('');
   const movePhoto = (room, by) => setPhotoIndex(current => ({ ...current, [room.id]: ((current[room.id] || 0) + by + room.gallery.length) % room.gallery.length }));
   const pickedRooms = allRooms.filter(room => roomIds.includes(room.id));
   const selectedRoomCapacity = pickedRooms.reduce((sum, room) => sum + (getRoomMaximumGuests(room) || 0), 0);
@@ -629,14 +631,17 @@ export default function CorporateBooking() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '10px' }}>
                       {suggestedRoomSets.map((suggestion, index) => {
                         const selected = suggestion.rooms.map(room => room.id);
+                        // Press again to undo: the same rooms (in any order) means it is picked.
+                        const isPicked = selected.length === roomIds.length && selected.every(id => roomIds.includes(id));
                         return (
-                          <button key={selected.join('|')} type="button" aria-label={`Select suggested room combination ${index + 1}`}
-                            onClick={() => setRoomIds(selected)}
-                            style={{ display: 'grid', gap: '7px', textAlign: 'left', border: `1px solid ${LINE}`, background: '#f6f8f1', padding: '14px', color: INK, cursor: 'pointer', fontFamily: SANS }}>
+                          <button key={selected.join('|')} type="button" aria-pressed={isPicked}
+                            aria-label={`${isPicked ? 'Remove' : 'Select'} suggested room combination ${index + 1}`}
+                            onClick={() => setRoomIds(isPicked ? [] : selected)}
+                            style={{ display: 'grid', gap: '7px', textAlign: 'left', border: `${isPicked ? 2 : 1}px solid ${isPicked ? FOREST_DEEP : LINE}`, background: isPicked ? CREAM : '#f6f8f1', padding: isPicked ? '13px' : '14px', color: INK, cursor: 'pointer', fontFamily: SANS }}>
                             <strong style={{ color: FOREST_DEEP, fontSize: '13px' }}>Suggestion {index + 1} · {selected.length} room{selected.length === 1 ? '' : 's'}</strong>
                             <span style={{ fontSize: '12px', lineHeight: 1.5 }}>{suggestion.rooms.map(room => room.title || `Room ${room.roomNumber || room.id}`).join(' + ')}</span>
                             <span style={{ color: '#626355', fontSize: '11px' }}>Fits {totalGuests} guests · capacity for {suggestion.capacity}</span>
-                            <span style={{ color: FOREST, fontSize: '11px', fontWeight: 700 }}>Select this combination</span>
+                            <span style={{ color: FOREST, fontSize: '11px', fontWeight: 700 }}>{isPicked ? '✓ Selected · press again to remove' : 'Select this combination'}</span>
                           </button>
                         );
                       })}
@@ -674,7 +679,18 @@ export default function CorporateBooking() {
                   return (
                     <article key={room.id} style={{ border: `2px solid ${on ? FOREST : LINE}`, background: on ? CREAM : '#fff', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <div style={{ position: 'relative', height: 140, background: '#000' }}>
-                        <img src={photo} alt={`${room.title}, view ${(photoIndex[room.id] || 0) + 1}`} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        <button type="button" onClick={() => setInfoRoomId(current => (current === room.id ? '' : room.id))} aria-expanded={infoRoomId === room.id}
+                          aria-label={`${infoRoomId === room.id ? 'Hide' : 'Show'} ${room.title} details`}
+                          style={{ display: 'block', width: '100%', height: '100%', padding: 0, border: 0, background: 'none', cursor: 'pointer' }}>
+                          <img src={photo} alt={`${room.title}, view ${(photoIndex[room.id] || 0) + 1}`} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        </button>
+                        {infoRoomId === room.id && (
+                          <button type="button" onClick={() => setInfoRoomId('')} aria-label={`Hide ${room.title} details`}
+                            style={{ position: 'absolute', inset: 0, overflowY: 'auto', textAlign: 'left', border: 0, cursor: 'pointer', background: 'rgba(23,28,18,.88)', color: '#fff', padding: '12px 14px', font: `300 12px/1.6 'Jost', ${SANS}` }}>
+                            <span style={{ display: 'block', font: `400 11px 'Jost', ${SANS}`, letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: 6 }}>{room.title} · tap to close</span>
+                            {room.description || 'Details for this room are confirmed by the resort.'}
+                          </button>
+                        )}
                         {room.gallery.length > 1 && (
                           <>
                             <button type="button" aria-label={`Previous photo of ${room.title}`} onClick={() => movePhoto(room, -1)} style={arrow('left')}>‹</button>

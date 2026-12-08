@@ -273,20 +273,6 @@ const TestimonialsSection = () => {
 /* ─────────────────────────────────────────────
    STATIC CONTENT
 ───────────────────────────────────────────── */
-const stayCategories = [
-  { icon: 'ti-moon-stars', label: 'Couple Rooms' },
-  { icon: 'ti-users', label: 'Family Rooms' },
-  { icon: 'ti-crown', label: 'Suites & Villas' },
-  { icon: 'ti-droplet', label: 'Spa & Wellness' },
-  { icon: 'ti-confetti', label: 'Events & Function Hall' },
-];
-
-const builtFor = [
-  { img: photos.mainVilla, title: 'Main Villa', sub: 'Sleeps up to 25' },
-  { img: photos.paraiso, title: 'Paraiso Suite', sub: 'Presidential, 2nd floor' },
-  { img: photos.ligaya, title: 'Ligaya Suite', sub: 'Family suite for 4' },
-];
-
 /* ─────────────────────────────────────────────
    MAIN HOME COMPONENT
 ───────────────────────────────────────────── */
@@ -475,138 +461,73 @@ export default function Home() {
         </div>
       </div>
 
-      {/* STAY CATEGORY STRIP — overlaps the bottom of the hero */}
-      <div className="section-container lk-home-categories" style={{ position: 'relative', zIndex: 10, marginTop: '-40px', marginBottom: '0' }}>
-        <div className="responsive-grid-5" style={{ background: FOREST, borderRadius: '6px', boxShadow: '0 20px 50px rgba(0,0,0,0.22)', overflow: 'hidden' }}>
-          {stayCategories.map((c, i) => (
-            <div key={c.label} className="lk-home-cat" onClick={() => navigate('/rooms')} style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', padding: '26px 12px', textAlign: 'center', cursor: 'pointer',
-              borderRight: i < stayCategories.length - 1 ? '1px solid rgba(255,255,255,0.12)' : 'none',
-            }}>
-              <i className={`ti ${c.icon}`} style={{ fontSize: '24px', color: '#e7dfc4' }} />
-              <span style={{ fontSize: '11px', color: '#fff', fontWeight: '500', letterSpacing: '0.03em', fontFamily: SANS }}>{c.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ABOUT / OUR STORY */}
-      <div className="section-container responsive-grid-2" style={{ margin: '110px auto 100px', gap: '64px', alignItems: 'center' }}>
-        <Reveal delay={100} y={24}>
-          <div style={{ position: 'relative' }}>
-            <img src={photos.about} alt="Lawiswis Kawayan Garden Resort" loading="lazy" decoding="async" style={{ width: '100%', height: '440px', objectFit: 'cover', borderRadius: '6px' }} />
-            <div className="lk-est-badge" style={{ position: 'absolute', bottom: '-22px', right: '-22px', background: PAPER, borderRadius: '6px', padding: '18px 22px', boxShadow: '0 12px 40px rgba(0,0,0,0.14)', border: `1px solid ${LINE}` }}>
-              <div style={{ fontWeight: '600', fontSize: '20px', color: FOREST, fontFamily: SERIF }}>Est. 2006</div>
-              <div style={{ fontSize: '11px', color: '#6b6a5c', fontFamily: SANS }}>Calumpit, Bulacan</div>
-            </div>
-          </div>
+      {/* STORY — tall photo on the left; title, text, a link and two photo
+          cards on the right (hotel-style editorial layout). */}
+      <section className="lk-mbs lk-mbs-story">
+        <Reveal y={24}>
+          <img className="lk-mbs-tall" src={photos.about} alt="The bamboo gardens of Lawiswis Kawayan" loading="lazy" decoding="async" />
         </Reveal>
-        <Reveal>
-          <div style={{ fontSize: '11px', color: MOSS, fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '14px', fontFamily: SANS }}>Our Story</div>
-          <h2 style={{ fontSize: '34px', fontWeight: '500', color: INK, lineHeight: 1.2, marginBottom: '20px', fontFamily: SERIF }}>
-            Named After a Song Our Founder's Father Used to Sing
-          </h2>
-          <p style={{ color: '#5c5a4c', fontSize: '13.5px', lineHeight: '1.9', marginBottom: '16px', fontFamily: SANS }}>
-            Escape the hustle and bustle of city life at Lawiswis Kawayan — a serene hideaway nestled in Calumpit, Bulacan, just an hour's drive from Manila.
+        <Reveal delay={80}>
+          <h2 className="lk-mbs-title">The murmur of bamboo</h2>
+          <p className="lk-mbs-text">
+            Our name comes from a song our founder's late father used to sing. Since 2006, this garden hideaway in Calumpit, Bulacan, an hour from Manila, has welcomed families, friends and company teams to 32 rooms among the bamboo.
           </p>
-          <p style={{ color: '#5c5a4c', fontSize: '13.5px', lineHeight: '1.9', marginBottom: '30px', fontFamily: SANS }}>
-            Our name, meaning "the murmur of bamboo," comes from a cherished song taught by our founder's late father. Eighteen years on, our 32 rooms still welcome families, corporate teams, and anyone in need of a seamless mix of work and play.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
-            <button className="lk-discover" onClick={() => navigate('/about-us')}
-              style={{ background: FOREST, color: '#fff', border: 'none', borderRadius: '3px', padding: '13px 28px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS }}>
-              Discover more
-            </button>
-            <button className="lk-discover" onClick={() => navigate('/rooms')}
-              style={{ background: 'transparent', color: FOREST, border: `1.5px solid ${FOREST}`, borderRadius: '3px', padding: '13px 28px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS }}>
-              View rooms
-            </button>
-          </div>
-        </Reveal>
-      </div>
-
-      {/* STATS BAND */}
-      <div className="section-container" style={{ margin: '0 auto 100px' }}>
-        <Reveal>
-          <div className="responsive-grid-4 lk-home-stats" style={{ background: CREAM, borderRadius: '6px', overflow: 'hidden', border: `1px solid ${LINE}` }}>
+          <button type="button" className="lk-mbs-link" onClick={() => navigate('/about-us')}>Discover more</button>
+          <div className="lk-mbs-pair">
             {[
-              { value: '18+', label: 'Years Welcoming Guests' },
-              { value: '32', label: 'Cozy Rooms & Suites' },
-              { value: '150+', label: 'Pax Function Hall' },
-              { value: '60 min', label: 'From Manila' },
-            ].map((s, i) => (
-              <div key={s.label} style={{ textAlign: 'center', padding: '38px 20px', borderRight: i < 3 ? `1px solid ${LINE}` : 'none' }}>
-                <div style={{ fontSize: '32px', fontWeight: '600', color: FOREST, fontFamily: SERIF }}>{s.value}</div>
-                <div style={{ fontSize: '11px', color: '#6b6a5c', marginTop: '6px', fontFamily: SANS }}>{s.label}</div>
-              </div>
+              { img: photos.halimuyak, title: 'Regular rooms', path: '/rooms?category=Regular%20Rooms' },
+              { img: photos.paraiso, title: 'Suite rooms', path: '/rooms?category=Suite%20Rooms' },
+            ].map(card => (
+              <button key={card.title} type="button" className="lk-mbs-card" onClick={() => navigate(card.path)}>
+                <img src={card.img} alt="" loading="lazy" decoding="async" />
+                <span className="lk-mbs-card-title">{card.title}</span>
+                <span className="lk-mbs-link">View details</span>
+              </button>
             ))}
           </div>
         </Reveal>
-      </div>
+      </section>
 
-      {/* EXPLORE THE RESORT — amenity cards carousel */}
-      <div style={{ background: CREAM, padding: '90px 0' }}>
-        <div className="section-container">
-          <Reveal style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px', flexWrap: 'wrap', marginBottom: '40px' }}>
-            <div>
-              <div style={{ fontSize: '11px', color: MOSS, fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '12px', fontFamily: SANS }}>Amenities</div>
-              <h2 style={{ fontSize: '34px', fontWeight: '500', color: INK, fontFamily: SERIF, margin: 0 }}>Explore the Grounds</h2>
-              <p style={{ fontSize: '13px', color: '#6b6a5c', lineHeight: 1.8, maxWidth: '520px', margin: '12px 0 0', fontFamily: SANS }}>
-                Three pools, a function hall for 150+ guests, bonfire evenings, a garden café and a quiet spa — all within the bamboo gardens.
-              </p>
-            </div>
-            <button className="lk-discover" onClick={() => navigate('/amenities')}
-              style={{ background: 'transparent', border: `1px solid ${FOREST}`, color: FOREST, borderRadius: '999px', padding: '11px 20px', cursor: 'pointer', font: `600 11px ${SANS}`, letterSpacing: '.08em' }}>
-              All amenities
-            </button>
+      {/* TWO FEATURES side by side */}
+      <section className="lk-mbs lk-mbs-duo">
+        {[
+          { img: photos.pool1, title: 'Pools & gardens', text: 'Three pools, shaded lawns and quiet corners under the bamboo. Spend the day in the water, then slow down with a massage at the spa.', path: '/amenities' },
+          { img: photos.mainVilla, title: 'Gather together', text: 'Reunions, birthdays and company outings: group packages for 15 to 250 guests, the Main Villa for up to 25, and a function hall for 150+.', path: '/corporate-booking' },
+        ].map((item, index) => (
+          <Reveal key={item.title} delay={index * 80}>
+            <article className="lk-mbs-feature">
+              <img src={item.img} alt="" loading="lazy" decoding="async" />
+              <h2 className="lk-mbs-title">{item.title}</h2>
+              <p className="lk-mbs-text">{item.text}</p>
+              <button type="button" className="lk-mbs-link" onClick={() => navigate(item.path)}>Discover more</button>
+            </article>
           </Reveal>
-        </div>
+        ))}
+      </section>
+
+      {/* AMENITIES */}
+      <section className="lk-mbs lk-mbs-head">
+        <Reveal>
+          <h2 className="lk-mbs-title">Explore the grounds</h2>
+          <p className="lk-mbs-text">Pools, a function hall, bonfire evenings, a garden café and a quiet spa, all within the bamboo gardens.</p>
+          <button type="button" className="lk-mbs-link" onClick={() => navigate('/amenities')}>All amenities</button>
+        </Reveal>
+      </section>
+      <div style={{ paddingBottom: '90px' }}>
         <ServiceCarousel services={AMENITY_GROUPS} label="Resort amenities" />
       </div>
 
-      {/* BUILT FOR TOGETHERNESS — dark section */}
-      <div style={{ background: FOREST, padding: '90px 0' }}>
-        <div className="section-container responsive-grid-2" style={{ gap: '60px', alignItems: 'center', marginBottom: '50px' }}>
-          <Reveal>
-            <div style={{ fontSize: '11px', color: '#c9c19a', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '14px', fontFamily: SANS }}>Signature Stays</div>
-            <h2 style={{ fontSize: '32px', fontWeight: '500', color: '#fff', lineHeight: 1.25, fontFamily: SERIF }}>Built for the Whole Group to Gather</h2>
-          </Reveal>
-          <Reveal delay={100}>
-            <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '13px', lineHeight: '1.9', margin: 0, fontFamily: SANS }}>
-              From a two-guest room to a private villa for twenty-five, our largest suites and the Main Villa are built for reunions, retreats, and everything worth celebrating together.
-            </p>
-          </Reveal>
-        </div>
-        <div className="responsive-grid-3" style={{ gap: '20px' }}>
-          {builtFor.map(b => (
-            <div key={b.title} style={{ borderRadius: '6px', overflow: 'hidden', position: 'relative' }}>
-              <img src={b.img} alt={b.title} loading="lazy" decoding="async" style={{ width: '100%', height: '320px', objectFit: 'cover', display: 'block' }} />
-              <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent 50%, rgba(15,18,10,0.85) 100%)' }} />
-              <div style={{ position: 'absolute', left: '20px', bottom: '18px' }}>
-                <div style={{ color: '#fff', fontWeight: '500', fontSize: '17px', fontFamily: SERIF }}>{b.title}</div>
-                <div style={{ color: '#e7dfc4', fontSize: '11px', fontFamily: SANS }}>{b.sub}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* FEATURED ROOMS */}
-      <div className="section-container" style={{ margin: '100px auto' }}>
+      {/* ROOMS */}
+      <section className="lk-mbs lk-mbs-head">
         <Reveal>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '44px', flexWrap: 'wrap', gap: '16px' }}>
-            <div>
-              <div style={{ fontSize: '11px', color: MOSS, fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '12px', fontFamily: SANS }}>Accommodations</div>
-              <h2 style={{ fontSize: '32px', fontWeight: '500', color: INK, fontFamily: SERIF }}>Available Rooms</h2>
-            </div>
-            <button className="lk-discover" onClick={() => navigate('/rooms')}
-              style={{ background: 'transparent', color: FOREST, border: `1.5px solid ${FOREST}`, borderRadius: '3px', padding: '12px 24px', fontSize: '12px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS }}>
-              View all rooms
-            </button>
-          </div>
+          <h2 className="lk-mbs-title">Rooms & suites</h2>
+          <p className="lk-mbs-text">From a room for two to the Main Villa for twenty-five.</p>
+          <button type="button" className="lk-mbs-link" onClick={() => navigate('/rooms')}>View all rooms</button>
         </Reveal>
+      </section>
+      <div className="section-container" style={{ margin: '0 auto 100px' }}>
         {rooms.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '70px', background: CREAM, borderRadius: '6px', color: '#8b8977', fontFamily: SANS, fontSize: '13px' }}>No rooms available right now — check back soon.</div>
+          <div style={{ textAlign: 'center', padding: '70px', color: '#8b8977', fontFamily: SANS, fontSize: '13px' }}>No rooms available right now — check back soon.</div>
         ) : (
           <RoomCarousel
             rooms={rooms.map(decorateRoom)}
@@ -619,36 +540,44 @@ export default function Home() {
         )}
       </div>
 
+      {/* TWO MORE FEATURES */}
+      <section className="lk-mbs lk-mbs-duo">
+        {[
+          { img: photos.dining1, title: 'Garden dining', text: 'Coffee, meals and merienda at the garden café, with plated meals or a buffet for groups.', path: '/amenities' },
+          { img: photos.alfresco, title: 'Evenings outdoors', text: 'Bonfire nights and open-air movies under the bamboo, when the garden is at its quietest.', path: '/amenities' },
+        ].map((item, index) => (
+          <Reveal key={item.title} delay={index * 80}>
+            <article className="lk-mbs-feature">
+              <img src={item.img} alt="" loading="lazy" decoding="async" />
+              <h2 className="lk-mbs-title">{item.title}</h2>
+              <p className="lk-mbs-text">{item.text}</p>
+              <button type="button" className="lk-mbs-link" onClick={() => navigate(item.path)}>Discover more</button>
+            </article>
+          </Reveal>
+        ))}
+      </section>
+
       {/* TESTIMONIALS */}
       <TestimonialsSection />
 
-      {/* CTA BANNER */}
-      <div style={{ position: 'relative', overflow: 'hidden' }}>
-        <img src={photos.garden06} alt="Bamboo Garden" loading="lazy" decoding="async" style={{ width: '100%', height: '320px', objectFit: 'cover' }} />
-        <div style={{ position: 'absolute', inset: 0, background: 'rgba(20,25,15,0.78)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '0 40px', gap: '20px' }}>
-          <Reveal style={{ flex: '1 1 340px', minWidth: 0 }}>
-            <div style={{ fontSize: '11px', color: '#e7dfc4', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '14px', fontFamily: SANS }}>We Can't Wait to Serve You</div>
-            <h2 style={{ fontSize: '32px', fontWeight: '500', color: '#fff', fontFamily: SERIF, margin: 0 }}>Ready for Your Bulacan Getaway?</h2>
-          </Reveal>
-          <button className="lk-outline-light" disabled={!canBook} onClick={openBookingTypeModal}
-            style={{ background: BRASS, color: '#fff', border: 'none', borderRadius: '3px', padding: '16px 34px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.05em', cursor: canBook ? 'pointer' : 'not-allowed', opacity: canBook ? 1 : 0.65, fontFamily: SANS, whiteSpace: 'nowrap' }}>
-            {canBook ? 'Book your stay' : availabilityLoading ? 'CHECKING AVAILABILITY' : availabilityError ? 'BOOKING STATUS UNAVAILABLE' : 'RESERVATIONS TEMPORARILY CLOSED'}
+      {/* BOOK — a quiet centred invitation */}
+      <section className="lk-mbs lk-mbs-head lk-mbs-cta">
+        <Reveal>
+          <h2 className="lk-mbs-title">Ready for your Bulacan getaway?</h2>
+          <p className="lk-mbs-text">An hour from Manila, a world away from the city.</p>
+          <button type="button" className="lk-mbs-solid" disabled={!canBook} onClick={openBookingTypeModal}>
+            {canBook ? 'Book your stay' : availabilityLoading ? 'Checking availability' : availabilityError ? 'Booking status unavailable' : 'Reservations temporarily closed'}
           </button>
-        </div>
-      </div>
+        </Reveal>
+      </section>
 
       {/* NEWS */}
       <div id="news" className="section-container" style={{ margin: '100px auto', scrollMarginTop: '90px' }}>
         <Reveal>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '40px', flexWrap: 'wrap', gap: '16px' }}>
-            <div>
-              <div style={{ fontSize: '11px', color: MOSS, fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '12px', fontFamily: SANS }}>Latest News</div>
-              <h2 style={{ fontSize: '32px', fontWeight: '500', color: INK, fontFamily: SERIF }}>From the Resort</h2>
-            </div>
-            <a href="https://lawiswiskawayanresort.com/" target="_blank" rel="noopener noreferrer"
-              style={{ background: 'transparent', color: FOREST, border: `1.5px solid ${FOREST}`, borderRadius: '3px', padding: '12px 24px', fontSize: '12px', fontWeight: '600', letterSpacing: '0.04em', cursor: 'pointer', fontFamily: SANS, textDecoration: 'none' }}>
-              VISIT OUR WEBSITE
-            </a>
+          <div className="lk-mbs-head" style={{ padding: '0 0 40px' }}>
+            <h2 className="lk-mbs-title">From the resort</h2>
+            <p className="lk-mbs-text">News, stories and what's on at Lawiswis Kawayan.</p>
+            <a href="https://lawiswiskawayanresort.com/" target="_blank" rel="noopener noreferrer" className="lk-mbs-link">Visit our website</a>
           </div>
         </Reveal>
         {newsError ? (
@@ -658,15 +587,15 @@ export default function Home() {
         ) : (
           <div className="responsive-grid-3" style={{ gap: '24px' }}>
             {newsArticles.map((b, i) => (
-              <Link key={b.id} to={`/news/${b.id}`}
-                style={{ background: PAPER, borderRadius: '6px', overflow: 'hidden', border: `1px solid ${LINE}`, cursor: 'pointer', display: 'block', textDecoration: 'none', color: 'inherit' }}>
-                <div style={{ height: '170px', overflow: 'hidden' }}>
+              <Link key={b.id} to={`/news/${b.id}`} className="lk-mbs-news"
+                style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+                <div style={{ aspectRatio: '16 / 10', overflow: 'hidden' }}>
                   <img src={safeHttpUrl(b.imageUrl) ? optimizeImage(b.imageUrl, IMAGE_WIDTHS.card) : newsFallbackPhotos[i % newsFallbackPhotos.length]} alt={b.title} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
-                <div style={{ padding: '18px' }}>
-                  <span style={{ background: CREAM, color: FOREST, fontSize: '9.5px', fontWeight: '600', letterSpacing: '0.05em', padding: '4px 10px', borderRadius: '3px', fontFamily: SANS }}>{b.category || 'News'}</span>
-                  <div style={{ fontWeight: '500', fontSize: '14px', color: INK, lineHeight: 1.5, margin: '12px 0', fontFamily: SERIF }}>{b.title}</div>
-                  <span style={{ fontSize: '11.5px', color: BRASS, fontWeight: '600', fontFamily: SANS }}>Read More →</span>
+                <div style={{ padding: '18px 0 0' }}>
+                  <span className="lk-mbs-kicker">{b.category || 'News'}</span>
+                  <div className="lk-mbs-card-title" style={{ margin: '8px 0 14px' }}>{b.title}</div>
+                  <span className="lk-mbs-link">Read more</span>
                 </div>
               </Link>
             ))}
@@ -675,20 +604,19 @@ export default function Home() {
       </div>
 
       {/* NEWSLETTER */}
-      <div style={{ background: CREAM, padding: '70px 0' }}>
+      <div style={{ borderTop: `1px solid ${LINE}`, padding: '80px 0' }}>
         <Reveal>
-          <div className="section-container" style={{ maxWidth: '600px', margin: '0 auto', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: MOSS, fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '12px', fontFamily: SANS }}>Newsletter</div>
-            <h2 style={{ fontSize: '28px', fontWeight: '500', color: INK, marginBottom: '12px', fontFamily: SERIF }}>Stay Updated with Our Latest News</h2>
-            <p style={{ fontSize: '13px', color: '#6b6a5c', marginBottom: '26px', fontFamily: SANS }}>Resort updates, promos, and stories delivered straight to your inbox.</p>
+          <div className="section-container lk-mbs-head" style={{ maxWidth: '600px', margin: '0 auto', padding: 0 }}>
+            <h2 className="lk-mbs-title">Stay in touch</h2>
+            <p className="lk-mbs-text" style={{ marginBottom: 26 }}>Resort updates, promos and stories, straight to your inbox.</p>
             <form onSubmit={subscribeToNewsletter} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', maxWidth: '480px', margin: '0 auto' }}>
               <label htmlFor="newsletter-email" style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>Email address</label>
               <input id="newsletter-email" name="email" type="email" required maxLength={254} placeholder="Enter your email address" value={newsletterEmail}
                 onChange={event => setNewsletterEmail(event.target.value)}
-                style={{ flex: '1 1 240px', minWidth: '180px', border: `1px solid ${LINE}`, borderRadius: '3px', padding: '13px 16px', fontSize: '13px', outline: 'none', fontFamily: SANS, background: PAPER, transition: 'border-color 0.3s' }}
+                style={{ flex: '1 1 240px', minWidth: '180px', border: 0, borderBottom: '1px solid #1f201b', borderRadius: 0, padding: '13px 4px', fontSize: '14px', outline: 'none', fontFamily: SANS, background: 'transparent', transition: 'border-color 0.3s' }}
                 onFocus={e => e.currentTarget.style.borderColor = FOREST}
-                onBlur={e => e.currentTarget.style.borderColor = LINE} />
-              <button type="submit" disabled={newsletterSubmitting} style={{ background: BRASS, color: '#fff', border: 'none', borderRadius: '3px', padding: '13px 26px', fontSize: '12.5px', fontWeight: '600', letterSpacing: '0.04em', cursor: newsletterSubmitting ? 'wait' : 'pointer', opacity: newsletterSubmitting ? 0.7 : 1, fontFamily: SANS, whiteSpace: 'nowrap' }}>
+                onBlur={e => e.currentTarget.style.borderColor = '#1f201b'} />
+              <button type="submit" disabled={newsletterSubmitting} style={{ background: '#1f201b', color: '#fff', border: 'none', borderRadius: 0, padding: '13px 26px', fontSize: '12px', fontWeight: '400', letterSpacing: '0.18em', cursor: newsletterSubmitting ? 'wait' : 'pointer', opacity: newsletterSubmitting ? 0.7 : 1, fontFamily: SANS, whiteSpace: 'nowrap' }}>
                 {newsletterSubmitting ? 'SUBSCRIBING…' : 'SUBSCRIBE'}
               </button>
             </form>
@@ -699,11 +627,45 @@ export default function Home() {
       </div>
 
       <style>{`
+        /* Hotel-style editorial layout: white page, big photos, uppercase
+           titles, light text and underlined uppercase links. */
+        .lk-mbs { max-width: 1180px; margin: 0 auto; padding: 100px 40px; box-sizing: border-box; color: #1f201b; }
+        .lk-mbs-title { margin: 0 0 18px; font: 400 clamp(24px, 2.6vw, 34px)/1.2 'Marcellus', serif !important; letter-spacing: .08em !important; text-transform: uppercase; color: #1f201b; }
+        .lk-mbs-text { margin: 0 0 26px; max-width: 640px; font: 300 16px/1.75 'Jost', sans-serif; letter-spacing: .02em; color: #3d3f36; }
+        .lk-mbs-link { display: inline-block; border: 0; border-bottom: 1px solid #1f201b; background: none; padding: 10px 20px; color: #1f201b; font: 400 14px 'Jost', sans-serif; letter-spacing: .18em; text-transform: uppercase; text-decoration: none; cursor: pointer; transition: opacity .2s; }
+        .lk-mbs-link:hover { opacity: .6; }
+        .lk-mbs-solid { border: 1px solid #1f201b; background: #1f201b; color: #fff; padding: 15px 34px; font: 400 13px 'Jost', sans-serif; letter-spacing: .18em; text-transform: uppercase; cursor: pointer; }
+        .lk-mbs-solid:hover:not(:disabled) { background: transparent; color: #1f201b; }
+        .lk-mbs-solid:disabled { opacity: .5; cursor: not-allowed; }
+        .lk-mbs-kicker { font: 300 12px 'Jost', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #8a8b80; }
+        .lk-mbs-story { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+        .lk-mbs-tall { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; }
+        .lk-mbs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: 44px; }
+        .lk-mbs-card { display: grid; justify-items: start; gap: 14px; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: #1f201b; }
+        .lk-mbs-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; transition: opacity .25s; }
+        .lk-mbs-card:hover img { opacity: .85; }
+        .lk-mbs-card-title { font: 400 17px/1.4 'Jost', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #1f201b; }
+        .lk-mbs-card .lk-mbs-link { padding: 8px 20px; }
+        .lk-mbs-duo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 40px; padding-top: 0; }
+        .lk-mbs-duo > div:nth-child(2) { padding-top: 0; }
+        .lk-mbs-feature img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; margin-bottom: 36px; }
+        .lk-mbs-duo > div:nth-child(2) .lk-mbs-feature img { aspect-ratio: 4 / 3.1; }
+        .lk-mbs-head { text-align: center; padding-bottom: 44px; }
+        .lk-mbs-head .lk-mbs-text { margin-left: auto; margin-right: auto; }
+        .lk-mbs-cta { border-top: 1px solid ${LINE}; }
+        .lk-mbs-news img { transition: opacity .25s; }
+        .lk-mbs-news:hover img { opacity: .85; }
         @media (max-width: 900px) {
-          .responsive-grid-5 { grid-template-columns: repeat(2, 1fr) !important; }
-          .responsive-grid-5 > div:nth-child(5) { border-right: none !important; }
+          .lk-mbs { padding: 70px 22px; }
+          .lk-mbs-story, .lk-mbs-duo { grid-template-columns: 1fr; gap: 50px; }
+          .lk-mbs-duo { padding-top: 0; }
+          .lk-mbs-duo > div:nth-child(2) .lk-mbs-feature img { aspect-ratio: 16 / 9; }
         }
-        .responsive-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); }
+        @media (max-width: 560px) {
+          .lk-mbs-pair { grid-template-columns: 1fr; gap: 34px; }
+          .lk-mbs-text { font-size: 15px; }
+          .lk-mbs-link { font-size: 12px; padding: 9px 14px; letter-spacing: .14em; }
+        }
       `}</style>
     </div>
   );
