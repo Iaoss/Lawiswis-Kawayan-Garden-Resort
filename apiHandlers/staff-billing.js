@@ -231,6 +231,12 @@ function groupStayChange(reservation, stayChange) {
       checkOutTime: formatClock24(slot.checkOut),
       preferredCheckOutTime: slot.checkOut,
       roomExtensionHours: 0,
+      // A standard block replaces any agreed extra hours on the package.
+      ...(Number(reservation.packageExtensionFee) > 0 ? {
+        packageExtensionFee: 0,
+        totalAmount: Math.round((Number(reservation.totalAmount || 0) - Number(reservation.packageExtensionFee)) * 100) / 100,
+        subtotalAmount: Math.round((Number(reservation.subtotalAmount || reservation.totalAmount || 0) - Number(reservation.packageExtensionFee)) * 100) / 100,
+      } : {}),
     } : {}),
     // The package fee is flat; only the per-guest-per-night figure changes.
     ...(guests > 0 && Number(reservation.packageBundleFee) > 0
@@ -330,7 +336,7 @@ export async function assignCorporateRooms({ staff, reservationId, roomIds, step
     const extensionItems = roomExtensionFee > 0 ? [{
       id: 'corporate-room-time-extension',
       kind: 'corporate-time-extension',
-      description: `Custom schedule extension · ${stay.roomExtensionHours} extra hours at 10% per hour`,
+      description: `Extra agreed hours on rooms · ${stay.roomExtensionHours} h at 10% per hour`,
       amount: roomExtensionFee,
       addedAt: new Date().toISOString(),
     }] : [];
@@ -349,7 +355,7 @@ export async function assignCorporateRooms({ staff, reservationId, roomIds, step
       .reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const otherCharges = money(Number(reservation.extraCharges || 0) - previousRoomCharges);
     const extraCharges = money(otherCharges + baseRoomTotal + roomExtensionFee);
-    const total = money(Number(reservation.totalAmount || 0) + extraCharges);
+    const total = money(Number(stay.totalAmount || 0) + extraCharges);
     remove.forEach(item => { if (item.blockId) transaction.delete(adminDb.collection('reservations').doc(item.blockId)); });
     const groupName = reservation.companyName || reservation.guestName || 'Group';
     added.forEach(({ roomId, room, ref: blockRef }) => {

@@ -747,9 +747,6 @@ export default function CorporateBooking() {
                 ['Base room total', pickedRooms.length
                   ? roomChargeEstimate === null ? 'Rate confirmed by the resort' : `About ₱${roomChargeEstimate.toLocaleString()}`
                   : '₱0 (no rooms selected)'],
-                ...(form.bookingType === 'overnight' ? [['Custom time extension', pickedRooms.length
-                  ? roomExtensionEstimate === null ? 'Rate confirmed by the resort' : `₱${roomExtensionEstimate.toLocaleString()} (${formatHours(roomExtensionHours)} extra hours)`
-                  : '₱0 (no rooms selected)']] : []),
                 ['Meal plan', CORPORATE_MEAL_PLANS.find(plan => plan.id === form.mealPlan)?.label || 'No meals'],
                 ...(selectedPackage.id === 'flex' && form.wholePropertyRental ? [['Whole-property rental', 'Requested; availability and price to be confirmed']] : []),
               ].map(([term, value]) => <div key={term} style={{ minWidth: 0 }}><dt style={{ color: '#6b6a5c', fontSize: '11px' }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>)}
@@ -798,10 +795,6 @@ export default function CorporateBooking() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
                     <span>Base room total (estimate)</span>
                     <span>{roomChargeEstimate === null ? 'Rate confirmed by resort' : `₱${roomChargeEstimate.toLocaleString()}`}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-                    <span>Custom time extension (+10%/hr · {formatHours(roomExtensionHours)} extra hours)</span>
-                    <span>{roomExtensionEstimate === null ? 'Rate confirmed by resort' : `₱${roomExtensionEstimate.toLocaleString()}`}</span>
                   </div>
                   {customSchedule && <p style={{ margin: 0, color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>Custom check-in/check-out is subject to resort availability confirmation.</p>}
                 </div>

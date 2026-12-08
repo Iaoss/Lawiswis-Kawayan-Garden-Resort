@@ -242,8 +242,11 @@ export async function createCorporateReservation(body, staff = null) {
     if (wholePropertyRental && packageDetails.id !== 'flex') {
       return reply(400, { error: 'Whole-property rental is available only with Bamboo Flex.' });
     }
-    const totalAmount = packageDetails.totalAmount;
-    if (!Number.isSafeInteger(totalAmount) || totalAmount <= 0) {
+    // Extra agreed hours (staff only) cost 10% of the package per hour, so a
+    // group with no rooms pays for them too. Rooms add their own 10% below.
+    const packageExtensionFee = getCorporateRoomExtensionFee(packageDetails.bundleFee, roomExtensionHours);
+    const totalAmount = Math.round((packageDetails.totalAmount + packageExtensionFee) * 100) / 100;
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0 || totalAmount > Number.MAX_SAFE_INTEGER) {
       return reply(400, { error: 'The group total is outside the supported booking range.' });
     }
 
@@ -284,6 +287,7 @@ export async function createCorporateReservation(body, staff = null) {
       totalStayHours,
       roomExtensionHours,
       roomExtensionFee: 0,
+      packageExtensionFee,
       preferredCheckInTime: normalizedCheckInTime,
       preferredCheckOutTime: normalizedCheckOutTime,
       // The booked times, e.g. "8:00 AM" / "5:00 PM", like every other booking.
@@ -372,7 +376,7 @@ export async function createCorporateReservation(body, staff = null) {
             roomChargeItems.push({
               id: 'corporate-room-time-extension',
               kind: 'corporate-time-extension',
-              description: `Custom schedule extension · ${roomExtensionHours} extra hours at 10% per hour`,
+              description: `Extra agreed hours on rooms · ${roomExtensionHours} h at 10% per hour`,
               amount: roomExtensionFee,
               addedAt: new Date().toISOString(),
             });
@@ -460,7 +464,8 @@ export async function createCorporateReservation(body, staff = null) {
         preferredCheckInTime: normalizedCheckInTime,
         preferredCheckOutTime: normalizedCheckOutTime,
         selectedRooms: (reservation.assignedRooms || []).map(room => room.roomNumber),
-        packageAmount: reservation.totalAmount,
+        packageAmount: reservation.totalAmount - packageExtensionFee,
+        packageExtensionFee,
         roomCharges: baseRoomCharges,
         roomExtensionHours: reservation.roomExtensionHours,
         roomExtensionFee: reservation.roomExtensionFee,
@@ -475,6 +480,7 @@ export async function createCorporateReservation(body, staff = null) {
       reservationId: reservationRef.id,
       totalAmount: reservation.totalAmount + reservation.extraCharges,
       packageAmount: reservation.totalAmount,
+      packageExtensionFee,
       roomCharges: reservation.extraCharges,
       baseRoomCharges,
       roomExtensionHours: reservation.roomExtensionHours,

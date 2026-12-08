@@ -149,7 +149,7 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
         </div>
         {!isTour && form.scheduleOption === 'custom' && (
           <p style={{ margin: '8px 0 0', fontSize: 11.5, color: MUTED }}>
-            Only for times agreed with the group. Hours beyond the usual 21-hour stay are charged at 10% of the room rate per hour once rooms are assigned in Billing.
+            Only for times agreed with the group. Each hour beyond the usual stay (21 hours for the first night, 24 for each extra night) costs 10% of the package per hour, plus 10% of the room charges per hour if rooms are assigned.
           </p>
         )}
         <div style={{ marginTop: 12 }}>

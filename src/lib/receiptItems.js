@@ -39,12 +39,16 @@ export function getReceiptLineItems(reservation = {}) {
     const rate = Number(reservation.packageRate || 0);
     const stay = nights > 1 ? ` × ${nights} nights` : '';
     const bundleFee = Number(reservation.packageBundleFee || 0);
+    const extraHoursFee = money(reservation.packageExtensionFee);
     booking.push({
       label: bundleFee > 0
         ? `${reservation.packageName || 'Group package'}${guests ? ` · ${guests} guests` : ''} · flat group bundle`
         : `${reservation.packageName || 'Group package'}${guests ? ` · ${guests} guests` : ''}${rate ? ` × ₱${rate.toLocaleString()}` : ''}${stay}`,
-      amount: money(total + discount),
+      amount: money(total + discount - extraHoursFee),
     });
+    if (extraHoursFee > 0) {
+      booking.push({ label: `Extra agreed hours · ${Number(reservation.roomExtensionHours || 0)} h at 10% of the package per hour`, amount: extraHoursFee });
+    }
   } else if (reservation.cottageOnly) {
     // Cottage-only tour: swimming entrance per person (the cottage is added below).
     const adults = Number(reservation.adults || 0);
