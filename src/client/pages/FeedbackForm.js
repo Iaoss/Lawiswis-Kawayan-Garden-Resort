@@ -374,7 +374,8 @@ function Styles() {
 .lk-input input,.lk-input textarea{flex:1; border:0; outline:0; background:none; font-family:inherit;
   font-size:13.5px; color:var(--ink); padding:13px 0; resize:vertical}
 .lk-input--area{padding:0 14px}
-.lk-input textarea{line-height:1.65; min-height:104px}
+.lk-input textarea{display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box; align-self:stretch; line-height:1.65; min-height:104px}
+.lk-input--area{display:block}
 .lk-input ::placeholder{color:#a7b2ab}
 .lk-count{position:absolute; right:2px; bottom:-16px; font-size:10.5px; color:#a7b2ab}
 
