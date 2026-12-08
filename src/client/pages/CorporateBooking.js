@@ -10,7 +10,7 @@ import {
 import { NAME_PATTERN, joinGuestName } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
 import { FACEBOOK_CONTACT_METHOD, PREFERRED_CONTACT_METHODS, getContactFieldErrors, getContactLinkError } from '../../lib/preferredContactMethods';
-import { CREAM, FOREST, FOREST_DEEP, INK, LINE, PAPER, SERIF, SANS } from '../components/clientTheme';
+import { BRASS, CREAM, FOREST, FOREST_DEEP, INK, LINE, PAPER, SERIF, SANS } from '../components/clientTheme';
 import { useResortAvailability } from '../components/ResortAvailabilityContext';
 import { openBookingTypeModal } from '../lib/bookingTypeModal';
 import { CLIENT_TYPES, DEFAULT_PAYMENT_TERMS_DAYS, normalizeAgencyDetails, PAY_LATER_LABEL, perDiemFit } from '../../lib/agencyBilling';
@@ -433,6 +433,35 @@ export default function CorporateBooking() {
           .corporate-packages-top .pkg-table { display: none !important; }
           .corporate-packages-top .pkg-cards { display: grid !important; }
         }
+        .lk-room-tray { position: sticky; bottom: 12px; z-index: 20; margin-top: 18px; background: ${CREAM}; color: ${INK};
+          border: 1px solid ${LINE}; border-left: 4px solid ${BRASS}; padding: 16px 18px; display: grid; gap: 12px;
+          box-shadow: 0 14px 30px -12px rgba(35,42,27,.35); font-family: ${SANS}; }
+        .lk-room-tray__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+        .lk-room-tray__kicker { display: block; color: ${BRASS}; font: 600 10px ${SANS}; letter-spacing: .16em; text-transform: uppercase; }
+        .lk-room-tray__count { display: block; font: 500 26px/1.1 ${SERIF}; color: ${FOREST_DEEP}; }
+        .lk-room-tray__count span { font: 400 14px ${SANS}; color: #6b6a5c; }
+        .lk-room-tray__total { display: grid; justify-items: end; font-size: 11px; color: #6b6a5c; }
+        .lk-room-tray__total strong { font: 500 20px ${SERIF}; color: ${FOREST_DEEP}; }
+        .lk-room-tray__chips { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; }
+        .lk-room-tray__chips li { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid ${LINE}; padding: 4px 4px 4px 4px; max-width: 240px; }
+        .lk-room-tray__chips img { width: 36px; height: 36px; object-fit: cover; display: block; }
+        .lk-room-tray__chips li > span { font: 600 12px/1.3 ${SANS}; color: ${FOREST_DEEP}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lk-room-tray__chips em { display: block; font: 400 11px ${SANS}; font-style: normal; color: #6b6a5c; }
+        .lk-room-tray__chips button { border: 0; background: transparent; color: #6b6a5c; width: 28px; height: 28px; font-size: 18px; line-height: 1; cursor: pointer; }
+        .lk-room-tray__chips button:hover { color: #9b2c24; }
+        .lk-room-tray__meter { display: grid; gap: 6px; }
+        .lk-room-tray__bar { height: 6px; background: #e7e0cb; overflow: hidden; }
+        .lk-room-tray__bar span { display: block; height: 100%; transition: width .3s ease; }
+        .lk-room-tray__meter-text { font-size: 12px; color: ${FOREST}; }
+        .lk-room-tray__actions { display: flex; justify-content: flex-end; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .lk-room-tray__clear { border: 0; background: none; color: ${INK}; font: 500 11px ${SANS}; letter-spacing: .14em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+        .lk-room-tray__next { border: 0; background: ${FOREST_DEEP}; color: #fff; padding: 12px 18px; font: 600 11px ${SANS}; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+        .lk-room-tray__next:disabled { opacity: .45; cursor: not-allowed; }
+        @media (max-width: 520px) {
+          .lk-room-tray { padding: 14px; bottom: 78px; } /* clears the chat button */
+          .lk-room-tray__actions { justify-content: space-between; }
+          .lk-room-tray__next { flex: 1; }
+        }
         .pkg-table tbody tr:nth-child(even) { background: #f5f5f5; }
         .pkg-table th, .pkg-table td { border-right: 1px solid #dedede; }
         .pkg-table th:last-child, .pkg-table td:last-child { border-right: 0; }
@@ -742,15 +771,50 @@ export default function CorporateBooking() {
                 )}
               </>
             )}
-            {roomIds.length > 0 && (
-              <p role="status" style={{ margin: '12px 0 0', color: FOREST, font: `600 13px/1.6 ${SANS}` }}>
-                {roomIds.length} room{roomIds.length === 1 ? '' : 's'} selected · capacity for {selectedRoomCapacity} of {totalGuests || 0} guests.
-                {roomChargeEstimate === null
-                  ? ' The resort will confirm the selected-room total.'
-                  : ` Published-rate estimate: ₱${roomChargeEstimate.toLocaleString()}${form.bookingType === 'daytour' ? ' for the day' : ` for ${nights} night${nights === 1 ? '' : 's'}`}.`}
-                {' '}The selected rooms are held for your group once you book.
-              </p>
-            )}
+            {roomIds.length > 0 && (() => {
+              const guestsNeeded = totalGuests || 0;
+              const covered = Math.min(selectedRoomCapacity, guestsNeeded);
+              const share = guestsNeeded ? Math.round((covered / guestsNeeded) * 100) : 100;
+              const enough = !guestsNeeded || selectedRoomCapacity >= guestsNeeded;
+              return (
+                <div role="status" aria-live="polite" className="lk-room-tray">
+                  <div className="lk-room-tray__head">
+                    <div>
+                      <span className="lk-room-tray__kicker">Your rooms</span>
+                      <strong className="lk-room-tray__count">{roomIds.length} <span>room{roomIds.length === 1 ? '' : 's'} picked</span></strong>
+                    </div>
+                    <div className="lk-room-tray__total">
+                      {roomChargeEstimate === null
+                        ? <span>Rate confirmed by the resort</span>
+                        : <><span>Rooms, about</span><strong>₱{roomChargeEstimate.toLocaleString()}</strong><span>{form.bookingType === 'daytour' ? 'for the day' : `${nights} night${nights === 1 ? '' : 's'}`}</span></>}
+                    </div>
+                  </div>
+                  <ul className="lk-room-tray__chips">
+                    {pickedRooms.map(room => (
+                      <li key={room.id}>
+                        {(room.cover || room.gallery?.[0]) && <img src={room.cover || room.gallery[0]} alt="" />}
+                        <span>{room.title || `Room ${room.roomNumber || room.id}`}<em>sleeps {getRoomMaximumGuests(room) || '?'}</em></span>
+                        <button type="button" onClick={() => toggleRoom(room.id)} aria-label={`Remove ${room.title || `Room ${room.roomNumber || room.id}`}`}>×</button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="lk-room-tray__meter" aria-label={`Beds for ${covered} of ${guestsNeeded} guests`}>
+                    <div className="lk-room-tray__bar"><span style={{ width: `${share}%`, background: enough ? FOREST : BRASS }} /></div>
+                    <span className="lk-room-tray__meter-text">
+                      {enough
+                        ? `Sleeps all ${guestsNeeded} guests${selectedRoomCapacity > guestsNeeded ? ` (room for ${selectedRoomCapacity})` : ''}`
+                        : `Sleeps ${selectedRoomCapacity} of ${guestsNeeded} guests: add ${guestsNeeded - selectedRoomCapacity} more bed${guestsNeeded - selectedRoomCapacity === 1 ? '' : 's'}, or clear to book without rooms`}
+                    </span>
+                  </div>
+                  <div className="lk-room-tray__actions">
+                    <button type="button" className="lk-room-tray__clear" onClick={() => setRoomIds([])}>Clear all</button>
+                    <button type="button" className="lk-room-tray__next" onClick={nextGroupStep} disabled={!enough}>
+                      Next: review &amp; pay →
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
           )}
 
