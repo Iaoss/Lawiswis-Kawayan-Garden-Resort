@@ -947,7 +947,10 @@ export default function Billing() {
                         );
                       }) : (
                         <>
-                          <Receipt label={selected.cottageOnly ? 'Entrance + cottage' : 'Booking (room, guests, cottage)'} value={formatCurrency(selected.totalAmount)} />
+                          {selected.type === 'corporate' ? (<>
+                            <Receipt label={`Group package · ${selected.packageName || 'Group'}${selected.totalGuests ? ` · ${selected.totalGuests} guests` : ''} (flat fee)`} value={formatCurrency(Number(selected.totalAmount || 0) - Number(selected.packageExtensionFee || 0))} />
+                            {Number(selected.packageExtensionFee) > 0 && <Receipt label={`Extra agreed hours · ${Number(selected.roomExtensionHours || 0)} h at 10% of the package`} value={formatCurrency(selected.packageExtensionFee)} />}
+                          </>) : <Receipt label={selected.cottageOnly ? 'Entrance + cottage' : 'Booking (room, guests, cottage)'} value={formatCurrency(selected.totalAmount)} />}
                           {lineItems.map(item => <Receipt key={item.id || item.description} label={item.description} value={formatCurrency(item.amount)} />)}
                           {otherExtras > 0.004 && <Receipt label="Other charges" value={formatCurrency(otherExtras)} />}
                         </>
