@@ -27,7 +27,7 @@ function overlaps(start, end, reservation) {
 }
 
 function unavailableStatus(status) {
-  return ['maintenance', 'cleaning', 'unavailable', 'out-of-service'].includes(String(status || '').toLowerCase());
+  return ['maintenance', 'cleaning', 'unavailable', 'out-of-service', 'out-of-order'].includes(String(status || '').toLowerCase());
 }
 
 export default async function handler(req, res) {
@@ -53,6 +53,29 @@ export default async function handler(req, res) {
       || endDate < startDate
       || endDate > maxDateKey)) {
       return res.status(400).json({ error: 'Choose a valid date range within the next two months.' });
+    }
+
+    // One room, checked fresh (no cache): the booking page asks this when it
+    // opens, so a guest learns the room is taken before filling in the form.
+    // Reads only that room's bookings, the same check the booking itself runs.
+    const { roomId } = req.query || {};
+    if (hasStart && roomId) {
+      res.setHeader('Cache-Control', 'no-store');
+      const [roomSnap, roomBookings] = await Promise.all([
+        adminDb.collection('rooms').doc(String(roomId)).get(),
+        adminDb.collection('reservations').where('roomId', '==', String(roomId)).get(),
+      ]);
+      if (!roomSnap.exists) return res.status(404).json({ error: 'Room not found.' });
+      if (unavailableStatus(roomSnap.data().status)) {
+        return res.status(200).json({ roomId, available: false, reason: 'closed' });
+      }
+      const taken = roomBookings.docs.some(doc => {
+        const data = doc.data();
+        const checkIn = dateKey(data.checkIn);
+        const checkOut = dateKey(data.checkOut);
+        return checkIn && checkOut && overlaps(startDate, endDate, { ...data, checkIn, checkOut });
+      });
+      return res.status(200).json({ roomId, available: !taken, reason: taken ? 'booked' : '' });
     }
 
     // Only bookings that can still hold a room, shared for a few seconds
