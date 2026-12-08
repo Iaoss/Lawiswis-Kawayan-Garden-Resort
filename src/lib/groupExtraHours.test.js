@@ -18,3 +18,15 @@ test('the receipt shows the package and the extra hours as separate lines', () =
   expect(lines).toContain('2000');
   expect(lines).toContain('600');
 });
+
+test('meals are priced per guest eating and appear on the receipt', () => {
+  const { priceService } = require('./services');
+  expect(priceService('meal-plated', { persons: 10 })).toMatchObject({ amount: 3500, description: 'Plated meal · 10 guests × ₱350' });
+  expect(priceService('meal-buffet', { persons: 4 }).amount).toBe(4368);
+  expect(priceService('meal-buffet', { persons: 0 }).error).toBeTruthy();
+  const lines = JSON.stringify(getReceiptLineItems({
+    type: 'corporate', packageName: 'Bamboo Core', totalGuests: 15, packageBundleFee: 2000, totalAmount: 2000,
+    extraCharges: 3500, extraChargeItems: [{ id: 'm', description: 'Plated meal · 10 guests × ₱350', amount: 3500, serviceId: 'meal-plated' }],
+  }));
+  expect(lines).toContain('Plated meal · 10 guests');
+});

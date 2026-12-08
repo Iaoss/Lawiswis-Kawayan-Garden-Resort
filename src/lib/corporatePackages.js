@@ -26,6 +26,10 @@ export const CORPORATE_MEAL_PLANS = [
   { id: 'managed-buffet', label: 'Managed buffet' },
 ];
 
+// Meal prices per guest. Meals are ordered at the resort for the guests who
+// want them and added in Billing (see services.js).
+export const GROUP_MEALS = { plated: 350, buffet: 1092 };
+
 export const CORPORATE_TOUR_TIME_SLOTS = {
   day: { id: 'daytour', label: 'Day Tour · 8:00 AM – 5:00 PM', checkIn: '08:00', checkOut: '17:00' },
   night: { id: 'nighttour', label: 'Night Tour · 5:00 PM – 10:00 PM', checkIn: '17:00', checkOut: '22:00' },

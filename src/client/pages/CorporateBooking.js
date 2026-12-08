@@ -5,7 +5,7 @@ import { createPayMongoCheckout } from '../../lib/paymongo';
 import { getOnlinePaymentAmount, RESERVATION_DEPOSIT_PERCENTAGE } from '../../lib/paymentPolicy';
 import {
   formatCorporateGuestRange, formatLongDate, getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomExtensionFee, getCorporateScheduleHours, getCorporateStayDurationError, getEarliestGroupDate, getGroupAdvanceNoticeError, getGroupGuestError,
-  CORPORATE_FEATURE_ROWS, CORPORATE_MEAL_PLANS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
+  CORPORATE_FEATURE_ROWS, GROUP_MEALS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
 } from '../../lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
@@ -58,7 +58,6 @@ export default function CorporateBooking() {
     scheduleOption: 'morning',
     preferredCheckInTime: '11:00',
     preferredCheckOutTime: '08:00',
-    mealPlan: 'none',
     wholePropertyRental: false,
     notes: '',
     clientType: 'family',
@@ -367,7 +366,6 @@ export default function CorporateBooking() {
             scheduleOption: form.bookingType === 'overnight' ? form.scheduleOption : form.tourPeriod,
             preferredCheckInTime: form.preferredCheckInTime,
             preferredCheckOutTime: form.preferredCheckOutTime,
-            mealPlan: form.mealPlan,
             wholePropertyRental: selectedPackage.id === 'flex' && form.wholePropertyRental,
             notes: form.notes.trim(),
             clientType: form.clientType,
@@ -603,14 +601,9 @@ export default function CorporateBooking() {
           <section style={{ background: '#fff', border: `1px solid ${LINE}`, padding: '24px', minWidth: 0 }}>
             <h2 style={{ color: FOREST_DEEP, font: `500 28px ${SERIF}`, margin: '0 0 6px' }}>Choose your rooms</h2>
             <p style={{ margin: '0 0 14px', color: '#626355', font: `13px/1.6 ${SANS}` }}>Rooms are optional. Choose the specific available rooms your group wants, or continue without selecting rooms. Every selected room is charged separately at its room rate and added to the group package fee. The resort can also assign rooms later.</p>
-            <label style={{ ...labelStyle, maxWidth: '420px', marginBottom: '14px' }}>Meal plan
-              <select name="mealPlan" value={form.mealPlan} onChange={changeField} style={inputStyle}>
-                {CORPORATE_MEAL_PLANS.map(plan => <option key={plan.id} value={plan.id}>{plan.label}</option>)}
-              </select>
-              <span style={{ color: '#626355', font: `12px/1.5 ${SANS}`, letterSpacing: 0, textTransform: 'none' }}>
-                Meal-plan charges are not included in the package or room rates; the resort will confirm the price.
-              </span>
-            </label>
+            <p style={{ margin: '0 0 14px', color: '#626355', font: `12px/1.6 ${SANS}` }}>
+              <strong style={{ color: INK }}>Meals are optional</strong> and not included in the package. You’re welcome to bring your own food. Meals can be ordered at the resort for the guests who want them: plated meal ₱{GROUP_MEALS.plated.toLocaleString()} or buffet ₱{GROUP_MEALS.buffet.toLocaleString()} per guest, paid with your balance.
+            </p>
             {selectedPackage?.id === 'flex' && (
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', margin: '0 0 14px', color: INK, font: `13px/1.5 ${SANS}` }}>
                 <input type="checkbox" name="wholePropertyRental" checked={form.wholePropertyRental} onChange={changeField} style={{ marginTop: '3px' }} />
@@ -747,7 +740,6 @@ export default function CorporateBooking() {
                 ['Base room total', pickedRooms.length
                   ? roomChargeEstimate === null ? 'Rate confirmed by the resort' : `About ₱${roomChargeEstimate.toLocaleString()}`
                   : '₱0 (no rooms selected)'],
-                ['Meal plan', CORPORATE_MEAL_PLANS.find(plan => plan.id === form.mealPlan)?.label || 'No meals'],
                 ...(selectedPackage.id === 'flex' && form.wholePropertyRental ? [['Whole-property rental', 'Requested; availability and price to be confirmed']] : []),
               ].map(([term, value]) => <div key={term} style={{ minWidth: 0 }}><dt style={{ color: '#6b6a5c', fontSize: '11px' }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>)}
             </dl>
@@ -809,12 +801,12 @@ export default function CorporateBooking() {
                     <span>Package + room estimate</span><span>₱{(groupPackageTotal + roomTotalEstimate).toLocaleString()}</span>
                   </div>}
                   <p style={{ margin: '-4px 0 14px', color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>
-                    Room charges are added separately to your booking balance. The {RESERVATION_DEPOSIT_PERCENTAGE}% deposit is calculated on the group package only; the resort confirms any date-based room adjustments and meal-plan charges.
+                    Room charges are added separately to your booking balance. The {RESERVATION_DEPOSIT_PERCENTAGE}% deposit is calculated on the group package only; the resort confirms any date-based room adjustments. Meals ordered at the resort are added to your balance.
                   </p>
                 </>
               ) : (
                 <p style={{ margin: '-6px 0 14px', color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>
-                  No rooms selected, so room charges and room extension are ₱0. {customSchedule && 'The custom schedule is subject to resort availability confirmation. '}Optional meal-plan prices are confirmed separately by the resort.
+                  No rooms selected, so room charges and room extension are ₱0. {customSchedule && 'The custom schedule is subject to resort availability confirmation. '}Meals ordered at the resort are added to your balance.
                 </p>
               )}
               {isGovernment ? (
@@ -831,7 +823,7 @@ export default function CorporateBooking() {
               )}
             </>
           ) : <p style={{ color: 'rgba(255,255,255,.78)', font: `13px/1.6 ${SANS}` }}>Corporate packages are available for groups of 15 guests or more.</p>}
-          <p style={{ borderTop: '1px solid rgba(255,255,255,.2)', paddingTop: '16px', margin: '20px 0 0', color: 'rgba(255,255,255,.7)', font: `11px/1.7 ${SANS}` }}>Your request is subject to resort confirmation. Optional accommodation/meal packages and whole property rental require availability confirmation.</p>
+          <p style={{ borderTop: '1px solid rgba(255,255,255,.2)', paddingTop: '16px', margin: '20px 0 0', color: 'rgba(255,255,255,.7)', font: `11px/1.7 ${SANS}` }}>Your request is subject to resort confirmation. Optional rooms and whole property rental require availability confirmation.</p>
           {packageFeatures.length > 0 && <div aria-label="Included package benefits" style={{ marginTop: '18px', display: 'grid', gap: '7px', color: '#f1ead9', font: `11px/1.5 ${SANS}` }}>{packageFeatures.slice(0, 4).map(feature => <span key={feature.id}>✓ {feature.label}</span>)}</div>}
         </aside>
       </div>

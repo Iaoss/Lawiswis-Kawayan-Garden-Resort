@@ -753,14 +753,19 @@ export default function Billing() {
                       <label style={{ fontSize: 11, fontWeight: 600, color: SUBTEXT, marginTop: 6 }}>Service from the rate card</label>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                         <select value={service.serviceId} aria-label="Service"
-                          onChange={e => setService({ serviceId: e.target.value, hours: e.target.value === 'spa' ? 1 : 4, persons: 5 })}
+                          onChange={e => setService({
+                            serviceId: e.target.value,
+                            hours: e.target.value === 'spa' ? 1 : 4,
+                            // Meals: start from the group size; staff change it to who is eating.
+                            persons: getService(e.target.value)?.perPerson ? (Number(selected?.totalGuests || selected?.adults) || 1) : 5,
+                          })}
                           style={{ ...inp, flex: '1 1 150px' }}>
                           {SERVICES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
                         </select>
-                        <input type="number" aria-label="Hours" title="Hours" min={service.serviceId === 'spa' ? 1 : 4} max={selectedService?.maxHours} value={service.hours}
-                          onChange={e => setService(prev => ({ ...prev, hours: e.target.value }))} style={{ ...inp, width: 70 }} />
-                        {service.serviceId === 'photoshoot' && (
-                          <input type="number" aria-label="People" title="People" min="1" max={selectedService?.maxPersons} value={service.persons}
+                        {!selectedService?.perPerson && <input type="number" aria-label="Hours" title="Hours" min={service.serviceId === 'spa' ? 1 : 4} max={selectedService?.maxHours} value={service.hours}
+                          onChange={e => setService(prev => ({ ...prev, hours: e.target.value }))} style={{ ...inp, width: 70 }} />}
+                        {(service.serviceId === 'photoshoot' || selectedService?.perPerson) && (
+                          <input type="number" aria-label={selectedService?.perPerson ? 'Guests eating' : 'People'} title={selectedService?.perPerson ? 'Guests eating' : 'People'} min="1" max={selectedService?.maxPersons} value={service.persons}
                             onChange={e => setService(prev => ({ ...prev, persons: e.target.value }))} style={{ ...inp, width: 70 }} />
                         )}
                         <button type="button" onClick={handleAddService} disabled={billingBusy || !servicePrice || Boolean(servicePrice.error)} style={btn()}>
@@ -768,7 +773,7 @@ export default function Billing() {
                         </button>
                       </div>
                       <div style={{ fontSize: 11, color: servicePrice?.error ? RED : MUTED }}>
-                        {servicePrice?.error || `${selectedService?.summary || ''} ${service.serviceId === 'photoshoot' ? '(hours, people)' : '(hours)'}`}
+                        {servicePrice?.error || `${selectedService?.summary || ''} ${selectedService?.perPerson ? '(guests eating)' : service.serviceId === 'photoshoot' ? '(hours, people)' : '(hours)'}`}
                       </div>
                     </div>
                     {!selected.cottageOnly && selected.type !== 'corporate' && ['pending', 'confirmed', 'checked-in'].includes(selected.status) && (() => {

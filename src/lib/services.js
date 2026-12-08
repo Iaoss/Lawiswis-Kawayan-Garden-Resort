@@ -1,6 +1,7 @@
 // Extra services staff can add to a guest's bill (Billing page), priced from
 // the resort rate card. The server prices them again with this same code, so
 // the amount can't be changed in the browser.
+import { GROUP_MEALS } from './corporatePackages';
 
 export const SERVICES = [
   {
@@ -24,6 +25,9 @@ export const SERVICES = [
     maxPersons: 50,
     maxHours: 9, // 8 AM–5 PM
   },
+  // Meals, for the guests who want one (groups often bring their own food).
+  { id: 'meal-plated', label: 'Plated meal', summary: `₱${GROUP_MEALS.plated.toLocaleString()} per guest`, perPerson: GROUP_MEALS.plated, maxPersons: 250 },
+  { id: 'meal-buffet', label: 'Buffet meal', summary: `₱${GROUP_MEALS.buffet.toLocaleString()} per guest`, perPerson: GROUP_MEALS.buffet, maxPersons: 250 },
 ];
 
 export function getService(serviceId) {
@@ -55,6 +59,14 @@ export function priceService(serviceId, { hours, persons, roomGuest = false } = 
 
   const p = Number(persons);
   if (!Number.isInteger(p) || p < 1 || p > service.maxPersons) return { error: `Enter 1–${service.maxPersons} people.` };
+  if (service.perPerson) {
+    const amount = p * service.perPerson;
+    return {
+      amount,
+      description: `${service.label} · ${p} guest${p === 1 ? '' : 's'} × ₱${service.perPerson.toLocaleString()}`,
+      breakdown: [[`${p} × ₱${service.perPerson.toLocaleString()} per guest`, amount]],
+    };
+  }
   if (!Number.isInteger(h) || h < service.includedHours || h > service.maxHours) {
     return { error: `The package is ${service.includedHours}–${service.maxHours} hours (8 AM–5 PM only).` };
   }
