@@ -15,7 +15,7 @@ import { formatClock24 } from '../src/lib/bookedTimes';
 import { checkResortCapacity } from '../lib/resortCapacity';
 import { getRoomMaximumGuests, stayRangesOverlap } from '../src/lib/bookingPricing';
 import { readSeasonPeriods } from '../lib/seasonStore';
-import { holdsRoom } from '../src/lib/unpaidBookings';
+import { groupHoldUntil, holdsRoom, isUnpaidOnlineGroup } from '../src/lib/unpaidBookings';
 import { ROOM_BLOCK_TYPE } from '../lib/corporateRooms';
 import { roomHasStairs } from '../src/lib/roomAccess';
 import { sendStaffPush } from '../lib/staffPush';
@@ -423,6 +423,9 @@ export async function createCorporateReservation(body, staff = null) {
             extraCharges: 0,
             paymentStatus: 'paid',
             paymentMethod: 'corporate',
+            // Unpaid online group: the room is only held for a while, like a
+            // room booking waiting for payment (see src/lib/unpaidBookings).
+            ...(isUnpaidOnlineGroup(reservation) ? { groupHoldUntil: groupHoldUntil() } : {}),
             notes: `Room for the ${groupName} group (booking #${reservationRef.id.slice(0, 8).toUpperCase()}).`,
             createdAt: FieldValue.serverTimestamp(),
           }));

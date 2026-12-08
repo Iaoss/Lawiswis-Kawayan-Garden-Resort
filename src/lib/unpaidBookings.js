@@ -53,9 +53,32 @@ const toMs = value => {
   return Number.isFinite(ms) ? ms : 0;
 };
 
+// A group (corporate) booking made on the website whose deposit isn't paid
+// yet. Desk bookings and government "pay later" requests aren't online.
+export function isUnpaidOnlineGroup(reservation = {}) {
+  return lower(reservation.type) === 'corporate'
+    && lower(reservation.paymentMethod) === 'online'
+    && lower(reservation.status) === 'pending'
+    && !(Number(reservation.amountPaid) > 0);
+}
+
+// When an unpaid online group stops holding its rooms, counted like a room
+// booking: from when it was made or the guest last opened the payment page.
+export const GROUP_HOLD_MINUTES = ONLINE_HOLD_MINUTES;
+export const groupHoldUntil = (from = Date.now()) => new Date(from + GROUP_HOLD_MINUTES * 60000).toISOString();
+
 // When this unpaid booking stops holding its room (ms), or null if it isn't
 // an unpaid online booking.
 export function getHoldExpiresMs(reservation = {}) {
+  // A room held for an unpaid online group carries the group's hold end
+  // (kept up to date when the guest opens the payment page again).
+  if (lower(reservation.type) === 'corporate-room') {
+    return lower(reservation.status) === 'pending' && reservation.groupHoldUntil ? toMs(reservation.groupHoldUntil) : null;
+  }
+  if (isUnpaidOnlineGroup(reservation)) {
+    const started = Math.max(toMs(reservation.createdAt), toMs(reservation.lastCheckoutSession?.createdAt));
+    return started ? started + GROUP_HOLD_MINUTES * 60000 : null;
+  }
   if (!isUnpaidOnlineBooking(reservation)) return null;
   const started = Math.max(toMs(reservation.createdAt), toMs(reservation.lastCheckoutSession?.createdAt));
   if (!started) return null;

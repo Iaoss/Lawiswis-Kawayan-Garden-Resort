@@ -23,9 +23,13 @@ export function getReservationRemarks(r = {}) {
     remarks.push({ type: 'no-show', label: 'No-show', text: `The guest did not arrive.${fee}`, tone: 'amber' });
   }
   if (r.holdConflict && !['cancelled', 'checked-out'].includes(r.status)) {
-    remarks.push({ type: 'hold-conflict', label: 'Paid after hold expired', text: 'The room was rebooked meanwhile. Move the guest or refund.', tone: 'red' });
+    remarks.push({ type: 'hold-conflict', label: 'Paid after hold expired', text: r.type === 'corporate' ? 'A room the group picked was rebooked meanwhile. Reassign rooms or refund.' : 'The room was rebooked meanwhile. Move the guest or refund.', tone: 'red' });
   } else if (r.status === 'pending' && isHoldExpired(r)) {
-    remarks.push({ type: 'hold-expired', label: 'Hold expired', text: 'Not paid in time, so the room was released to other guests.', tone: 'amber' });
+    remarks.push({ type: 'hold-expired', label: 'Hold expired', text: r.type === 'corporate' ? 'Deposit not paid in time, so the picked rooms were released to other guests.' : 'Not paid in time, so the room was released to other guests.', tone: 'amber' });
+  }
+  // The guest's payment page didn't open (PayMongo's reason, saved by the server).
+  if (r.lastCheckoutError?.message && !(Number(r.amountPaid) > 0) && r.status === 'pending') {
+    remarks.push({ type: 'checkout-error', label: 'Payment page failed', text: `PayMongo said: ${r.lastCheckoutError.message}`, tone: 'red' });
   }
   if (r.policyWaived) {
     remarks.push({ type: 'waived', label: 'Policy waived', text: r.policyWaivedReason || 'Waived by an admin', tone: 'green' });

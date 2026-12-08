@@ -10,6 +10,8 @@ import { createPayMongoCheckoutSession } from '../lib/paymongoCheckout';
 import { verifyStaff } from '../lib/verifyStaff';
 import { isAwaitingDiscountReview } from '../src/lib/discountReview';
 import { describeBooking } from '../src/lib/stayDescription';
+import { groupHoldUntil, holdsRoom, isHoldExpired, isUnpaidOnlineGroup } from '../src/lib/unpaidBookings';
+import { stayRangesOverlap } from '../src/lib/bookingPricing';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -49,6 +51,8 @@ export default async function handler(req, res) {
   }
 
   let checkoutAmount;
+  // Rooms held for an unpaid online group: their hold is renewed below.
+  let groupBlockIds = [];
   let guestName;
   let guestEmail;
   let description;
@@ -87,6 +91,26 @@ export default async function handler(req, res) {
       }
       if (Number(reservation.amountPaid || 0) > 0) {
         return res.status(409).json({ error: 'A payment has already been recorded for this reservation' });
+      }
+      if (isUnpaidOnlineGroup(reservation) && Array.isArray(reservation.assignedRooms)) {
+        groupBlockIds = reservation.assignedRooms.map(item => item.blockId).filter(Boolean);
+        // The hold ran out: the rooms may have been booked by someone else
+        // since. Only hold them again if they are all still free.
+        if (groupBlockIds.length && isHoldExpired(reservation)) {
+          const dayKey = value => String(value || '').slice(0, 10);
+          const start = dayKey(reservation.checkIn);
+          const end = dayKey(reservation.checkOut || reservation.checkIn);
+          for (const item of reservation.assignedRooms) {
+            if (!item.roomId) continue;
+            const others = await adminDb.collection('reservations').where('roomId', '==', item.roomId).get();
+            const taken = others.docs.some(doc => doc.id !== item.blockId && holdsRoom(doc.data())
+              && stayRangesOverlap(start, end, dayKey(doc.data().checkIn), dayKey(doc.data().checkOut || doc.data().checkIn)));
+            if (taken) {
+              const room = item.roomNumber ? `Room ${item.roomNumber}` : 'one of your rooms';
+              return res.status(409).json({ error: `Your group's room hold ended and ${room} has been booked since. Please make a new group booking, or contact the resort.` });
+            }
+          }
+        }
       }
       let bookingTotal = Number(reservation.totalAmount || 0);
       let fullBookingTotal = bookingTotal + Number(reservation.extraCharges || 0);
@@ -176,6 +200,17 @@ export default async function handler(req, res) {
     } catch (recordError) {
       console.warn('Could not save checkout session reference:', recordError.message);
     }
+    // The group's rooms are held again from now, like the group booking.
+    if (groupBlockIds.length) {
+      try {
+        const until = groupHoldUntil();
+        const batch = adminDb.batch();
+        groupBlockIds.forEach(id => batch.update(adminDb.collection('reservations').doc(id), { groupHoldUntil: until }));
+        await batch.commit();
+      } catch (holdError) {
+        console.warn('Could not renew the group room hold:', holdError.message);
+      }
+    }
     return res.status(200).json({
       amount: checkoutAmount,
       checkoutUrl: session.checkoutUrl,
@@ -183,6 +218,12 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('create-checkout-session failed:', err);
+    // Keep PayMongo's reason on the booking, so staff can see why.
+    try {
+      await adminDb.collection('reservations').doc(reservationId).update({
+        lastCheckoutError: { message: String(err.message || err).slice(0, 500), at: new Date().toISOString(), type: checkoutType },
+      });
+    } catch { /* the booking may not exist */ }
     // Guests see a plain message; PayMongo's details stay in the server log.
     return res.status(502).json({ error: 'The payment page could not be opened. Please try again in a moment.' });
   }

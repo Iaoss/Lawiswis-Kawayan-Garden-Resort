@@ -65,6 +65,8 @@ async function closeMissedBookings() {
   const result = { noShows: 0, expiredHolds: 0, failed: 0 };
   for (const document of snapshot.docs) {
     const r = document.data();
+    // Rooms held for a group follow the group booking (cancelled with it).
+    if (r.type === 'corporate-room') continue;
     const holdExpires = getHoldExpiresMs(r);
     const expiredHold = holdExpires !== null && holdExpires < dayAgo;
     const noShow = !expiredHold && canMarkNoShow(r);
