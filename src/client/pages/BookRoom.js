@@ -306,40 +306,6 @@ export default function BookRoom() {
       fail(error.message || 'Availability could not be checked. Please try again.');
     }
   };
-  // ── Is this room still free on these dates? ──
-  // Checked fresh as soon as the page opens (and whenever the dates change),
-  // so a guest who arrives from an old link or a list that is a minute old
-  // learns it here, not after filling in the whole form.
-  const [roomCheck, setRoomCheck] = useState({ checking: false, available: true, reason: '' });
-  const roomCheckEnd = singleDay ? form.checkIn : form.checkOut;
-  useEffect(() => {
-    if (!roomId || !form.checkIn || !roomCheckEnd) return undefined;
-    let active = true;
-    setRoomCheck(current => ({ ...current, checking: true }));
-    fetch(`/api/room-availability?${new URLSearchParams({ startDate: form.checkIn, endDate: roomCheckEnd, roomId })}`, { cache: 'no-store' })
-      .then(response => response.json().then(data => ({ ok: response.ok, data })))
-      .then(({ ok, data }) => {
-        if (!active) return;
-        // A failed check doesn't block: booking re-checks the room anyway.
-        if (!ok || typeof data.available !== 'boolean') return setRoomCheck({ checking: false, available: true, reason: '' });
-        setRoomCheck({ checking: false, available: data.available, reason: data.reason || '' });
-      })
-      .catch(() => { if (active) setRoomCheck({ checking: false, available: true, reason: '' }); });
-    return () => { active = false; };
-  }, [roomId, form.checkIn, roomCheckEnd]);
-  const roomTaken = !roomCheck.available;
-  const roomTakenMessage = roomCheck.reason === 'closed'
-    ? `${room?.roomNumber ? `Room ${room.roomNumber}` : 'This room'} is closed for cleaning or repairs right now.`
-    : `${room?.roomNumber ? `Room ${room.roomNumber}` : 'This room'} is already booked for ${singleDay ? 'this date' : 'part of these dates'}.`;
-  const otherRoomsLink = `/book?${new URLSearchParams({
-    step: 'room',
-    stay: form.bookingType === 'daytour' ? (form.tourPeriod === 'night' ? 'night' : 'day') : 'overnight',
-    checkIn: form.checkIn || '',
-    ...(form.bookingType === 'daytour' ? {} : { checkOut: roomCheckEnd || '' }),
-    adults: String(form.adults || 2),
-    children: String(form.children || 0),
-  })}`;
-
   const renderDateEditor = () => (
     <form onSubmit={event => { event.preventDefault(); applyDates(); }}
       style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', alignItems: 'end', marginTop: '12px', textAlign: 'left' }}>
@@ -547,6 +513,75 @@ export default function BookRoom() {
   const [roomSuggestionsLoading, setRoomSuggestionsLoading] = useState(false);
   const baseCapacity = pricing?.baseCapacity || 2;
   const groupSize = Number(form.adults) + Number(form.children);
+
+  // ── Are the rooms still free, and does the group fit the resort? ──
+  // Checked as soon as the page opens and whenever the dates, rooms or guests
+  // change, so a guest who arrives from an old link or a list that is a minute
+  // old learns it here, not after filling in the whole form. The booking
+  // itself checks everything again when it is saved.
+  const roomCheckEnd = singleDay ? form.checkIn : form.checkOut;
+  const checkedRoomIds = useMemo(() => (roomId ? [roomId, ...extraRoomIds] : []), [roomId, extraRoomIds]);
+  const [takenRoomIds, setTakenRoomIds] = useState([]);
+  const [closedRoomIds, setClosedRoomIds] = useState([]);
+  useEffect(() => {
+    if (!checkedRoomIds.length || !form.checkIn || !roomCheckEnd) return undefined;
+    let active = true;
+    Promise.all(checkedRoomIds.map(id => fetch(`/api/room-availability?${new URLSearchParams({ startDate: form.checkIn, endDate: roomCheckEnd, roomId: id })}`, { cache: 'no-store' })
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => null)))
+      .then(results => {
+        if (!active) return;
+        // A failed check doesn't block: booking re-checks the rooms anyway.
+        setTakenRoomIds(checkedRoomIds.filter((id, index) => results[index]?.available === false && results[index]?.reason !== 'closed'));
+        setClosedRoomIds(checkedRoomIds.filter((id, index) => results[index]?.available === false && results[index]?.reason === 'closed'));
+      });
+    return () => { active = false; };
+  }, [checkedRoomIds, form.checkIn, roomCheckEnd]);
+
+  // Rooms free on these dates (for the suggestions) and the resort's guest
+  // limit for this group, from the shared availability list.
+  const [freeRoomIds, setFreeRoomIds] = useState(null);
+  const [capacityProblem, setCapacityProblem] = useState(null);
+  const stayKind = form.bookingType === 'daytour' ? (form.tourPeriod === 'night' ? 'night' : 'day') : 'overnight';
+  const visitorCount = dayVisitors ? dayVisitors.adults + dayVisitors.children : 0;
+  useEffect(() => {
+    if (!roomId || !form.checkIn || !roomCheckEnd || !groupSize) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      fetch(`/api/room-availability?${new URLSearchParams({
+        startDate: form.checkIn, endDate: roomCheckEnd, guests: String(groupSize), stay: stayKind,
+        ...(visitorCount ? { visitors: String(visitorCount), visitorPeriod: dayVisitors.tourPeriod === 'night' ? 'night' : 'day' } : {}),
+      })}`)
+        .then(response => (response.ok ? response.json() : null))
+        .then(data => {
+          if (!active || !data) return;
+          setFreeRoomIds(Array.isArray(data.availableRoomIds) ? data.availableRoomIds : null);
+          setCapacityProblem(data.resortFull || data.capacityProblem || null);
+        })
+        .catch(() => {});
+    }, 400); // wait for the guest to stop changing the numbers
+    return () => { active = false; clearTimeout(timer); };
+  }, [roomId, form.checkIn, roomCheckEnd, groupSize, stayKind, visitorCount, dayVisitors?.tourPeriod]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const roomLabel = id => {
+    const doc = id === roomId ? room : availableRooms.find(item => item.id === id);
+    return doc?.roomNumber ? `Room ${doc.roomNumber}` : 'One of your rooms';
+  };
+  const mainTaken = takenRoomIds.includes(roomId) || closedRoomIds.includes(roomId);
+  const roomTaken = takenRoomIds.length > 0 || closedRoomIds.length > 0;
+  const roomTakenMessage = !roomTaken ? '' : [
+    ...takenRoomIds.map(id => `${roomLabel(id)} is already booked for ${singleDay ? 'this date' : 'part of these dates'}.`),
+    ...closedRoomIds.map(id => `${roomLabel(id)} is closed for cleaning or repairs right now.`),
+  ].join(' ');
+  const otherRoomsLink = `/book?${new URLSearchParams({
+    step: 'room',
+    stay: stayKind,
+    checkIn: form.checkIn || '',
+    ...(form.bookingType === 'daytour' ? {} : { checkOut: roomCheckEnd || '' }),
+    adults: String(form.adults || 2),
+    children: String(form.children || 0),
+  })}`;
+  const bookingBlocked = roomTaken || Boolean(capacityProblem);
   // Rooms that fit the group, cheapest for this booking first (room rate
   // plus extra guests). The top 3 are shown as cards (for 3 guests these are
   // the Couple Rooms with Extra Bed); other room kinds that also fit are
@@ -563,7 +598,9 @@ export default function BookRoom() {
       } catch { return Number.MAX_SAFE_INTEGER; }
     };
     const matchingRooms = availableRooms
-      .filter(item => item.id !== room?.id && !['maintenance', 'cleaning', 'occupied', 'unavailable'].includes(String(item.status || '').toLowerCase()))
+      .filter(item => item.id !== room?.id && !['maintenance', 'cleaning', 'occupied', 'unavailable', 'out-of-service', 'out-of-order'].includes(String(item.status || '').toLowerCase()))
+      // Only rooms free on these dates (once that is known).
+      .filter(item => !freeRoomIds || freeRoomIds.includes(item.id))
       .filter(item => !getGuestCountViolation(item, adults, children))
       .filter(item => !needsStepFree || !roomHasStairs(decorateRoom(item, 0)))
       .map(item => ({ item, price: priceFor(item), kind: getRoomCapacityPolicy(item)?.label || item.type || '' }))
@@ -580,7 +617,7 @@ export default function BookRoom() {
       others.push(withPrice(entry));
     });
     return { suggestedRooms: picks, otherRoomKinds: others };
-  }, [availableRooms, form.adults, form.children, form.bookingType, form.tourPeriod, needsStepFree, nights, room?.id]);
+  }, [availableRooms, freeRoomIds, form.adults, form.children, form.bookingType, form.tourPeriod, needsStepFree, nights, room?.id]);
 
   // Land at the top whenever the page moves to another step (bookings tab,
   // payment preview, confirmation).
@@ -888,6 +925,7 @@ export default function BookRoom() {
     if (!datesValid || nights <= 0) { setErrorMsg('Choose valid dates first.'); return false; }
     if (tourCutoffError) { setErrorMsg(tourCutoffError); return false; }
     if (roomTaken) { setErrorMsg(`${roomTakenMessage} Choose other dates, or pick another room for these dates.`); window.scrollTo({ top: 0, behavior: 'smooth' }); return false; }
+    if (capacityProblem) { setErrorMsg(capacityProblem.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return false; }
     if (guestCountViolation) { setErrorMsg(guestCountViolation); return false; }
     if (seniorPwdCheck.error) {
       setSeniorPwdTried(true);
@@ -1369,9 +1407,15 @@ export default function BookRoom() {
                     const closedPeriod = findClosedPeriod(closedDates, form.checkIn, singleDay ? form.checkIn : form.checkOut);
                     return closedPeriod ? <div role="alert" style={{ marginTop: 6, color: '#991b1b', fontWeight: 600 }}>{closedPeriodMessage(closedPeriod)}</div> : null;
                   })()}
+                  {resortAvailable && !roomTaken && capacityProblem && (
+                    <div role="alert" style={{ marginTop: 10, padding: '12px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#991b1b', fontWeight: 600 }}>
+                      {capacityProblem.message}
+                      {!dateEditor.open && <div style={{ marginTop: 10 }}><button type="button" onClick={openDateEditor} style={{ border: '1px solid #991b1b', background: '#fff', color: '#991b1b', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', font: 'inherit', fontWeight: 600 }}>Change dates</button></div>}
+                    </div>
+                  )}
                   {resortAvailable && roomTaken && (
                     <div role="alert" style={{ marginTop: 10, padding: '12px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#991b1b', fontWeight: 600 }}>
-                      {roomTakenMessage} Choose other dates, or pick another room for these dates.
+                      {roomTakenMessage} {mainTaken ? 'Choose other dates, or pick another room for these dates.' : 'Choose other dates, or go back and pick other rooms.'}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
                         {!dateEditor.open && <button type="button" onClick={openDateEditor} style={{ border: '1px solid #991b1b', background: '#fff', color: '#991b1b', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', font: 'inherit', fontWeight: 600 }}>Change dates</button>}
                         <button type="button" onClick={() => navigate(otherRoomsLink)} style={{ border: 0, background: '#991b1b', color: '#fff', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', font: 'inherit', fontWeight: 600 }}>See rooms free on these dates</button>
@@ -2018,9 +2062,9 @@ export default function BookRoom() {
                 {errorMsg}
               </div>
             )}
-            <button type="submit" disabled={submitting || roomTaken || !termsAccepted || !resortAvailable || availabilityLoading || Boolean(availabilityError) || Boolean(guestCountViolation)}
-              style={{ width: '100%', background: DARK, color: '#d4f550', border: 'none', borderRadius: '14px', padding: '16px', fontSize: '15px', fontWeight: '700', cursor: submitting || roomTaken || !termsAccepted || !resortAvailable || availabilityLoading || availabilityError || guestCountViolation ? 'not-allowed' : 'pointer', fontFamily: "'Poppins', sans-serif", opacity: submitting || roomTaken || !termsAccepted || !resortAvailable || availabilityLoading || availabilityError || guestCountViolation ? 0.7 : 1 }}>
-              {availabilityLoading ? 'Checking resort status…' : availabilityError ? 'Booking status unavailable' : roomTaken ? 'Room not free on these dates' : !resortAvailable ? 'Reservations temporarily closed' : submitting ? (discountActive ? 'Sending your ID…' : 'Redirecting to payment...') : guestCountViolation ? 'Choose a room that fits your group' : !termsAccepted ? 'Accept terms to continue' : discountActive ? 'Submit ID for review' : 'Continue to Payment →'}
+            <button type="submit" disabled={submitting || bookingBlocked || !termsAccepted || !resortAvailable || availabilityLoading || Boolean(availabilityError) || Boolean(guestCountViolation)}
+              style={{ width: '100%', background: DARK, color: '#d4f550', border: 'none', borderRadius: '14px', padding: '16px', fontSize: '15px', fontWeight: '700', cursor: submitting || bookingBlocked || !termsAccepted || !resortAvailable || availabilityLoading || availabilityError || guestCountViolation ? 'not-allowed' : 'pointer', fontFamily: "'Poppins', sans-serif", opacity: submitting || bookingBlocked || !termsAccepted || !resortAvailable || availabilityLoading || availabilityError || guestCountViolation ? 0.7 : 1 }}>
+              {availabilityLoading ? 'Checking resort status…' : availabilityError ? 'Booking status unavailable' : roomTaken ? 'Room not free on these dates' : capacityProblem ? 'Resort full on these dates' : !resortAvailable ? 'Reservations temporarily closed' : submitting ? (discountActive ? 'Sending your ID…' : 'Redirecting to payment...') : guestCountViolation ? 'Choose a room that fits your group' : !termsAccepted ? 'Accept terms to continue' : discountActive ? 'Submit ID for review' : 'Continue to Payment →'}
             </button>
             </>
             )}

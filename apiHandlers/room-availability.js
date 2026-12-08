@@ -2,7 +2,7 @@ import { adminDb } from '../lib/firebaseAdmin';
 import { stayRangesOverlap } from '../src/lib/bookingPricing';
 import { holdsRoom } from '../src/lib/unpaidBookings';
 import { loadActiveReservations, loadRoomsCached } from '../lib/activeReservations';
-import { datesOfBooking, peopleOnDate, RESORT_MAX_GUESTS } from '../src/lib/resortCapacity';
+import { datesOfBooking, getCapacityProblem, peopleOnDate, RESORT_MAX_GUESTS } from '../src/lib/resortCapacity';
 
 function formatDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -120,7 +120,22 @@ export default async function handler(req, res) {
       ? Math.min(...datesOfBooking({ checkIn: startDate, checkOut: endDate, bookingType: startDate === endDate ? 'daytour' : 'overnight' })
         .map(date => peopleOnDate(activeReservations, date).remaining), RESORT_MAX_GUESTS)
       : null;
-    return res.status(200).json({ fullyBookedDates, resortFullDates, availableRoomIds, resortFull, placesLeft, maxGuests: RESORT_MAX_GUESTS });
+    // With `guests` (and `stay`: overnight, day or night), the same guest-limit
+    // check a booking runs when it is saved, so pages can warn before payment.
+    const guestsWanted = Math.max(0, Math.floor(Number(req.query?.guests) || 0));
+    const stayKind = ['day', 'night'].includes(req.query?.stay) ? req.query.stay : 'overnight';
+    const capacityProblem = hasStart && guestsWanted
+      ? getCapacityProblem(activeReservations, {
+        checkIn: startDate,
+        checkOut: stayKind === 'overnight' ? endDate : startDate,
+        bookingType: stayKind === 'overnight' ? 'overnight' : 'daytour',
+        tourPeriod: stayKind === 'overnight' ? '' : stayKind,
+        totalGuests: guestsWanted,
+        dayVisitorAdults: Math.max(0, Math.floor(Number(req.query?.visitors) || 0)),
+        dayVisitorPeriod: req.query?.visitorPeriod === 'night' ? 'night' : 'day',
+      })
+      : null;
+    return res.status(200).json({ fullyBookedDates, resortFullDates, availableRoomIds, resortFull, placesLeft, capacityProblem, maxGuests: RESORT_MAX_GUESTS });
   } catch (error) {
     console.error('room-availability error:', error);
     return res.status(500).json({ error: 'Could not load room availability.' });

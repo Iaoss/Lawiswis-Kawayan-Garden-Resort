@@ -256,6 +256,7 @@ export async function createCorporateReservation(body, staff = null) {
       checkIn,
       checkOut: isDayTour ? checkIn : checkOut,
       bookingType: isDayTour ? 'daytour' : 'overnight',
+      tourPeriod: isDayTour ? tourPeriod : '',
       totalGuests,
     });
     if (capacityProblem) return reply(409, { error: capacityProblem.message, code: 'RESORT_FULL', remaining: capacityProblem.remaining, date: capacityProblem.date });

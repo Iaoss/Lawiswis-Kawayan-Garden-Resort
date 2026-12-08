@@ -121,6 +121,7 @@ export default function CorporateBooking() {
   const [stepFree, setStepFree] = useState(false);
   const closedPeriod = form.checkIn ? findClosedPeriod(closedDates, form.checkIn, form.bookingType === 'daytour' ? form.checkIn : form.checkOut || form.checkIn) : null;
   const contactErrors = getContactFieldErrors(form);
+  const [capacityProblem, setCapacityProblem] = useState(null); // resort guest limit, checked below
   const fieldErrors = {
     companyName: isFamily || form.companyName.trim() ? '' : isGovernment ? 'Enter the agency name.' : 'Enter the company or organization name.',
     totalGuests: form.totalGuests === '' ? 'Enter the number of guests.' : guestError,
@@ -129,7 +130,8 @@ export default function CorporateBooking() {
     ...contactErrors,
     checkIn: !form.checkIn ? 'Choose a date.' : noticeError
       || (form.checkIn > maxDate ? `Choose a date up to ${formatLongDate(maxDate)}.` : '')
-      || (closedPeriod ? closedPeriodMessage(closedPeriod) : ''),
+      || (closedPeriod ? closedPeriodMessage(closedPeriod) : '')
+      || capacityProblem?.message || '',
     checkOut: form.bookingType === 'daytour' ? '' : !form.checkOut ? 'Choose a check-out date.'
       : form.checkIn && form.checkOut <= form.checkIn ? 'Check-out must be after check-in.'
         : form.checkOut > maxDate ? `Choose a date up to ${formatLongDate(maxDate)}.`
@@ -171,21 +173,32 @@ export default function CorporateBooking() {
       .then(rooms => setAllRooms(rooms.map(decorateRoom).sort((a, b) => String(a.roomNumber || '').localeCompare(String(b.roomNumber || '')))))
       .catch(() => setAllRooms([]));
   }, []);
+  // The resort's guest limit (250 at a time) for this group, shown on the
+  // dates step instead of after the whole form is filled in.
+  const capacityStay = form.bookingType === 'daytour' ? (form.tourPeriod === 'night' ? 'night' : 'day') : 'overnight';
+  const capacityGuests = Number.isInteger(totalGuests) && totalGuests > 0 ? totalGuests : 0;
   useEffect(() => {
     setFreeRoomIds(null);
+    setCapacityProblem(null);
     if (!dateValid || noticeError) return undefined;
     let active = true;
-    fetch(`/api/room-availability?${new URLSearchParams({ startDate: form.checkIn, endDate: stayEnd })}`)
-      .then(response => (response.ok ? response.json() : Promise.reject()))
-      .then(data => {
-        if (!active) return;
-        const free = Array.isArray(data.availableRoomIds) ? data.availableRoomIds : [];
-        setFreeRoomIds(free);
-        setRoomIds(current => current.filter(id => free.includes(id)));
-      })
-      .catch(() => { if (active) setFreeRoomIds([]); });
-    return () => { active = false; };
-  }, [form.checkIn, stayEnd, dateValid, noticeError]);
+    const timer = setTimeout(() => {
+      fetch(`/api/room-availability?${new URLSearchParams({
+        startDate: form.checkIn, endDate: stayEnd,
+        ...(capacityGuests ? { guests: String(capacityGuests), stay: capacityStay } : {}),
+      })}`)
+        .then(response => (response.ok ? response.json() : Promise.reject()))
+        .then(data => {
+          if (!active) return;
+          const free = Array.isArray(data.availableRoomIds) ? data.availableRoomIds : [];
+          setFreeRoomIds(free);
+          setRoomIds(current => current.filter(id => free.includes(id)));
+          setCapacityProblem(data.resortFull || data.capacityProblem || null);
+        })
+        .catch(() => { if (active) setFreeRoomIds([]); });
+    }, 400);
+    return () => { active = false; clearTimeout(timer); };
+  }, [form.checkIn, stayEnd, dateValid, noticeError, capacityGuests, capacityStay]);
   const freeRooms = useMemo(() => freeRoomIds
     ? allRooms.filter(room => freeRoomIds.includes(room.id) && (!stepFree || !roomHasStairs(room)))
     : [], [allRooms, freeRoomIds, stepFree]);
@@ -324,6 +337,11 @@ export default function CorporateBooking() {
     }
     if (!dateValid) {
       setErrorMessage(`Choose dates from ${formatLongDate(earliestDate)} through ${formatLongDate(maxDate)}.`);
+      return;
+    }
+    if (capacityProblem) {
+      setErrorMessage(capacityProblem.message);
+      setGroupStep(1);
       return;
     }
     if (!NAME_PATTERN.test(form.firstName.trim()) || !NAME_PATTERN.test(form.lastName.trim())) {

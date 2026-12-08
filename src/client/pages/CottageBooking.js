@@ -17,6 +17,7 @@ import { Trees } from 'lucide-react';
 import NumberField from '../../components/ui/number-field';
 import RequiredMark from '../components/RequiredMark';
 import { DateField } from '../../components/ui/date-field';
+import { closedPeriodMessage, findClosedPeriod } from '../../lib/closedDates';
 
 // Day tour or night tour with just a cottage — no room needed. Guests pay
 // the swimming entrance per person plus the cottage.
@@ -54,7 +55,7 @@ export default function CottageBooking() {
   const navigate = useNavigate();
   // Filled in from the booking steps (/book): date, tour time and guests.
   const [query] = useSearchParams();
-  const { available: resortOpen, loading: resortLoading } = useResortAvailability();
+  const { available: resortOpen, loading: resortLoading, closedDates = [] } = useResortAvailability();
   const today = getResortNow().dateKey;
   const maxDate = addMonthsKey(today, 2);
   const [form, setForm] = useState(() => {
@@ -110,6 +111,34 @@ export default function CottageBooking() {
     return () => { active = false; };
   }, [form.date, form.tourPeriod]);
 
+  // Closed dates (set by the resort) and the resort's guest limit, shown
+  // here instead of after the guest has filled in everything.
+  const closedPeriod = form.date ? findClosedPeriod(closedDates, form.date, form.date) : null;
+  const [capacityProblem, setCapacityProblem] = useState(null);
+  useEffect(() => {
+    setCapacityProblem(null);
+    if (!form.date || !guests || closedPeriod) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      fetch(`/api/room-availability?${new URLSearchParams({ startDate: form.date, endDate: form.date, guests: String(guests), stay: form.tourPeriod })}`)
+        .then(response => (response.ok ? response.json() : null))
+        .then(data => { if (active && data) setCapacityProblem(data.resortFull || data.capacityProblem || null); })
+        .catch(() => {});
+    }, 400);
+    return () => { active = false; clearTimeout(timer); };
+  }, [form.date, form.tourPeriod, guests, Boolean(closedPeriod)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The picked cottage can stop fitting when the date, tour or group changes:
+  // let go of it so the guest picks again, instead of failing at payment.
+  useEffect(() => {
+    if (!form.cottageId) return;
+    const entry = availability?.[form.cottageId];
+    const soldOut = entry && entry.left !== null && entry.left <= 0;
+    const cottage = COTTAGES.find(item => item.id === form.cottageId);
+    if (soldOut || (cottage && guests > cottage.maxGuests)) set('cottageId', '');
+  }, [availability, form.cottageId, guests]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dateProblem = closedPeriod ? closedPeriodMessage(closedPeriod) : capacityProblem?.message || '';
+
   const pricing = useMemo(() => {
     if (!form.cottageId) return null;
     try {
@@ -128,6 +157,7 @@ export default function CottageBooking() {
     setError('');
     if (!resortOpen) return setError('Reservations are temporarily closed.');
     if (cutoffError) return setError(cutoffError);
+    if (dateProblem) return setError(dateProblem);
     if (!form.cottageId) return setError('Choose a cottage for your tour.');
     if (pricing?.error) return setError(pricing.error);
     setTouched({ firstName: true, lastName: true, email: true, phone: true, preferredContactMethod: true, contactLink: true });
@@ -200,6 +230,7 @@ export default function CottageBooking() {
                 <DateField required min={today} max={maxDate} value={form.date} onChange={e => set('date', e.target.value)} style={input} />
               </label>
               {cutoffError && <p role="alert" style={{ color: '#b42318', font: `12px ${SANS}`, margin: '10px 0 0' }}>{cutoffError}</p>}
+              {!cutoffError && dateProblem && <p role="alert" style={{ color: '#b42318', font: `12px ${SANS}`, margin: '10px 0 0' }}>{dateProblem}</p>}
             </section>
 
             <section style={card}>
@@ -313,7 +344,7 @@ export default function CottageBooking() {
               <span>I agree to the <Link to="/terms-of-service" target="_blank" style={{ color: FOREST }}>Terms of Service</Link> and the <Link to="/cancellation-policy" target="_blank" style={{ color: FOREST }}>Cancellation Policy</Link>.</span>
             </label>
             {error && <p role="alert" style={{ color: '#b42318', font: `13px/1.5 ${SANS}`, margin: '0 0 12px' }}>{error}</p>}
-            <button type="submit" disabled={submitting || resortLoading || !resortOpen}
+            <button type="submit" disabled={submitting || resortLoading || !resortOpen || Boolean(dateProblem)}
               style={{ width: '100%', border: 0, background: FOREST, color: '#fff', padding: 15, font: `600 13px ${SANS}`, letterSpacing: '.05em', cursor: submitting ? 'wait' : 'pointer', opacity: submitting || !resortOpen ? 0.7 : 1 }}>
               {submitting ? 'Starting payment…' : !resortOpen && !resortLoading ? 'Reservations closed' : `PAY ${dueNow ? peso(dueNow) : ''} AND BOOK`}
             </button>
