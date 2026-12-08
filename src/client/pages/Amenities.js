@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Building2, Users } from 'lucide-react';
 import { AMENITY_GROUPS, AMENITY_STATS } from '../lib/amenities';
 import { SERIF, SANS } from '../components/clientTheme';
+import ScrollAdventure from '../../components/ui/animated-scroll.tsx';
 
 const PHOTOS = `${process.env.PUBLIC_URL || ''}/images/resort`;
 
@@ -115,6 +116,23 @@ export default function Amenities() {
           ))}
         </Reveal>
       </section>
+
+      {/* Split-screen tour: photo on one side, words on the other; scroll to
+          move through it. */}
+      <div className="mt-16" style={{ fontFamily: SANS }}>
+        <ScrollAdventure
+          label="A tour of the resort"
+          topOffset={72}
+          panelClassName="bg-[#1F3325] text-[#F7F4EA]"
+          pages={[
+            { leftBgImage: `${PHOTOS}/serenity-pool.webp`, rightContent: { kicker: '01 · Pools', heading: 'Pool & Recreation', description: 'Three pools for every age, with umbrella huts, cabanas and a poolside bar for lounging between dips.' } },
+            { rightBgImage: `${PHOTOS}/garden-terrace.webp`, leftContent: { kicker: '02 · Gatherings', heading: 'Function & Event Spaces', description: 'Room for reunions, weddings, seminars and team building — indoors or out in the gardens.' } },
+            { leftBgImage: `${PHOTOS}/veranda-lounge.webp`, rightContent: { kicker: '03 · Dining', heading: 'Dining & Lounging', description: 'Casual meals in the open air, from the snack bar and café to grilling stations under the trees.' } },
+            { rightBgImage: `${PHOTOS}/bonfire-gathering.webp`, leftContent: { kicker: '04 · Evenings', heading: 'Activities & Evenings', description: 'Bonfires with s’mores, open-air movies and old-school games — the resort comes alive after dark.' } },
+            { leftBgImage: `${PHOTOS}/garden-walk.webp`, rightContent: { kicker: '05 · Grounds', heading: 'Grounds & Sustainability', description: 'Bamboo gardens, grass-covered lawns and art displays — powered in part by the sun.' } },
+          ]}
+        />
+      </div>
 
       {/* Jump to a category */}
       <nav aria-label="Amenity categories" className="mx-auto mt-14 flex max-w-6xl flex-wrap gap-2 px-6">

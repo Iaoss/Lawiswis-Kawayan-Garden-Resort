@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import HeroSlider from '../components/HeroSlider';
 import { ServiceCarousel } from '../../components/ui/services-card.tsx';
+import SmoothScroll from '../../components/ui/smooth-scroll.tsx';
 import { AMENITY_GROUPS } from '../lib/amenities';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../../firebase/firebase';
@@ -54,6 +55,13 @@ const rawPhotos = {
 // Banners at full width, logos small, everything else at feature size.
 const PHOTO_WIDTHS = { hero: IMAGE_WIDTHS.hero, welcome: IMAGE_WIDTHS.hero, logoWide: IMAGE_WIDTHS.logo, logoFooter: IMAGE_WIDTHS.logo };
 const photos = Object.fromEntries(Object.entries(rawPhotos).map(([key, url]) => [key, optimizeImage(url, PHOTO_WIDTHS[key] || IMAGE_WIDTHS.large)]));
+
+/* Full-screen photos for the stacked panels (1920 px wide). */
+const stackPhotos = {
+  pool: optimizeImage(rawPhotos.pool1, IMAGE_WIDTHS.hero),
+  evening: optimizeImage(rawPhotos.alfresco, IMAGE_WIDTHS.hero),
+  villa: optimizeImage(rawPhotos.mainVilla, IMAGE_WIDTHS.hero),
+};
 
 /* Fallback news photography, cycled when Firestore articles don't carry images */
 const newsFallbackPhotos = [
@@ -355,7 +363,7 @@ export default function Home() {
   }, []);
 
   return (
-    <div style={{ fontFamily: SANS, background: PAPER, minHeight: '100vh', overflowX: 'hidden', opacity: heroIn ? 1 : 0, transition: 'opacity 0.6s ease-out' }}>
+    <div style={{ fontFamily: SANS, background: PAPER, minHeight: '100vh', overflowX: 'clip', opacity: heroIn ? 1 : 0, transition: 'opacity 0.6s ease-out' }}>
       <style>{`
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
@@ -505,8 +513,16 @@ export default function Home() {
         ))}
       </section>
 
+      {/* STACKED PANELS — full-screen photos that slide up over each other
+          (smooth scrolling on this page). */}
+      <SmoothScroll panels={[
+        { image: stackPhotos.pool, kicker: 'Swim · rest · repeat', title: 'Three pools under the bamboo', text: 'Umbrella huts, cabanas and a poolside bar for lounging between dips.', action: { label: 'See the amenities', onClick: () => navigate('/amenities') } },
+        { image: stackPhotos.evening, kicker: 'After dark', title: 'Bonfire nights & movies', text: 'S’mores by the fire and films under the stars, when the garden is at its quietest.', action: { label: 'Things to do', onClick: () => navigate('/amenities') } },
+        { image: stackPhotos.villa, kicker: 'Bring everyone', title: 'Room for the whole group', text: 'Group packages for 15 to 250 guests, with rooms if you need them.', action: { label: 'Group packages', onClick: () => navigate('/corporate-booking') } },
+      ]} />
+
       {/* AMENITIES */}
-      <section className="lk-mbs lk-mbs-head">
+      <section className="lk-mbs lk-mbs-head" style={{ paddingTop: 110 }}>
         <Reveal>
           <h2 className="lk-mbs-title">Explore the grounds</h2>
           <p className="lk-mbs-text">Pools, a function hall, bonfire evenings, a garden café and a quiet spa, all within the bamboo gardens.</p>
