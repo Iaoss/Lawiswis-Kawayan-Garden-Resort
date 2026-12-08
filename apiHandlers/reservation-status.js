@@ -462,6 +462,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, reservationId, ...result, ...(overstayCharge ? { overstayChargeAdded: overstayCharge.amount, overstayChargeNote: chargeNote.trim() } : {}) });
   } catch (error) {
     if (error instanceof StatusError) return res.status(error.httpStatus).json({ error: `${lastChargeNote}${error.message}` });
+    if (error?.code === 'IN_PROGRESS') return res.status(503).json({ error: error.message, code: error.code });
     console.error('Reservation status update failed:', error);
     return res.status(500).json({ error: 'The reservation could not be updated. Please try again.' });
   }

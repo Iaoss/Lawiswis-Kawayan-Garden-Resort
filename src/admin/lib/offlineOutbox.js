@@ -127,13 +127,21 @@ let flushing = null;
 
 // Send waiting actions in order. `send(path, body, method)` performs the real
 // request and throws { status, message } on a server refusal.
+// Only one tab sends at a time (several staff-portal tabs share this
+// computer's outbox); the others wait, then find the items already gone.
+const withTabLock = run => (typeof navigator !== 'undefined' && navigator.locks?.request
+  ? navigator.locks.request('lkgr-offline-outbox', run)
+  : run());
+
 export function flushOutbox(send, { uid = '' } = {}) {
   if (flushing) return flushing;
-  flushing = (async () => {
+  flushing = withTabLock(async () => {
     let sent = 0;
     let failed = 0;
-    for (const item of getOutbox()) {
-      if (item.status !== 'pending') continue;
+    for (const queued of getOutbox()) {
+      // Another tab may have sent or changed it meanwhile.
+      const item = getOutbox().find(other => other.id === queued.id);
+      if (!item || item.status !== 'pending') continue;
       if (uid && item.uid && item.uid !== uid) continue;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
       const ids = read(IDS_KEY, {});
@@ -170,12 +178,13 @@ export function flushOutbox(send, { uid = '' } = {}) {
           failed += 1;
           continue;
         }
+        // 503 also covers "already being saved" (another try still running).
         if (isNetworkError(error) || error?.status === 429 || error?.status >= 500) break;
         saveOutbox(getOutbox().map(other => (other.id === item.id ? { ...other, status: 'failed', error: error?.message || 'The server refused this change.' } : other)));
         failed += 1;
       }
     }
     return { sent, failed, pending: getOutbox().filter(item => item.status === 'pending' && (!uid || !item.uid || item.uid === uid)).length };
-  })().finally(() => { flushing = null; });
+  }).finally(() => { flushing = null; });
   return flushing;
 }

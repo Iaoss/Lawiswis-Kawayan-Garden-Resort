@@ -11,6 +11,7 @@ import ExtraFeesManager from '../components/ExtraFeesManager';
 import { appConfirm } from '../../components/ui/app-dialog';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase/firebase';
+import { staffApi } from '../lib/staffApi';
 import { RECEPTIONIST_DASHBOARD_SECTIONS, getReceptionistSections } from '../../lib/receptionistDashboard';
 
 
@@ -64,6 +65,35 @@ function SettingRow({ icon, label, desc, children, t, last }) {
       </div>
       <div style={{ flexShrink: 0, marginLeft: 16 }}>{children}</div>
     </div>
+  );
+}
+
+// Emails a backup (restorable data file + PDF) to the resort's Gmail now,
+// instead of waiting for the automatic one at 9 AM.
+function BackupNow({ t }) {
+  const [state, setState] = useState({ busy: false, message: '', error: '' });
+  const run = async () => {
+    setState({ busy: true, message: '', error: '' });
+    try {
+      const result = await staffApi('arrival-reminders', { action: 'backup-now' });
+      const total = Object.values(result.counts || {}).reduce((sum, n) => sum + Number(n || 0), 0);
+      setState({ busy: false, error: '', message: `Backup emailed to the resort Gmail: ${total.toLocaleString()} records${result.failed?.length ? ` (could not read: ${result.failed.join(', ')})` : ''}.` });
+    } catch (error) {
+      setState({ busy: false, message: '', error: error.message || 'The backup could not be made.' });
+    }
+  };
+  return (
+    <>
+      <SettingRow t={t} icon="ti-database-export" label="Back up now"
+        desc="Emails a backup to the resort Gmail right away: a data file that can be restored, plus a readable PDF. An automatic backup is also emailed every day at 9 AM." last>
+        <button type="button" onClick={run} disabled={state.busy}
+          style={{ padding: '8px 14px', border: 0, borderRadius: 9, background: t.ACCENT, color: t.ACCENT_TEXT, fontSize: 12, fontWeight: 700, cursor: state.busy ? 'wait' : 'pointer', opacity: state.busy ? 0.6 : 1, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+          {state.busy ? 'Backing up…' : 'Back up now'}
+        </button>
+      </SettingRow>
+      {state.message && <div role="status" style={{ color: '#15803d', fontSize: 12, padding: '0 0 12px' }}>{state.message}</div>}
+      {state.error && <div role="alert" style={{ color: '#b91c1c', fontSize: 12, padding: '0 0 12px' }}>{state.error}</div>}
+    </>
   );
 }
 
@@ -323,6 +353,12 @@ export default function Settings() {
                 <option value="120">2 hours</option>
               </select>
             </SettingRow>
+          </Section>
+        )}
+
+        {activeTab === 'notifications' && !isReceptionistPortal && (
+          <Section title="Backup" t={t}>
+            <BackupNow t={t} />
           </Section>
         )}
 

@@ -24,6 +24,7 @@ import { isPromoExpired } from '../lib/promoPolicy';
 import { ID_PHOTO_COLLECTION } from '../src/lib/discountReview';
 import { BACKUP_FORMAT, readBackupData } from '../lib/backupData';
 import { backupIdFor, buildBackupPdf } from '../lib/backupReport';
+import { verifyStaff } from '../lib/verifyStaff';
 
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 const SYSTEM = { uid: 'system', name: 'Automatic daily check', email: '', role: 'system' };
@@ -150,7 +151,37 @@ async function deactivateExpiredPromos() {
   return { deactivated: expired.length };
 }
 
+// An admin can email a backup right away from Settings ("Back up now")
+// instead of waiting for the 9 AM one. Each backup reads every record, so it
+// is limited to once every 15 minutes.
+const BACKUP_NOW_GAP_MS = 15 * 60 * 1000;
+async function backupNow(req, res) {
+  const staff = await verifyStaff(req, { allowedRoles: ['admin'] });
+  if (!staff) return res.status(403).json({ error: 'Only an admin can make a backup.' });
+  const stateRef = adminDb.collection('systemState').doc('backupNow');
+  const allowed = await adminDb.runTransaction(async transaction => {
+    const last = Number((await transaction.get(stateRef)).data()?.lastAtMs || 0);
+    if (Date.now() - last < BACKUP_NOW_GAP_MS) return Math.ceil((BACKUP_NOW_GAP_MS - (Date.now() - last)) / 60000);
+    transaction.set(stateRef, { lastAtMs: Date.now(), by: staff.name || staff.email || staff.uid });
+    return 0;
+  });
+  if (allowed) return res.status(429).json({ error: `A backup was just made. Try again in ${allowed} minute${allowed === 1 ? '' : 's'}.` });
+  try {
+    const result = await emailBackup();
+    await logActivity(staff, { action: 'backup_now', summary: `Emailed a backup now (${result.sizeKb} KB data file, ${result.pdfKb} KB PDF)` }).catch(() => {});
+    return res.status(200).json({ ok: true, ...result });
+  } catch (error) {
+    console.error('Backup now failed:', error);
+    await stateRef.delete().catch(() => {});
+    return res.status(500).json({ error: 'The backup could not be made. Please try again.' });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'POST' && req.body?.action === 'backup-now') {
+    if (!adminDb) return res.status(500).json({ error: 'Service is not configured.' });
+    return backupNow(req, res);
+  }
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     console.error('daily jobs: CRON_SECRET is not set in Vercel, so nothing runs.');

@@ -1496,6 +1496,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof BillingError) return res.status(error.httpStatus).json({ error: error.message });
+    if (error?.code === 'IN_PROGRESS') return res.status(503).json({ error: error.message, code: error.code });
     console.error('Staff billing action failed:', error);
     return res.status(500).json({ error: 'The change could not be saved. Please try again.' });
   }
