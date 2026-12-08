@@ -499,10 +499,10 @@ export default function BookingWizard() {
                   </>
                 )}
                 {picked.length > 0 && (
-                  <div role="status" style={{ position: 'sticky', bottom: 12, zIndex: 20, marginTop: 20, background: FOREST_DEEP, color: '#fff', padding: '14px 16px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', boxShadow: '0 12px 30px rgba(0,0,0,.25)' }}>
-                    <div style={{ flex: '1 1 260px', font: `13px/1.6 ${SANS}` }}>
-                      <strong>{picked.length} room{picked.length === 1 ? '' : 's'} for {guests} guest{guests === 1 ? '' : 's'}</strong>
-                      <div style={{ opacity: 0.9 }}>
+                  <div role="status" className="lk-picked-bar" style={{ position: 'sticky', bottom: 12, zIndex: 20, marginTop: 20, background: '#fff', color: INK, border: `1px solid ${LINE}`, borderTop: `2px solid ${FOREST_DEEP}`, padding: '14px 18px', display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', boxShadow: '0 10px 28px rgba(34,38,27,.12)' }}>
+                    <div style={{ flex: '1 1 260px', font: `300 13px/1.6 'Jost', ${SANS}` }}>
+                      <strong style={{ fontWeight: 500, letterSpacing: '.02em' }}>{picked.length} room{picked.length === 1 ? '' : 's'} for {guests} guest{guests === 1 ? '' : 's'}</strong>
+                      <div style={{ color: '#6b6a5c' }}>
                         {split
                           ? split.map((item, i) => `${pickedRooms[i].title}: ${item.adults} adult${item.adults === 1 ? '' : 's'}${item.children ? `, ${item.children} child${item.children === 1 ? '' : 'ren'}` : ''}`).join(' · ')
                           : picked.length === 1
@@ -510,11 +510,14 @@ export default function BookingWizard() {
                             : `These rooms don't fit all ${guests} of you. Add or swap a room.`}
                       </div>
                     </div>
-                    {split && <strong style={{ font: `600 18px ${SERIF}` }}>{peso(splitTotal)}</strong>}
-                    <button type="button" onClick={() => setPicked([])} style={{ ...secondary, padding: '9px 12px', fontSize: 12 }}>Clear</button>
+                    {split && <span style={{ font: `400 22px 'Marcellus', ${SERIF}`, color: FOREST_DEEP, letterSpacing: '.02em' }}>{peso(splitTotal)}</span>}
+                    <button type="button" onClick={() => setPicked([])}
+                      style={{ border: 0, background: 'none', padding: '6px 2px', color: INK, font: `400 12px 'Jost', ${SANS}`, letterSpacing: '.14em', textTransform: 'uppercase', textDecoration: 'underline', textUnderlineOffset: 5, cursor: 'pointer' }}>
+                      Clear
+                    </button>
                     <button type="button" onClick={continueWithPicked} disabled={!split}
-                      style={{ ...primary, padding: '10px 16px', fontSize: 12, background: '#d4f550', color: FOREST_DEEP, opacity: split ? 1 : 0.5 }}>
-                      Continue with {picked.length} room{picked.length === 1 ? '' : 's'} →
+                      style={{ border: `1px solid ${FOREST_DEEP}`, borderRadius: 0, background: FOREST_DEEP, color: '#fff', padding: '13px 22px', font: `400 12px 'Jost', ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', cursor: split ? 'pointer' : 'not-allowed', opacity: split ? 1 : 0.45 }}>
+                      Continue with {picked.length} room{picked.length === 1 ? '' : 's'}
                     </button>
                   </div>
                 )}
