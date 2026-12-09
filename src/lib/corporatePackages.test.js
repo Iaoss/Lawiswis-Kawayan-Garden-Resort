@@ -50,16 +50,23 @@ describe('corporate package matrix', () => {
     expect(getCorporateStayDurationError('2026-01-01', '2026-01-26')).toMatch(/24 nights/);
   });
 
-  test('maps stay bundles and shared benefits to the package tier', () => {
-    expect(isCorporateFeatureIncluded('grand', 1, 'bundle-1')).toBe(true);
-    expect(isCorporateFeatureIncluded('grand', 1, 'bundle-2')).toBe(false);
-    expect(isCorporateFeatureIncluded('core', 1, 'bundle-1')).toBe(false);
-    expect(isCorporateFeatureIncluded('grand', 2, 'bundle-2')).toBe(true);
-    expect(isCorporateFeatureIncluded('grand', 3, 'bundle-2')).toBe(true);
-    expect(isCorporateFeatureIncluded('grand', 4, 'bundle-3')).toBe(false);
-    expect(isCorporateFeatureIncluded('flex', 4, 'bundle-3')).toBe(true);
+  test('maps stay bundles (groups with rooms) and shared benefits to the package tier', () => {
+    const withRooms = { hasRooms: true };
+    expect(isCorporateFeatureIncluded('grand', 1, 'bundle-1', withRooms)).toBe(true);
+    expect(isCorporateFeatureIncluded('grand', 1, 'bundle-2', withRooms)).toBe(false);
+    expect(isCorporateFeatureIncluded('core', 1, 'bundle-1', withRooms)).toBe(false);
+    expect(isCorporateFeatureIncluded('grand', 2, 'bundle-2', withRooms)).toBe(true);
+    expect(isCorporateFeatureIncluded('grand', 3, 'bundle-2', withRooms)).toBe(true);
+    expect(isCorporateFeatureIncluded('grand', 4, 'bundle-3', withRooms)).toBe(false);
+    expect(isCorporateFeatureIncluded('flex', 4, 'bundle-3', withRooms)).toBe(true);
     expect(isCorporateFeatureIncluded('flex', 1, 'whole-property')).toBe(true);
     expect(isCorporateFeatureIncluded('core', 1, 'function-hall')).toBe(true);
+  });
+
+  test('no rooms: no stay bundle, the other benefits stay', () => {
+    expect(isCorporateFeatureIncluded('grand', 1, 'bundle-1')).toBe(false);
+    expect(isCorporateFeatureIncluded('flex', 5, 'bundle-3', { hasRooms: false })).toBe(false);
+    expect(isCorporateFeatureIncluded('grand', 1, 'function-hall')).toBe(true);
   });
 
   test('prices each selected room separately using the room rate', () => {

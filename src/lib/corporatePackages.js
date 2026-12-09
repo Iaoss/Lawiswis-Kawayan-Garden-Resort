@@ -44,24 +44,24 @@ export const CORPORATE_OVERNIGHT_TIME_SLOTS = [
 export const CORPORATE_FEATURE_ROWS = [
   {
     id: 'bundle-1',
-    label: 'One room night or day tour: Bamboo Kits',
-    tableTitle: 'Bundle 1: One (1) Room Night or Day Tour',
+    label: 'With rooms, day tour or 1 night: Bamboo Kits and Seeds',
+    tableTitle: 'Bundle 1: With rooms · Day tour or 1 night',
     details: ['With FREE Bamboo Kits', 'With FREE Bamboo Seeds'],
     eligiblePackages: ['grand', 'flex'],
     group: 'Stay bundle',
   },
   {
     id: 'bundle-2',
-    label: '2–3 room nights: Bamboo Kits, Seeds, and Corner',
-    tableTitle: 'Bundle 2: Two (2) to Three (3) Room Nights',
+    label: 'With rooms, 2–3 nights: Bamboo Kits, Seeds, and Corner',
+    tableTitle: 'Bundle 2: With rooms · 2 to 3 nights',
     details: ['With FREE Bamboo Kits', 'With FREE Bamboo Seeds', 'With FREE Bamboo Corner'],
     eligiblePackages: ['grand', 'flex'],
     group: 'Stay bundle',
   },
   {
     id: 'bundle-3',
-    label: '4+ room nights: Kits, Seeds, Corner, Bamboo Care, Wellness Representative, and newsletter subscription',
-    tableTitle: 'Bundle 3: Four (4) and above Room Nights',
+    label: 'With rooms, 4+ nights: Kits, Seeds, Corner, Bamboo Care, Wellness Representative, and newsletter subscription',
+    tableTitle: 'Bundle 3: With rooms · 4 nights or more',
     details: [
       'With FREE Bamboo Kits',
       'With FREE Bamboo Seeds',
@@ -160,9 +160,14 @@ export function getCorporateRoomCharge(room, { bookingType, nights, season, tour
   }).subtotalAmount;
 }
 
-export function isCorporateFeatureIncluded(packageId, nights, featureId) {
+// Stay bundles (1–3) are for groups that book rooms; the bundle depends on
+// how long they stay (a day tour counts as one), not on how many rooms.
+export const STAY_BUNDLE_IDS = ['bundle-1', 'bundle-2', 'bundle-3'];
+
+export function isCorporateFeatureIncluded(packageId, nights, featureId, { hasRooms = false } = {}) {
   if (!CORPORATE_PACKAGES.some(tier => tier.id === packageId)) return false;
   const duration = Number.isInteger(nights) && nights > 0 ? nights : 1;
+  if (STAY_BUNDLE_IDS.includes(featureId) && !hasRooms) return false;
 
   // One night uses Bundle 1; Bundle 2 starts at two nights to avoid overlapping
   // the one-night/day-tour perk, while the comparison table lists both options.

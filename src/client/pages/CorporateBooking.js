@@ -256,7 +256,7 @@ export default function CorporateBooking() {
   })();
 
   const packageFeatures = useMemo(() => selectedPackage
-    ? CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(selectedPackage.id, nights, row.id))
+    ? CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(selectedPackage.id, nights, row.id, { hasRooms: roomIds.length > 0 }))
     : [], [selectedPackage, nights]);
 
   const changeField = event => {

@@ -66,7 +66,7 @@ export default function AssignRoomsDialog({ reservation, colors, onClose, onSave
     .map(room => ({ room, max: getRoomMaximumGuests(room) || 0 }))
     .sort((a, b) => b.max - a.max || String(a.room.roomNumber).localeCompare(String(b.room.roomNumber), undefined, { numeric: true }));
   const capacity = choices.filter(c => picked.includes(c.room.id)).reduce((sum, c) => sum + c.max, 0);
-  const inclusions = CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(reservation.packageId, nights, row.id));
+  const inclusions = CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(reservation.packageId, nights, row.id, { hasRooms: picked.length > 0 }));
   const wholeProperty = inclusions.some(row => row.id === 'whole-property');
   const stepFree = Boolean(reservation.stepFree);
   const eligibleChoices = choices.filter(({ room }) => !stepFree || !roomHasStairs(room));

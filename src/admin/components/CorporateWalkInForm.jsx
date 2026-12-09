@@ -49,6 +49,8 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
   // Saved without rooms: every guest pays the entrance until rooms are assigned.
   const entrance = getGroupEntrance({ totalGuests: guests, roomCapacity: 0, bookingType: form.bookingType, tourPeriod: form.tourPeriod });
   const inclusions = pkg ? CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(pkg.id, Math.max(1, nights), row.id)) : [];
+  // Saved without rooms; the stay bundle is added once staff assign rooms.
+  const bundleWithRooms = pkg ? CORPORATE_FEATURE_ROWS.find(row => isCorporateFeatureIncluded(pkg.id, Math.max(1, nights), row.id, { hasRooms: true }) && row.id.startsWith('bundle-')) : null;
 
   const submit = async event => {
     event.preventDefault();
@@ -176,6 +178,7 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
             )}
             <div style={{ background: CARD2, borderRadius: 10, padding: 10, fontSize: 11.5, color: TEXT }}>
               {inclusions.map(row => <div key={row.id}>✓ {row.label}</div>)}
+              {bundleWithRooms && <div style={{ color: MUTED, marginTop: 4 }}>With rooms: {bundleWithRooms.label} (added when rooms are assigned)</div>}
             </div>
           </>
         ) : (
