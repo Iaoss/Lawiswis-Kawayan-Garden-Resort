@@ -91,7 +91,7 @@ export default function CustomerManagement() {
     setEditBusy(true);
     setEditError('');
     try {
-      const result = await staffApi('staff-billing', { action: 'update-guest', reservationIds: selected.stays.map(r => r.id), ...editForm });
+      const result = await staffApi('staff-billing', { action: 'update-guest', reservationIds: [...selected.stays.map(r => r.id), ...(selected.roomBlockIds || [])], ...editForm });
       setNotice(`Saved. ${result.guestName}'s details were updated on ${result.updated} booking${result.updated === 1 ? '' : 's'}.`);
       setEditForm(null);
       setSelected(current => current && ({ ...current, guestName: result.guestName, phone: editForm.phone.replace(/\D/g, ''), email: editForm.email.trim().toLowerCase(), address: editForm.address.trim() }));
@@ -113,16 +113,21 @@ export default function CustomerManagement() {
         const key = r.phone || r.guestName;
         if (!map[key]) {
           map[key] = {
+            key, // one entry per guest; groups often have no phone, so not phone
             guestName: r.guestName,
             email: r.email,
             phone: r.phone,
             address: r.address,
             stays: [],
+            roomBlockIds: [],
           };
         }
-        map[key].stays.push(r);
+        // A group's rooms are saved as "room block" records under the group's
+        // name. They are part of the group booking, not stays of their own.
+        if (r.type === 'corporate-room') map[key].roomBlockIds.push(r.id);
+        else map[key].stays.push(r);
       });
-      setCustomers(Object.values(map));
+      setCustomers(Object.values(map).filter(c => c.stays.length));
     };
     fetch();
   }, [reloadKey]);
@@ -215,15 +220,15 @@ export default function CustomerManagement() {
               <p style={{ textAlign: 'center', color: MUTED, padding: '32px 0', fontSize: '13px' }}>No customers found.</p>
             ) : (
               filtered.map((c, i) => (
-                <div key={i} onClick={() => { setSelected(c); setEditForm(null); setNotice(""); }}
+                <div key={c.key || i} onClick={() => { setSelected(c); setEditForm(null); setNotice(""); }}
                   style={{
                     padding: '12px 16px', borderBottom: `1px solid ${BORDER}`, cursor: 'pointer',
-                    background: selected?.phone === c.phone ? SELECTED_BG : 'transparent',
-                    borderLeft: selected?.phone === c.phone ? `4px solid ${ACCENT}` : '4px solid transparent',
+                    background: selected?.key === c.key ? SELECTED_BG : 'transparent',
+                    borderLeft: selected?.key === c.key ? `4px solid ${ACCENT}` : '4px solid transparent',
                     transition: 'background 0.12s',
                   }}
-                  onMouseEnter={e => { if (selected?.phone !== c.phone) e.currentTarget.style.background = HOVER_BG; }}
-                  onMouseLeave={e => { if (selected?.phone !== c.phone) e.currentTarget.style.background = 'transparent'; }}>
+                  onMouseEnter={e => { if (selected?.key !== c.key) e.currentTarget.style.background = HOVER_BG; }}
+                  onMouseLeave={e => { if (selected?.key !== c.key) e.currentTarget.style.background = 'transparent'; }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <BeamAvatar seed={guestAvatarSeed(c)} size={34} />
                     <div style={{ minWidth: 0 }}>
