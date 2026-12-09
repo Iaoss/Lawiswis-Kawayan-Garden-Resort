@@ -5,7 +5,7 @@ import { createPayMongoCheckout } from '../../lib/paymongo';
 import { getOnlinePaymentAmount, RESERVATION_DEPOSIT_PERCENTAGE } from '../../lib/paymentPolicy';
 import {
   formatCorporateGuestRange, formatLongDate, getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomExtensionFee, getCorporateScheduleHours, getCorporateStayDurationError, getEarliestGroupDate, getGroupAdvanceNoticeError, getGroupGuestError,
-  CORPORATE_FEATURE_ROWS, GROUP_MEALS, getGroupEntrance, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
+  CORPORATE_FEATURE_ROWS, GROUP_MEALS, getGroupEntrance, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered, getAllowedCorporatePackages,
 } from '../../lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
@@ -85,7 +85,10 @@ export default function CorporateBooking() {
   const corporateStayError = form.bookingType === 'overnight'
     ? getCorporateStayDurationError(form.checkIn, form.checkOut)
     : '';
-  const selectedPackage = getCorporatePackage(totalGuests, nights);
+  // The group can pick a bigger package than its size needs ('' = the fitting one).
+  const [pickedPackageId, setPickedPackageId] = useState('');
+  const allowedPackages = getAllowedCorporatePackages(totalGuests);
+  const selectedPackage = getCorporatePackage(totalGuests, nights, pickedPackageId);
   const groupPackageTotal = selectedPackage?.bundleFee || 0;
   const guestName = joinGuestName(form.firstName, form.lastName);
   const depositAmount = selectedPackage ? getOnlinePaymentAmount(groupPackageTotal, 'deposit') : 0;
@@ -257,7 +260,7 @@ export default function CorporateBooking() {
 
   const packageFeatures = useMemo(() => selectedPackage
     ? CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(selectedPackage.id, nights, row.id, { hasRooms: roomIds.length > 0 }))
-    : [], [selectedPackage, nights]);
+    : [], [selectedPackage, nights, roomIds.length]);
 
   const changeField = event => {
     const { name, value, type, checked } = event.target;
@@ -386,6 +389,7 @@ export default function CorporateBooking() {
             preferredContactMethod: form.preferredContactMethod,
             contactLink: form.preferredContactMethod === FACEBOOK_CONTACT_METHOD ? form.contactLink.trim() : '',
             totalGuests,
+            packageId: selectedPackage?.upgraded ? selectedPackage.id : '',
             bookingType: form.bookingType,
             tourPeriod: form.tourPeriod,
             checkIn: form.checkIn,
@@ -578,6 +582,25 @@ export default function CorporateBooking() {
                 </>
               )}
               <label style={labelStyle}><span>Number of guests ({MIN_GROUP_GUESTS} pax or more)<RequiredMark /></span><input required type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" name="totalGuests" value={form.totalGuests} onChange={event => changeField({ target: { name: 'totalGuests', value: event.target.value.replace(/\D/g, '').slice(0, 3), type: 'text' } })} aria-invalid={Boolean(guestError)} style={inputStyle} />{fieldError('totalGuests')}</label>
+              {allowedPackages.length > 0 && (
+                <fieldset style={{ gridColumn: '1 / -1', border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+                  <legend style={{ ...labelStyle, display: 'block', marginBottom: '8px' }}>Package</legend>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+                    {allowedPackages.map((tier, index) => {
+                      const on = selectedPackage?.id === tier.id;
+                      return (
+                        <button key={tier.id} type="button" aria-pressed={on} onClick={() => setPickedPackageId(index === 0 ? '' : tier.id)}
+                          style={{ textAlign: 'left', border: `1px solid ${on ? FOREST_DEEP : LINE}`, outline: on ? `1px solid ${FOREST_DEEP}` : 'none', background: on ? CREAM : '#fff', color: INK, padding: '12px 14px', cursor: 'pointer', font: `13px/1.5 ${SANS}` }}>
+                          <strong style={{ display: 'block', font: `500 17px ${SERIF}`, color: FOREST_DEEP }}>{tier.name}</strong>
+                          <span style={{ display: 'block' }}>₱{tier.bundleFee.toLocaleString()} for the group</span>
+                          <span style={{ display: 'block', color: index === 0 ? FOREST : BRASS, fontSize: '11px', fontWeight: 600 }}>{index === 0 ? 'Fits your group size' : 'Upgrade: more bundles and perks'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {allowedPackages.length > 1 && <p style={{ margin: '8px 0 0', color: '#626355', font: `12px/1.6 ${SANS}` }}>You can pick a bigger package to get its free gifts and perks. You pay that package's fee.</p>}
+                </fieldset>
+              )}
               <label style={labelStyle}><span>Contact first name<RequiredMark /></span><input required minLength="2" maxLength="35" name="firstName" value={form.firstName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('firstName'))} style={inputStyle} />{fieldError('firstName')}</label>
               <label style={labelStyle}><span>Contact last name<RequiredMark /></span><input required minLength="2" maxLength="35" name="lastName" value={form.lastName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('lastName'))} style={inputStyle} />{fieldError('lastName')}</label>
               <label style={labelStyle}><span>Email address{form.preferredContactMethod === 'Email' && <RequiredMark />}</span><input type="email" maxLength="254" name="email" value={form.email} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('email'))} style={inputStyle} />{fieldError('email')}</label>

@@ -29,7 +29,8 @@ test('allows a walk-in group booking without a company or group name', async () 
   fireEvent.change(inputs[2], { target: { value: 'Sarah' } });
   fireEvent.change(inputs[3], { target: { value: 'Cruz' } });
   fireEvent.change(inputs[5], { target: { value: 'sarah@example.com' } });
-  fireEvent.change(container.querySelector('select'), { target: { value: 'Email' } });
+  // The second dropdown: the first is the package.
+  fireEvent.change(container.querySelectorAll('select')[1], { target: { value: 'Email' } });
   fireEvent.change(inputs[6], { target: { value: '2099-01-10' } });
   fireEvent.change(inputs[7], { target: { value: '2099-01-11' } });
 

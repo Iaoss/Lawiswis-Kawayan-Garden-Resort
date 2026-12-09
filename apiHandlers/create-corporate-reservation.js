@@ -4,7 +4,7 @@ import {
   CORPORATE_MEAL_PLANS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_TOUR_TIME_SLOTS,
   getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomCharge, getCorporateRoomExtensionFee, getCorporateScheduleHours,
   getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError,
-  getGroupEntrance, groupEntranceItem,
+  getAllowedCorporatePackages, getGroupEntrance, groupEntranceItem,
 } from '../src/lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName, splitGuestName } from '../src/lib/nameValidation';
 import { getResortNow, getStayDurationError } from '../src/lib/bookingPricing';
@@ -84,6 +84,7 @@ export async function createCorporateReservation(body, staff = null) {
       agency,
       roomIds, // rooms the group picked (optional)
       stepFree,
+      packageId, // a bigger package the group picked (optional)
     } = body || {};
     const isFamily = clientType === 'family';
     const wantedRooms = Array.isArray(roomIds) ? [...new Set(roomIds)] : [];
@@ -239,7 +240,11 @@ export async function createCorporateReservation(body, staff = null) {
     // The selected tier is a one-time flat fee for the whole group.
     const nights = getCorporateNights(bookingType, checkIn, checkOut);
     if (nights < 1) return reply(400, { error: 'Choose a check-out date after check-in.' });
-    const packageDetails = getCorporatePackage(totalGuests, nights);
+    // The group may pick a bigger package than its size needs, never a smaller one.
+    if (packageId !== undefined && packageId !== '' && !getAllowedCorporatePackages(totalGuests).some(tier => tier.id === packageId)) {
+      return reply(400, { error: 'Choose the package for your group size or a bigger one.' });
+    }
+    const packageDetails = getCorporatePackage(totalGuests, nights, packageId || '');
     if (wholePropertyRental && packageDetails.id !== 'flex') {
       return reply(400, { error: 'Whole-property rental is available only with Bamboo Flex.' });
     }
@@ -271,6 +276,8 @@ export async function createCorporateReservation(body, staff = null) {
       packageId: packageDetails.id,
       packageName: packageDetails.name,
       packageBundleFee: packageDetails.bundleFee,
+      // Picked a bigger package than the group size needs.
+      packageUpgraded: Boolean(packageDetails.upgraded),
       packagePerDiemRate: packageDetails.averagePerGuestPerNight,
       roomNumber: packageDetails.name,
       roomType: 'Corporate / Big Group Booking',

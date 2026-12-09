@@ -133,14 +133,27 @@ export function getCorporateRoomExtensionFee(baseRoomTotal, extraHours) {
 
 // The tier price is a one-time fee for the whole group, regardless of guests
 // or nights. The per-guest average is used only to compare with agency per diem.
-export function getCorporatePackage(totalGuests, nights = 1) {
-  if (!Number.isSafeInteger(totalGuests) || totalGuests < MIN_GROUP_GUESTS || totalGuests > MAX_GROUP_GUESTS) return null;
-  const tier = CORPORATE_PACKAGES.find(({ minGuests, maxGuests }) =>
+// The package a group of this size fits, plus every bigger one: a group may
+// pick a bigger package (paying its fee for its bundles and perks), never a
+// smaller one.
+export function getAllowedCorporatePackages(totalGuests) {
+  if (!Number.isSafeInteger(totalGuests) || totalGuests < MIN_GROUP_GUESTS || totalGuests > MAX_GROUP_GUESTS) return [];
+  const fitIndex = CORPORATE_PACKAGES.findIndex(({ minGuests, maxGuests }) =>
     totalGuests >= minGuests && (maxGuests === null || totalGuests <= maxGuests));
-  if (!tier) return null;
+  return fitIndex < 0 ? [] : CORPORATE_PACKAGES.slice(fitIndex);
+}
+
+// `packageId`: the package the group picked (optional). Ignored when it is
+// smaller than the group's size allows; then the fitting package is used.
+export function getCorporatePackage(totalGuests, nights = 1, packageId = '') {
+  const allowed = getAllowedCorporatePackages(totalGuests);
+  if (!allowed.length) return null;
+  const tier = allowed.find(item => item.id === packageId) || allowed[0];
   const stayNights = Number.isInteger(nights) && nights > 0 ? nights : 1;
   return {
     ...tier,
+    upgraded: tier.id !== allowed[0].id,
+    fittingPackageId: allowed[0].id,
     nights: stayNights,
     averagePerGuestPerNight: tier.bundleFee / (totalGuests * stayNights),
     totalAmount: tier.bundleFee,

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { staffApi } from '../lib/staffApi';
 import {
   CORPORATE_FEATURE_ROWS, CORPORATE_OVERNIGHT_TIME_SLOTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS,
-  getCorporateNights, getCorporatePackage, getGroupEntrance, getGroupGuestError, isCorporateFeatureIncluded,
+  getAllowedCorporatePackages, getCorporateNights, getCorporatePackage, getGroupEntrance, getGroupGuestError, isCorporateFeatureIncluded,
 } from '../../lib/corporatePackages';
 import { PREFERRED_CONTACT_METHODS, getContactDetailsError } from '../../lib/preferredContactMethods';
 import { NAME_PATTERN } from '../../lib/nameValidation';
@@ -10,7 +10,7 @@ import { guestFieldError, phoneTypingError } from '../../lib/liveFieldErrors';
 
 const empty = {
   companyName: '', firstName: '', lastName: '', email: '', phone: '', preferredContactMethod: '', contactLink: '',
-  totalGuests: MIN_GROUP_GUESTS, bookingType: 'overnight', checkIn: '', checkOut: '', notes: '',
+  totalGuests: MIN_GROUP_GUESTS, packageId: '', bookingType: 'overnight', checkIn: '', checkOut: '', notes: '',
   scheduleOption: 'morning', tourPeriod: 'day', customCheckIn: '', customCheckOut: '',
 };
 
@@ -45,7 +45,9 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
   const checkOut = isTour ? form.checkIn : form.checkOut;
   const guests = Math.floor(Number(form.totalGuests) || 0);
   const nights = form.checkIn && checkOut ? getCorporateNights(form.bookingType, form.checkIn, checkOut) : 0;
-  const pkg = getCorporatePackage(guests, Math.max(1, nights));
+  // Staff can give the group a bigger package if they ask ('' = the fitting one).
+  const allowedPackages = getAllowedCorporatePackages(guests);
+  const pkg = getCorporatePackage(guests, Math.max(1, nights), form.packageId || '');
   // Saved without rooms: every guest pays the entrance until rooms are assigned.
   const entrance = getGroupEntrance({ totalGuests: guests, roomCapacity: 0, bookingType: form.bookingType, tourPeriod: form.tourPeriod });
   const inclusions = pkg ? CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(pkg.id, Math.max(1, nights), row.id)) : [];
@@ -70,7 +72,7 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
         booking: {
           companyName: form.companyName.trim(), firstName: form.firstName.trim(), lastName: form.lastName.trim(),
           email: form.email.trim(), phone: form.phone.trim(), preferredContactMethod: form.preferredContactMethod,
-          contactLink: form.contactLink.trim(), totalGuests: guests, bookingType: form.bookingType,
+          contactLink: form.contactLink.trim(), totalGuests: guests, packageId: pkg?.upgraded ? pkg.id : '', bookingType: form.bookingType,
           checkIn: form.checkIn, checkOut, notes: form.notes,
           ...(isTour
             ? { tourPeriod: form.tourPeriod, scheduleOption: form.tourPeriod }
@@ -108,6 +110,16 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
           {field('companyName', 'Company / group (optional)', { maxLength: 120 })}
           {field('totalGuests', 'Number of guests', { type: 'number', min: MIN_GROUP_GUESTS, max: MAX_GROUP_GUESTS, required: true })}
+          <div>
+            <label style={label}>Package</label>
+            <select value={pkg?.id || ''} disabled={!allowedPackages.length}
+              onChange={e => set('packageId', e.target.value === allowedPackages[0]?.id ? '' : e.target.value)} style={inp}>
+              {!allowedPackages.length && <option value="">Enter the guests first</option>}
+              {allowedPackages.map((tier, index) => (
+                <option key={tier.id} value={tier.id}>{tier.name} · ₱{tier.bundleFee.toLocaleString()}{index === 0 ? ' (fits the group)' : ' (upgrade)'}</option>
+              ))}
+            </select>
+          </div>
           {field('firstName', 'Contact first name', { maxLength: 35, required: true })}
           {field('lastName', 'Contact last name', { maxLength: 35, required: true })}
           {field('phone', form.preferredContactMethod === 'Phone' ? 'Mobile number' : 'Mobile number (optional)', { inputMode: 'numeric', maxLength: 11, placeholder: '09XXXXXXXXX' })}
