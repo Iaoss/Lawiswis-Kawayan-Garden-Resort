@@ -543,6 +543,21 @@
 }
 
 .housekeeping-sync.sync-done { color: #287044; }
+
+.housekeeping-card-sync {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, .92);
+  color: #8a5708;
+  font-size: 11px;
+  font-weight: 700;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.housekeeping-card-sync.sync-done { color: #287044; }
+.housekeeping-card-sync.sync-failed { color: #b42318; }
 .housekeeping-sync.sync-failed { color: #b42318; }
 
 .housekeeping-retry {

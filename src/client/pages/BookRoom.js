@@ -1146,11 +1146,19 @@ export default function BookRoom() {
 
       // PayMongo hosts card and e-wallet checkout; card data never enters this app.
       // The amount charged is calculated on the server from the saved reservation.
-      const { checkoutUrl } = await createPayMongoCheckout({
-        reservationId,
-        paymentType: 'booking',
-        paymentChoice,
-      });
+      let checkoutUrl;
+      try {
+        ({ checkoutUrl } = await createPayMongoCheckout({
+          reservationId,
+          paymentType: 'booking',
+          paymentChoice,
+        }));
+      } catch (checkoutError) {
+        // The server's own words (it releases the booking so a retry works).
+        setErrorMsg(checkoutError.message || 'The payment page could not be opened. Please try again in a moment.');
+        setSubmitting(false);
+        return;
+      }
       window.location.href = checkoutUrl;
       return;
     } catch (err) {

@@ -12,6 +12,9 @@ import { isAwaitingDiscountReview } from '../src/lib/discountReview';
 import { describeBooking } from '../src/lib/stayDescription';
 import { groupHoldUntil, holdsRoom, isHoldExpired, isUnpaidOnlineGroup } from '../src/lib/unpaidBookings';
 import { stayRangesOverlap } from '../src/lib/bookingPricing';
+import { cancelBooking } from '../lib/cancelBooking';
+
+const SYSTEM = { uid: 'system', name: 'Automatic payment check', email: '', role: 'system' };
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -53,6 +56,9 @@ export default async function handler(req, res) {
   let checkoutAmount;
   // Rooms held for an unpaid online group: their hold is renewed below.
   let groupBlockIds = [];
+  // A new, unpaid online booking whose payment page never opened: released
+  // if PayMongo refuses, so the guest's next try isn't blocked by it.
+  let releaseIds = [];
   let guestName;
   let guestEmail;
   let description;
@@ -112,6 +118,10 @@ export default async function handler(req, res) {
           }
         }
       }
+      if (reservation.type === 'online' && String(reservation.status || '').toLowerCase() === 'pending'
+        && !reservation.lastCheckoutSession && !reservation.unpaidFollowUp?.paymentLinkSentAt) {
+        releaseIds = [reservationId];
+      }
       let bookingTotal = Number(reservation.totalAmount || 0);
       let fullBookingTotal = bookingTotal + Number(reservation.extraCharges || 0);
       const linkedIds = Array.isArray(reservation.groupReservationIds) ? reservation.groupReservationIds.filter(id => id !== reservationId) : [];
@@ -121,6 +131,7 @@ export default async function handler(req, res) {
         if (active.some(snap => Number(snap.data().amountPaid || 0) > 0)) {
           return res.status(409).json({ error: 'A payment has already been recorded for one of these rooms' });
         }
+        if (releaseIds.length) releaseIds = [reservationId, ...active.map(snap => snap.id)];
         bookingTotal += active.reduce((sum, snap) => sum + Number(snap.data().totalAmount || 0), 0);
         fullBookingTotal += active.reduce((sum, snap) => (
           sum + Number(snap.data().totalAmount || 0) + Number(snap.data().extraCharges || 0)
@@ -224,6 +235,24 @@ export default async function handler(req, res) {
         lastCheckoutError: { message: String(err.message || err).slice(0, 500), at: new Date().toISOString(), type: checkoutType },
       });
     } catch { /* the booking may not exist */ }
+    if (releaseIds.length) {
+      for (const id of releaseIds) {
+        try {
+          await cancelBooking({
+            actor: SYSTEM,
+            reservationId: id,
+            reason: 'The payment page could not open, so the booking was released.',
+            sendEmail: false,
+          });
+        } catch (releaseError) {
+          console.warn('Could not release the unpaid booking:', id, releaseError.message);
+        }
+      }
+      return res.status(502).json({
+        error: 'The payment page could not be opened, so nothing was booked and the room is free again. Please try again in a moment.',
+        released: true,
+      });
+    }
     // Guests see a plain message; PayMongo's details stay in the server log.
     return res.status(502).json({ error: 'The payment page could not be opened. Please try again in a moment.' });
   }

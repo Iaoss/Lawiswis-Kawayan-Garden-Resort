@@ -36,9 +36,9 @@ export const CORPORATE_TOUR_TIME_SLOTS = {
 };
 
 export const CORPORATE_OVERNIGHT_TIME_SLOTS = [
-  { id: 'morning', label: '11:00 AM – 8:00 AM next day', checkIn: '11:00', checkOut: '08:00' },
-  { id: 'afternoon', label: '3:00 PM – 12:00 NN next day', checkIn: '15:00', checkOut: '12:00' },
-  { id: 'evening', label: '7:00 PM – 4:00 PM next day', checkIn: '19:00', checkOut: '16:00' },
+  { id: 'morning', label: '11:00 AM – 8:00 AM', checkIn: '11:00', checkOut: '08:00' },
+  { id: 'afternoon', label: '3:00 PM – 12:00 NN', checkIn: '15:00', checkOut: '12:00' },
+  { id: 'evening', label: '7:00 PM – 4:00 PM', checkIn: '19:00', checkOut: '16:00' },
 ];
 
 export const CORPORATE_FEATURE_ROWS = [

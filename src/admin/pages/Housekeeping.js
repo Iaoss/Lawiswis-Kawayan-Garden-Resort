@@ -195,6 +195,12 @@ export default function Housekeeping({ embedded = false }) {
     });
   }, [rooms, outbox]);
 
+  // Another tab (filter): close any open room menu or report form.
+  useEffect(() => {
+    setHousekeeperMenuRoomId('');
+    setReportRoomId('');
+  }, [filter]);
+
   useEffect(() => {
     if (!housekeeperMenuRoomId) return undefined;
     const closeOnEscape = event => {
@@ -417,6 +423,11 @@ export default function Housekeeping({ embedded = false }) {
       if (navigator.onLine !== false) {
         await flushRoomChanges([room.id]);
       }
+      // Sent (or saved to send): close the menu and clear the form.
+      setHousekeeperMenuRoomId('');
+      setReportRoomId('');
+      setIssueTypes(current => { const next = { ...current }; delete next[room.id]; return next; });
+      setNotes(current => { const next = { ...current }; delete next[room.id]; return next; });
     } catch (requestError) {
       console.error('Housekeeping maintenance report failed:', requestError);
       setOverrides(current => {
@@ -587,6 +598,10 @@ export default function Housekeeping({ embedded = false }) {
                     </div>
                     <h2>Room {room.roomNumber || room.id}</h2>
                     <p>{room.type || 'Room'}{room.floor ? ` · ${room.floor === 'ground' ? 'Ground floor' : room.floor === 'upper' ? 'Upper floor' : room.floor}` : ''}</p>
+                    {/* Sync state stays visible on the card once the menu is closed. */}
+                    {syncLabel && housekeeperMenuRoomId !== room.id && (
+                      <span className={`housekeeping-card-sync ${failed || room.queued?.error ? 'sync-failed' : syncedRooms[room.id] && !room.queued ? 'sync-done' : ''}`} role="status">{syncLabel}</span>
+                    )}
                   </div>
                   <div className="housekeeping-room-icons">
                     {primaryAction && (

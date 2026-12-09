@@ -1,5 +1,5 @@
 import { serverNow } from './serverClock';
-import { bookedCheckOutTime } from './bookedTimes';
+import { bookedCheckInTime, bookedCheckOutTime } from './bookedTimes';
 import { canStayOnAgencyCredit, isAgencyBilled } from './agencyBilling';
 
 // Shared reservation status, overstay and analytics helpers.
@@ -48,13 +48,39 @@ export function getCheckInPaymentError(reservation) {
 
 // True when a fully paid booking can be checked in today: it's pending or
 // confirmed and today (Philippine time) falls within its stay.
+// How long before the booked check-in time a fully paid guest is checked in
+// automatically. Earlier than that (e.g. paying at midnight for an 8 AM day
+// tour) the booking is only confirmed, and staff check the guest in on arrival.
+export const AUTO_CHECK_IN_EARLY_MINUTES = 120;
+
+// "8:00 AM" → 480. Returns null when there is no clock time.
+export function clockMinutes(label) {
+  const match = /(\d{1,2}):(\d{2})\s*([AP])\.?\s*M/i.exec(String(label || ''));
+  if (!match) return null;
+  const hours = Number(match[1]) % 12 + (match[3].toUpperCase() === 'P' ? 12 : 0);
+  return hours * 60 + Number(match[2]);
+}
+
+function manilaMinutes(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map(part => [part.type, part.value]));
+  return Number(parts.hour) * 60 + Number(parts.minute);
+}
+
 export function canAutoCheckIn(reservation, now = new Date()) {
   if (!['pending', 'confirmed'].includes(String(reservation?.status || '').toLowerCase())) return false;
   if (hasOutstandingBalance(reservation)) return false;
   const today = manilaDateKey(now);
   const checkIn = String(reservation?.checkIn || '').slice(0, 10);
   const checkOut = String(reservation?.checkOut || checkIn).slice(0, 10);
-  return Boolean(checkIn) && checkIn <= today && (checkOut >= today || checkOut === checkIn);
+  if (!(Boolean(checkIn) && checkIn <= today && (checkOut >= today || checkOut === checkIn))) return false;
+  // On the arrival day, not before the booked check-in time (less a little).
+  if (checkIn === today) {
+    const start = clockMinutes(bookedCheckInTime(reservation));
+    if (start !== null && manilaMinutes(now) < start - AUTO_CHECK_IN_EARLY_MINUTES) return false;
+  }
+  return true;
 }
 
 // A confirmed booking that's fully paid (e.g. paid online) and arrives

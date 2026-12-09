@@ -975,7 +975,11 @@ async function createWalkIn({ staff, booking = {} }) {
     const totalAmount = money(pricing.subtotalAmount);
     const amountPaid = paymentStatus === 'paid' ? totalAmount : 0;
     const arrivesToday = details.checkIn === today;
-    const checkedInNow = arrivesToday && amountPaid > 0 && amountPaid >= totalAmount;
+    // Paid in full for today: checked in now, unless the booked time is still
+    // hours away (e.g. paid at midnight for an 8 AM day tour). Then it is
+    // confirmed and staff check the guest in on arrival.
+    const checkedInNow = arrivesToday && amountPaid > 0 && amountPaid >= totalAmount
+      && canAutoCheckIn({ ...details, status: 'pending', totalAmount, amountPaid });
     // Guests here now, shared across the rooms; the rest arrive later.
     const arrivedSplit = arrivesToday
       ? splitArrivedGuests(booking.guestsHereNow, [bookedGuestCount(details), ...extras.map(extra => bookedGuestCount(extra.details))])

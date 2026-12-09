@@ -33,7 +33,7 @@ test('retries with fewer payment methods and plain details when PayMongo refuses
 test('gives every distinct PayMongo reason when all tries fail', async () => {
   fetch.mockResolvedValue(refuse('Received non-200 response: 404'));
   await expect(createPayMongoCheckoutSession(options)).rejects.toThrow('Received non-200 response: 404');
-  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(fetch).toHaveBeenCalledTimes(8);
 });
 
 test('does not retry when the key is missing', async () => {
