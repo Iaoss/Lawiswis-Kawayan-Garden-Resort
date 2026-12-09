@@ -6,7 +6,7 @@
 // with a light rim and an inner highlight, tinted by the crowd level.
 //
 // Usage:
-//   Listing page banner (resort-wide, next 7 days):
+//   Listing page banner (live: guests at the resort today):
 //     <OccupancyBadge />
 //
 //   Booking page (live, tied to the guest's selected dates):
