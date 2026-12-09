@@ -409,6 +409,7 @@ function ReservationBoard({
     const roomsOnCard = r.groupRooms || [r];
     const unpaid = roomsOnCard.some(owes);
     const roomNames = roomsOnCard.map(x => x.roomNumber || '—');
+    const groupRoomNames = (Array.isArray(r.assignedRooms) ? r.assignedRooms : []).map(item => item.roomNumber || '—');
     return (
       <div key={r.id} role="button" tabIndex={0} onClick={() => onSelect(r.id)} className="lk-res-row"
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(r.id); } }}
@@ -423,10 +424,17 @@ function ReservationBoard({
             {r.guestName || 'Guest'} <span style={{ fontSize: 10, color: t.MUTED, fontWeight: 500 }}>#{r.id.slice(0, 8).toUpperCase()}</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 7 }}>
-            <Tag t={t} c="green" title={roomsOnCard.length > 1 ? `Rooms: ${roomNames.join(', ')}` : `Room ${r.roomNumber || '—'}${r.roomType ? ` · ${r.roomType}` : ''}`}>
-              {roomsOnCard.length > 1 ? `Room ${shortRoomList(roomNames)}` : `Room ${r.roomNumber || '—'}`}{r.roomType && roomsOnCard.length === 1 ? ` · ${r.roomType}` : ''}
-            </Tag>
-            {r.type && <Tag t={t} c="violet"><span style={{ textTransform: 'capitalize' }}>{r.type}</span></Tag>}
+            {r.type === 'corporate' ? (
+              // A group booking: its package, and the rooms it was given (if any).
+              <Tag t={t} c="green" title={groupRoomNames.length ? `Rooms: ${groupRoomNames.join(', ')}` : 'No rooms yet'}>
+                {r.packageName || r.roomNumber || 'Group'} package · {groupRoomNames.length ? `${groupRoomNames.length} room${groupRoomNames.length === 1 ? '' : 's'}` : 'no rooms'}
+              </Tag>
+            ) : (
+              <Tag t={t} c="green" title={roomsOnCard.length > 1 ? `Rooms: ${roomNames.join(', ')}` : `Room ${r.roomNumber || '—'}${r.roomType ? ` · ${r.roomType}` : ''}`}>
+                {roomsOnCard.length > 1 ? `Room ${shortRoomList(roomNames)}` : `Room ${r.roomNumber || '—'}`}{r.roomType && roomsOnCard.length === 1 ? ` · ${r.roomType}` : ''}
+              </Tag>
+            )}
+            {r.type && <Tag t={t} c="violet"><span style={{ textTransform: 'capitalize' }}>{r.type === 'corporate' ? 'Big group' : r.type}</span></Tag>}
             <Tag t={t}>{r.checkOut && r.checkOut !== r.checkIn ? `${formatDate(r.checkIn)} – ${formatDate(r.checkOut)}` : formatDate(r.checkIn)}</Tag>
             <Tag t={t}>{nights(r)}</Tag>
             <Tag t={t} c={unpaid ? 'amber' : 'green'}>{unpaid ? 'Unpaid' : 'Paid'}</Tag>
