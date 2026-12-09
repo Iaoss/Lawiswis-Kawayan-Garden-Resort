@@ -4,7 +4,7 @@ import { auth, db, secondaryAuth } from '../../firebase/firebase';
 import {
   Timestamp, collection, deleteField, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch,
 } from 'firebase/firestore';
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import Layout from '../components/Layout';
 import { useSettings } from '../components/SettingsContext';
 import { logStaffActivity } from '../lib/activityLog';
@@ -77,6 +77,7 @@ export default function UserManagement() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState(null); // { name, email, password, copied } after a reset
   const [form, setForm] = useState(EMPTY_FORM);
   const [creating, setCreating] = useState(false);
 
@@ -311,14 +312,28 @@ export default function UserManagement() {
     }
   };
 
-  const sendReset = async user => {
+  // Sets a new generated password (no email needed) and shows it once.
+  const resetPassword = async user => {
+    const ok = await appConfirm(
+      `${user.name || user.email} gets a new password, shown to you once. Their current password stops working right away. Give them the new one; they can change it in Edit profile.`,
+      { title: 'Reset this password?', confirmLabel: 'Reset password' },
+    );
+    if (!ok) return;
     setNotice(null);
     try {
-      await sendPasswordResetEmail(auth, user.email);
-      logStaffActivity('staff_password_reset', `Sent a password reset email to ${user.email}`);
-      say('success', `Password reset email sent to ${user.email}.`);
+      const result = await staffApi('staff-users', { action: 'reset-password', uid: user.id });
+      setNewPassword({ name: result.name || user.name || user.email, email: result.email || user.email, password: result.password, copied: false });
     } catch (error) {
-      say('error', error.message || 'Could not send the reset email.');
+      say('error', error.message || 'Could not reset the password.');
+    }
+  };
+
+  const copyNewPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(newPassword.password);
+      setNewPassword(current => current && ({ ...current, copied: true }));
+    } catch {
+      say('error', 'Could not copy. Select the password and copy it instead.');
     }
   };
 
@@ -374,6 +389,28 @@ export default function UserManagement() {
   };
   const accessUser = users.find(u => u.id === accessFor) || null;
 
+  // ── Access requests from receptionists (Settings → Admin access) ──
+  const pendingRequest = user => (user?.role === 'receptionist' && user.accessRequest?.status === 'pending' ? user.accessRequest : null);
+  const requesters = users.filter(u => pendingRequest(u) && (u.status || 'active') === 'active');
+  const reviewRequest = user => {
+    openAccess(user);
+    const request = pendingRequest(user);
+    setAccessForm(current => ({ ...current, features: request.features.filter(id => getAccessFeature(id)), note: request.reason ? `Asked: ${request.reason}`.slice(0, 200) : '' }));
+  };
+  const declineRequest = async user => {
+    const request = pendingRequest(user);
+    if (!request) return;
+    const ok = await appConfirm(`Decline ${user.name || user.email}’s request for ${request.features.map(id => getAccessFeature(id)?.label || id).join(', ')}?`, { title: 'Decline request?', confirmLabel: 'Decline' });
+    if (!ok) return;
+    try {
+      await updateDoc(doc(db, 'users', user.id), { accessRequest: { ...request, status: 'declined', decidedAt: new Date().toISOString(), decidedBy: me?.name || auth.currentUser?.email || 'Admin' } });
+      logStaffActivity('staff_access_declined', `Declined ${user.name || user.email}’s access request`);
+      say('success', `${user.name || user.email}’s request was declined.`);
+    } catch (error) {
+      say('error', error.message || 'Could not decline the request.');
+    }
+  };
+
   const toggleFeature = id => setAccessForm(current => ({
     ...current,
     features: current.features.includes(id) ? current.features.filter(f => f !== id) : [...current.features, id],
@@ -402,6 +439,10 @@ export default function UserManagement() {
           updates[`access.${id}`] = deleteField();
         }
       });
+      // Granting answers a pending request.
+      if (pendingRequest(accessUser)) {
+        updates.accessRequest = { ...accessUser.accessRequest, status: 'approved', decidedAt: new Date().toISOString(), decidedBy: grant.grantedByName };
+      }
       await updateDoc(doc(db, 'users', accessUser.id), updates);
       const labels = accessForm.features.map(id => getAccessFeature(id)?.label).join(', ');
       const until = expiry.expiresAt ? `until ${formatWhen(expiry.expiresAt.getTime())}` : 'until removed';
@@ -490,6 +531,24 @@ export default function UserManagement() {
             </div>
           )}
 
+          {requesters.length > 0 && (
+            <section aria-label="Access requests" style={{ ...tone('amber'), borderRadius: 12, padding: '12px 14px', marginBottom: 14, display: 'grid', gap: 8 }}>
+              <strong style={{ fontSize: 13 }}><i className="ti ti-key" aria-hidden="true" /> {requesters.length} access request{requesters.length === 1 ? '' : 's'}</strong>
+              {requesters.map(u => {
+                const request = pendingRequest(u);
+                return (
+                  <div key={u.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 }}>
+                    <span style={{ flex: '1 1 240px' }}>
+                      <strong>{u.name || u.email}</strong> wants {request.features.map(id => getAccessFeature(id)?.label || id).join(', ')}{request.reason ? ` · “${request.reason}”` : ''}
+                    </span>
+                    <button type="button" style={{ ...primary, padding: '6px 12px' }} onClick={() => reviewRequest(u)}>Review</button>
+                    <button type="button" style={{ ...btn, padding: '6px 12px' }} onClick={() => declineRequest(u)}>Decline</button>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           {/* Stats */}
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
             {[
@@ -548,6 +607,7 @@ export default function UserManagement() {
                       <span style={{ ...pill, ...(u.role === 'admin' ? tone('purple') : tone('blue')) }}>{roleLabel(u)}</span>
                       {u.customRoleName && <span style={{ ...pill, background: c.card2, color: c.muted }}>Receptionist + role access</span>}
                       <span style={{ ...pill, ...(active ? tone('green') : tone('red')) }}>{active ? 'Active' : 'Deactivated'}</span>
+                      {pendingRequest(u) && <span style={{ ...pill, ...tone('amber') }}><i className="ti ti-key" aria-hidden="true" /> Requested access</span>}
                       {Number(u.loginLockedUntil || 0) > now && (
                         <span style={{ ...pill, ...tone('red') }} title="Locked after 5 wrong passwords">
                           <i className="ti ti-lock" aria-hidden="true" /> Locked until {new Date(Number(u.loginLockedUntil)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -587,8 +647,8 @@ export default function UserManagement() {
                           <i className="ti ti-lock-open" aria-hidden="true" /> Unlock
                         </button>
                       )}
-                      {u.email && (
-                        <button type="button" style={btn} onClick={() => sendReset(u)} title="Email a link to set a new password">
+                      {u.id !== myUid && (
+                        <button type="button" style={btn} onClick={() => resetPassword(u)} title="Give this account a new generated password">
                           <i className="ti ti-lock" aria-hidden="true" /> Reset password
                         </button>
                       )}
@@ -660,6 +720,23 @@ export default function UserManagement() {
               <button type="submit" disabled={creating} style={{ ...primary, padding: '9px 18px' }}>{creating ? 'Creating…' : 'Create account'}</button>
             </div>
           </form>
+        ))}
+
+        {/* New password after a reset (shown once) */}
+        {newPassword && modal({ title: 'New password', subtitle: `${newPassword.name}${newPassword.email && newPassword.email !== newPassword.name ? ` · ${newPassword.email}` : ''}`, onClose: () => setNewPassword(null), width: 440 }, (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <p style={{ margin: 0, fontSize: 13, color: c.sub }}>Give this password to {newPassword.name}. It is shown only now; if it is lost, reset it again.</p>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <code aria-label="New password" style={{ flex: 1, padding: '12px 14px', borderRadius: 10, border: `1px solid ${c.border}`, background: c.card2, color: c.text, fontSize: 17, fontWeight: 700, letterSpacing: '0.04em', userSelect: 'all', overflowWrap: 'anywhere' }}>{newPassword.password}</code>
+              <button type="button" onClick={copyNewPassword} style={{ ...btn, padding: '10px 14px' }}>
+                <i className={`ti ${newPassword.copied ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" /> {newPassword.copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: 12, color: c.muted }}>They log in with their email and this password, then can set their own in Edit profile (their name in the sidebar).</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" onClick={() => setNewPassword(null)} style={{ ...primary, padding: '9px 18px' }}>Done</button>
+            </div>
+          </div>
         ))}
 
         {/* Edit account */}

@@ -33,6 +33,15 @@ export const ACCESS_DURATIONS = [
   { id: 'manual', label: 'Until I remove it', hours: null },
 ];
 
+// A receptionist's request for extra access: which features, and why.
+export function getAccessRequestError(features, reason = '') {
+  if (!Array.isArray(features) || !features.length) return 'Choose at least one feature.';
+  if (features.some(id => !ACCESS_FEATURE_IDS.includes(id))) return 'Choose features from the list.';
+  if (String(reason).trim().length < 3) return 'Say briefly why you need it.';
+  if (String(reason).length > 200) return 'Keep the reason under 200 characters.';
+  return '';
+}
+
 export const getAccessFeature = id => ACCESS_FEATURES.find(feature => feature.id === id) || null;
 
 export function toMillis(value) {

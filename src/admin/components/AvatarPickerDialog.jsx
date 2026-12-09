@@ -4,6 +4,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../../firebase/firebase';
 import { AvatarPicker } from '../../components/ui/avatar-picker.tsx';
 import { useStaffAccess } from '../lib/useStaffAccess';
+import ChangePasswordForm from './ChangePasswordForm';
 
 // "Edit avatar" pop-up for the signed-in staff member. Open it from anywhere
 // with openAvatarPicker(); it saves to users/{uid}.avatar.
@@ -77,6 +78,7 @@ export default function AvatarPickerDialog() {
           onSave={save}
           onCancel={() => setOpen(false)}
         />
+        <ChangePasswordForm />
       </div>
     </div>
   ), document.body);

@@ -24,3 +24,14 @@ test('the group amenity discount lists the function hall and other amenities', (
   const row = CORPORATE_FEATURE_ROWS.find(item => item.id === 'function-hall');
   expect(row.details).toEqual(expect.arrayContaining(['Air-conditioned Function Hall (150+ guests, with powder rooms)', 'KTV Room']));
 });
+
+describe('staff access requests', () => {
+  const { getAccessRequestError } = require('./staffAccess');
+  test('needs known features and a short reason', () => {
+    expect(getAccessRequestError([], 'cover shift')).toMatch(/at least one/);
+    expect(getAccessRequestError(['users'], 'cover shift')).toMatch(/from the list/);
+    expect(getAccessRequestError(['reports'], '')).toMatch(/why/);
+    expect(getAccessRequestError(['reports', 'cancel'], 'Covering the admin on Saturday')).toBe('');
+  });
+});
+

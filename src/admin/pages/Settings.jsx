@@ -7,6 +7,7 @@ import { auth } from '../../firebase/firebase';
 import QuickRepliesManager from '../components/QuickRepliesManager';
 import CottageInventoryManager from '../components/CottageInventoryManager';
 import ClosedDatesManager from '../components/ClosedDatesManager';
+import AccessRequestPanel from '../components/AccessRequestPanel';
 import ExtraFeesManager from '../components/ExtraFeesManager';
 import { appConfirm } from '../../components/ui/app-dialog';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -22,6 +23,8 @@ const TABS = [
   { id: 'dashboard',     label: 'Dashboard',     icon: 'ti-layout-dashboard' },
   { id: 'availability',  label: 'Resort Status', icon: 'ti-building-store' },
   { id: 'quickReplies',  label: 'Quick Replies', icon: 'ti-message-2-bolt' },
+  // Receptionists only: ask an admin for extra access.
+  { id: 'access',        label: 'Admin access',  icon: 'ti-key' },
 ];
 
 // ── Sub-components live outside the page component so they are not
@@ -292,7 +295,7 @@ export default function Settings() {
 
         {/* Tabs */}
         <PillTabs label="Settings sections" t={folderColors} value={activeTab} onChange={setActiveTab}
-          items={TABS.filter(tab => !(isReceptionistPortal && tab.id === 'availability'))} />
+          items={TABS.filter(tab => (isReceptionistPortal ? tab.id !== 'availability' : tab.id !== 'access'))} />
         <FolderPanel t={folderColors} key={activeTab} className="lk-enter-soft">
 
         {/* ── APPEARANCE ── */}
@@ -473,6 +476,7 @@ export default function Settings() {
         )}
 
         {activeTab === 'quickReplies' && <QuickRepliesManager t={t} />}
+        {activeTab === 'access' && isReceptionistPortal && <AccessRequestPanel t={t} />}
         </FolderPanel>
 
         {saved && (

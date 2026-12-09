@@ -12,6 +12,7 @@ jest.mock('../../lib/firebaseAdmin', () => ({
 jest.mock('../../lib/verifyStaff', () => ({ verifyStaff: jest.fn() }));
 jest.mock('../../lib/activityLog', () => ({ logActivity: jest.fn() }));
 jest.mock('../../lib/email', () => ({ sendClosureNoticeEmail: jest.fn() }));
+jest.mock('../../lib/staffPush', () => ({ sendStaffPush: jest.fn() }));
 
 function response() {
   return {
@@ -61,6 +62,35 @@ test('an admin cannot delete their own account', async () => {
   await staffUsers({ method: 'POST', body: { action: 'delete-user', uid: 'admin-id' } }, res);
   expect(res.status).toHaveBeenCalledWith(400);
   expect(adminDb.collection).not.toHaveBeenCalled();
+});
+
+test('resetting a password sets a new generated one and returns it once', async () => {
+  const res = response();
+  const updateUser = jest.fn().mockResolvedValue();
+  const set = jest.fn().mockResolvedValue();
+  getAuth.mockReturnValue({ updateUser });
+  verifyStaff.mockResolvedValue({ uid: 'admin-id', role: 'admin', name: 'Admin' });
+  adminDb.collection.mockReturnValue({
+    doc: jest.fn().mockReturnValue({ get: jest.fn().mockResolvedValue({ exists: true, data: () => ({ name: 'Housekeeper', email: 'hk@example.com' }) }), set }),
+  });
+  await staffUsers({ method: 'POST', body: { action: 'reset-password', uid: 'staff-id' } }, res);
+  expect(res.status).toHaveBeenCalledWith(200);
+  const { password } = res.json.mock.calls[0][0];
+  expect(password).toMatch(/^Kawayan-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  expect(updateUser).toHaveBeenCalledWith('staff-id', { password });
+});
+
+test('a receptionist can request access but not reset passwords', async () => {
+  const res = response();
+  const set = jest.fn().mockResolvedValue();
+  verifyStaff.mockResolvedValue({ uid: 'recep-id', role: 'receptionist', name: 'Recep' });
+  adminDb.collection.mockReturnValue({ doc: jest.fn().mockReturnValue({ set }) });
+  await staffUsers({ method: 'POST', body: { action: 'request-access', features: ['reports'], reason: 'Month-end report' } }, res);
+  expect(res.status).toHaveBeenCalledWith(200);
+  expect(set).toHaveBeenCalledWith({ accessRequest: expect.objectContaining({ features: ['reports'], status: 'pending' }) }, { merge: true });
+
+  await staffUsers({ method: 'POST', body: { action: 'reset-password', uid: 'admin-id' } }, res);
+  expect(res.status).toHaveBeenLastCalledWith(403);
 });
 
 test('availability fails closed when Firestore is unavailable', async () => {

@@ -34,15 +34,15 @@ import { subscribeLive } from '../lib/liveCollection';
 loadCottageCatalogOnce();
 
 // Shown as a simple list (no grouped dropdowns), in front-desk order.
+// Walk-ins and cancellations are started from Reservations, so they have no
+// menu line of their own (their pages still open from there).
 const navItems = [
   { label: 'Dashboard', path: '/receptionist/dashboard', icon: 'ti-layout-dashboard' },
   { label: 'Reservations', path: '/receptionist/reservations', icon: 'ti-calendar-event' },
-  { label: 'Walk-in', path: '/receptionist/walkin', icon: 'ti-walk' },
   { label: 'Room Management', path: '/receptionist/rooms', icon: 'ti-bed' },
   { label: 'Billing', path: '/receptionist/billing', icon: 'ti-receipt' },
   { label: 'Customers', path: '/receptionist/customers', icon: 'ti-users' },
   { label: 'History', path: '/receptionist/history', icon: 'ti-clock' },
-  { label: 'Cancellation', path: '/receptionist/cancellation', icon: 'ti-file-x' },
   { label: 'Messages', path: '/receptionist/messages', icon: 'ti-message-circle-2' },
   { label: 'Settings', path: '/receptionist/settings', icon: 'ti-settings' },
 ];
@@ -60,6 +60,8 @@ const GRANTED_NAV = [
 ];
 
 const EXTRA_LABELS = {
+  '/receptionist/walkin': 'Walk-in',
+  '/receptionist/cancellation': 'Cancellation',
   '/receptionist/settings': 'Settings',
   '/receptionist/messages': 'Messages',
 };
