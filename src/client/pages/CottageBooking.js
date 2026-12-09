@@ -18,6 +18,7 @@ import NumberField from '../../components/ui/number-field';
 import RequiredMark from '../components/RequiredMark';
 import { DateField } from '../../components/ui/date-field';
 import { closedPeriodMessage, findClosedPeriod } from '../../lib/closedDates';
+import { REFERRAL_SOURCES } from '../../lib/referralSources';
 
 // Day tour or night tour with just a cottage — no room needed. Guests pay
 // the swimming entrance per person plus the cottage.
@@ -68,7 +69,7 @@ export default function CottageBooking() {
       cottageId: '',
       firstName: profile.firstName || '', lastName: profile.lastName || '', phone: profile.phone || '', email: profile.email || '',
       preferredContactMethod: PREFERRED_CONTACT_METHODS.includes(profile.preferredContactMethod) ? profile.preferredContactMethod : '',
-      contactLink: profile.contactLink || '', notes: '', website: '',
+      contactLink: profile.contactLink || '', notes: '', referralSource: '', website: '',
     };
   });
   const [paymentChoice, setPaymentChoice] = useState('deposit');
@@ -301,6 +302,12 @@ export default function CottageBooking() {
               </div>
               <label style={{ ...label, marginTop: 12 }}>Special requests
                 <textarea rows={3} maxLength={1000} value={form.notes} onChange={e => set('notes', e.target.value)} style={{ ...input, resize: 'vertical' }} />
+              </label>
+              <label style={{ ...label, marginTop: 12 }}>How did you hear about us?
+                <select value={form.referralSource} onChange={e => set('referralSource', e.target.value)} style={input}>
+                  <option value="">Choose one (optional)</option>
+                  {REFERRAL_SOURCES.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
+                </select>
               </label>
               <div aria-hidden="true" style={{ position: 'absolute', left: -9999, width: 1, height: 1, overflow: 'hidden' }}>
                 <input tabIndex={-1} autoComplete="off" value={form.website} onChange={e => set('website', e.target.value)} />

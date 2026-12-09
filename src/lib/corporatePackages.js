@@ -75,7 +75,27 @@ export const CORPORATE_FEATURE_ROWS = [
     group: 'Stay bundle',
   },
   { id: 'whole-property', label: 'Whole property rental option', tableTitle: 'Whole property can be rented', eligiblePackages: ['flex'], group: 'Resort access' },
-  { id: 'function-hall', label: 'Function hall and other amenity discounts', tableTitle: 'Discounts on the use of function halls and other amenities', eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },
+  {
+    id: 'function-hall',
+    label: 'Function hall and other amenity discounts',
+    tableTitle: 'Discounts on the use of function halls and other amenities',
+    // Spaces and amenities from lawiswiskawayanresort.com/our-amenities.
+    details: [
+      'Air-conditioned Function Hall (150+ guests, with powder rooms)',
+      'Dining Hall (covered and al fresco areas)',
+      'Pavilion for gatherings and celebrations',
+      'Poolside Pavilion and Cabanas',
+      'KTV Room',
+      'Manicured Gardens for photoshoots and events',
+      'Barbecue Areas',
+      'Billiards / Mini Gym Area',
+      'Playground / Basketball Shooting Area',
+      'Al fresco movie watching',
+      'Ask the resort for your group’s rates',
+    ],
+    eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id),
+    group: 'Resort access',
+  },
   // Earlier arrival or later departure is arranged with the resort when a
   // group asks; it is not listed as a package perk.
   { id: 'accommodation', label: 'Optional accommodation and meal packages', tableTitle: 'Optional accommodation package', details: ['Without meals', 'With plated meals', 'With managed buffet meals'], eligiblePackages: CORPORATE_PACKAGES.map(({ id }) => id), group: 'Resort access' },

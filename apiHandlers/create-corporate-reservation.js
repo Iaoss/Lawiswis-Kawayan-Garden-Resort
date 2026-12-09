@@ -21,6 +21,7 @@ import { ROOM_BLOCK_TYPE } from '../lib/corporateRooms';
 import { roomHasStairs } from '../src/lib/roomAccess';
 import { sendStaffPush } from '../lib/staffPush';
 import { MAX_ROOMS_PER_BOOKING } from '../src/lib/groupBooking';
+import { normalizeReferralSource } from '../src/lib/referralSources';
 
 // The guest can pick the rooms the group will use (optional). Rooms under
 // maintenance can't be picked.
@@ -85,6 +86,7 @@ export async function createCorporateReservation(body, staff = null) {
       roomIds, // rooms the group picked (optional)
       stepFree,
       packageId, // a bigger package the group picked (optional)
+      referralSource, // how the group heard about the resort (optional)
     } = body || {};
     const isFamily = clientType === 'family';
     const wantedRooms = Array.isArray(roomIds) ? [...new Set(roomIds)] : [];
@@ -331,6 +333,7 @@ export async function createCorporateReservation(body, staff = null) {
       wholePropertyRental: wholePropertyRental === true,
       stepFree: stepFree === true,
       notes: typeof notes === 'string' ? notes.trim() : '',
+      referralSource: normalizeReferralSource(referralSource),
       createdAt: FieldValue.serverTimestamp(),
     };
     const entranceFor = roomCapacity => getGroupEntrance({

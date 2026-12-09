@@ -54,6 +54,7 @@ import crypto from 'crypto';
 import { discountKindsFor, MAX_DISCOUNT_IDS } from '../src/lib/discountReview';
 import { sendStaffPush } from '../lib/staffPush';
 import { roomHasStairs } from '../src/lib/roomAccess';
+import { normalizeReferralSource } from '../src/lib/referralSources';
 
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -109,6 +110,7 @@ export default async function handler(req, res) {
       discountRequest, // true: the guest will upload one ID and pay after staff approve
       discountKind, // one eligible Senior or PWD ID type for this booking
       discountPaymentChoice, // 'full' or 'deposit': what the payment link asks for after the ID check
+      referralSource, // how the guest heard about the resort (optional)
       website, // honeypot field — real guests never fill this in
     } = req.body || {};
 
@@ -421,6 +423,7 @@ export default async function handler(req, res) {
       seasonalSurcharge: pricing.seasonalSurcharge || 0,
       seasonalLabel: pricing.seasonalLabel || '',
       notes: notes || '',
+      referralSource: normalizeReferralSource(referralSource),
       preferredContactMethod,
       contactLink: preferredContactMethod === 'Facebook Messenger' ? String(contactLink).trim() : '',
       paymentMethod,

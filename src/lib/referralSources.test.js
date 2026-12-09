@@ -1,0 +1,26 @@
+import { REFERRAL_SOURCES, normalizeReferralSource, referralSourceLabel } from './referralSources';
+import { priceService } from './services';
+import { CORPORATE_FEATURE_ROWS } from './corporatePackages';
+
+test('the six "how did you hear about us" answers', () => {
+  expect(REFERRAL_SOURCES.map(source => source.label)).toEqual([
+    'Referral from a friend or relative', 'Google', 'Facebook', 'Instagram', 'LinkedIn', 'TikTok',
+  ]);
+});
+
+test('only known answers are saved', () => {
+  expect(normalizeReferralSource('tiktok')).toBe('tiktok');
+  expect(normalizeReferralSource('<script>')).toBe('');
+  expect(normalizeReferralSource(undefined)).toBe('');
+  expect(referralSourceLabel('facebook')).toBe('Facebook');
+});
+
+test('pickleball paddles are ₱250 each', () => {
+  expect(priceService('pickleball-paddle', { persons: 3 })).toMatchObject({ amount: 750, description: 'Pickleball paddle · 3 paddles × ₱250' });
+  expect(priceService('pickleball-paddle', { persons: 0 }).error).toBeTruthy();
+});
+
+test('the group amenity discount lists the function hall and other amenities', () => {
+  const row = CORPORATE_FEATURE_ROWS.find(item => item.id === 'function-hall');
+  expect(row.details).toEqual(expect.arrayContaining(['Air-conditioned Function Hall (150+ guests, with powder rooms)', 'KTV Room']));
+});

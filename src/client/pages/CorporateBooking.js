@@ -22,6 +22,7 @@ import { describeBooking } from '../../lib/stayDescription';
 import { suggestRoomCombinations } from '../../lib/bookingSuggestions';
 import RequiredMark from '../components/RequiredMark';
 import { DateField, TimeField } from '../../components/ui/date-field';
+import { REFERRAL_SOURCES } from '../../lib/referralSources';
 
 const GROUP_STEPS = ['Your group', 'Dates', 'Rooms', 'Review & pay'];
 const formatDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -60,6 +61,7 @@ export default function CorporateBooking() {
     preferredCheckOutTime: '08:00',
     wholePropertyRental: false,
     notes: '',
+    referralSource: '',
     clientType: 'family',
     office: '',
     tin: '',
@@ -399,6 +401,7 @@ export default function CorporateBooking() {
             preferredCheckOutTime: form.preferredCheckOutTime,
             wholePropertyRental: selectedPackage.id === 'flex' && form.wholePropertyRental,
             notes: form.notes.trim(),
+            referralSource: form.referralSource,
             clientType: form.clientType,
             ...(isGovernment ? { agency: agency.value } : {}),
           }),
@@ -622,6 +625,12 @@ export default function CorporateBooking() {
                   </span>
                 </label>
               )}
+              <label style={labelStyle}>How did you hear about us?
+                <select name="referralSource" value={form.referralSource} onChange={changeField} style={inputStyle}>
+                  <option value="">Choose one (optional)</option>
+                  {REFERRAL_SOURCES.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
+                </select>
+              </label>
             </div>
           </section>
           )}

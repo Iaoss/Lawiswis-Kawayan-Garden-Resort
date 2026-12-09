@@ -60,6 +60,7 @@ import DiscountReviewDialog from '../components/DiscountReviewDialog';
 import { isAwaitingDiscountReview, isDiscountReviewQueued } from '../../lib/discountReview';
 import { prepareBookAgain } from '../lib/returningGuests';
 import { DateField } from '../../components/ui/date-field';
+import { referralSourceLabel } from '../../lib/referralSources';
 
 // Pending/confirmed, never checked in, and the check-in date has passed
 // (same rule as lib/cancelBooking.js on the server).
@@ -1821,6 +1822,7 @@ export default function Reservations() {
             ...(Number(s.extraMealCharge) > 0 ? [['Meals for Extra Guests', `${Number(s.extraMealGuests || 0)} × ${money(s.extraMealRate || 350)} = ${money(s.extraMealCharge)}`]] : []),
             ...(s.cottageOnly ? [['Booked', `Cottage only (no room) · entrance ${money(s.entranceFee)} + cottage ${money(s.cottageFee)}`]] : []),
             ['Special Requests', s.notes || 'None'],
+            ...(s.referralSource ? [['Heard About Us From', referralSourceLabel(s.referralSource) || s.referralSource]] : []),
             ['Payment Status', s.paymentStatus || '—'],
             ['Payment Method', s.paymentMethod || '—'],
             ['Total Amount', money(s.totalAmount)],

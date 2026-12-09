@@ -20,6 +20,7 @@ import {
 import { cottageAvailabilityError } from '../src/lib/cottages';
 import { closedPeriodMessage, findClosedPeriod } from '../src/lib/closedDates';
 import { checkResortCapacity } from '../lib/resortCapacity';
+import { normalizeReferralSource } from '../src/lib/referralSources';
 
 const addMonthsKey = (dateKey, months) => {
   const [y, m, d] = dateKey.split('-').map(Number);
@@ -39,7 +40,7 @@ export default async function handler(req, res) {
   try {
     const {
       firstName, lastName, email, phone, preferredContactMethod, contactLink,
-      date, tourPeriod, adults, children, cottageId, notes, website,
+      date, tourPeriod, adults, children, cottageId, notes, website, referralSource,
     } = req.body || {};
 
     if (website) return res.status(200).json({ reservationId: 'PENDING-REVIEW', totalAmount: 0 });
@@ -131,6 +132,7 @@ export default async function handler(req, res) {
       promoCode: '',
       promoDiscount: 0,
       notes: String(notes || '').trim(),
+      referralSource: normalizeReferralSource(referralSource),
       paymentMethod: 'online',
       type: 'online',
       status: 'pending',

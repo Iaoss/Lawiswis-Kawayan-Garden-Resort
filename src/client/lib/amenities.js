@@ -65,7 +65,7 @@ export const AMENITY_GROUPS = [
     alt: 'Friends roasting marshmallows by the fire pit',
     description: 'Bonfires with s’mores, open-air movies and old-school games — the resort comes alive after dark.',
     highlights: ['Bonfire & s’mores', 'Al fresco movie nights', 'Kadang-kadang (bamboo stilts)'],
-    items: ['Bonfire Area for S’mores', 'Al Fresco Movie Watching', 'Kadang-kadang / Bamboo Stilts', 'Romantic Dinner Setup', 'Billiards', 'Table Tennis', 'Street Basketball Court', 'Trampoline'],
+    items: ['Bonfire Area for S’mores', 'Al Fresco Movie Watching', 'Kadang-kadang / Bamboo Stilts', 'Romantic Dinner Setup', 'Billiards', 'Table Tennis', 'Street Basketball Court', 'Pickleball (paddle rental ₱250)', 'Trampoline'],
   },
   {
     id: 'stays',

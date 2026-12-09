@@ -50,6 +50,7 @@ import { discountKindsFor } from '../../lib/discountReview';
 import { roomHasStairs } from '../../lib/roomAccess';
 import RequiredMark from '../components/RequiredMark';
 import { DateField } from '../../components/ui/date-field';
+import { REFERRAL_SOURCES } from '../../lib/referralSources';
 
 const ACCENT = '#4a7c59';
 const DARK = '#1a3a1a';
@@ -244,6 +245,7 @@ export default function BookRoom() {
     dayVisitorChildren: 0,
     dayVisitorPeriod: 'day',
     notes: '',
+    referralSource: '',
     paymentMethod: 'online',
     website: '', // honeypot — real guests leave this blank; see hidden field below
     ...(location.state?.bookingForm || {}),
@@ -1053,6 +1055,7 @@ export default function BookRoom() {
           cottageId: form.cottageId,
           dayVisitors,
           notes: form.notes,
+          referralSource: form.referralSource || '',
           paymentMethod: form.paymentMethod,
           promoCode: activePromo?.code || '',
           additionalRooms: extraRooms.map(item => ({ roomId: item.roomId, adults: Number(item.adults), children: Number(item.children) })),
@@ -1705,6 +1708,14 @@ export default function BookRoom() {
                   placeholder="Any special requests or notes..."
                   rows={3}
                   style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '11px 14px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none', boxSizing: 'border-box', resize: 'vertical' }} />
+              </div>
+              <div style={{ marginTop: '14px' }}>
+                <label htmlFor="referral-source" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>How did you hear about us?</label>
+                <select id="referral-source" value={form.referralSource || ''} onChange={e => setForm(previous => ({ ...previous, referralSource: e.target.value }))}
+                  style={{ width: '100%', border: '1px solid #e5e7eb', borderRadius: '10px', padding: '11px 14px', fontSize: '13px', fontFamily: "'Poppins', sans-serif", outline: 'none', boxSizing: 'border-box', background: '#fff' }}>
+                  <option value="">Choose one (optional)</option>
+                  {REFERRAL_SOURCES.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
+                </select>
               </div>
               <div style={{ marginTop: '14px' }}>
                 <label htmlFor="cottage-selection" style={{ fontSize: '11px', fontWeight: '600', color: '#6b7280', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>

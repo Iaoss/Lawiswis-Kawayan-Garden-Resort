@@ -28,6 +28,8 @@ export const SERVICES = [
   // Meals, for the guests who want one (groups often bring their own food).
   { id: 'meal-plated', label: 'Plated meal', summary: `₱${GROUP_MEALS.plated.toLocaleString()} per guest`, perPerson: GROUP_MEALS.plated, maxPersons: 250 },
   { id: 'meal-buffet', label: 'Buffet meal', summary: `₱${GROUP_MEALS.buffet.toLocaleString()} per guest`, perPerson: GROUP_MEALS.buffet, maxPersons: 250 },
+  // Charged per item rather than per guest (`unit` names what is counted).
+  { id: 'pickleball-paddle', label: 'Pickleball paddle', summary: '₱250 per paddle', perPerson: 250, unit: 'paddle', countLabel: 'Paddles', maxPersons: 20 },
 ];
 
 export function getService(serviceId) {
@@ -58,6 +60,16 @@ export function priceService(serviceId, { hours, persons, roomGuest = false } = 
   }
 
   const p = Number(persons);
+  if (service.unit) {
+    if (!Number.isInteger(p) || p < 1 || p > service.maxPersons) return { error: `Enter 1–${service.maxPersons} ${service.unit}s.` };
+    const amount = p * service.perPerson;
+    const each = `₱${service.perPerson.toLocaleString()} per ${service.unit}`;
+    return {
+      amount,
+      description: `${service.label} · ${p} ${service.unit}${p === 1 ? '' : 's'} × ₱${service.perPerson.toLocaleString()}`,
+      breakdown: [[`${p} × ${each}`, amount]],
+    };
+  }
   if (!Number.isInteger(p) || p < 1 || p > service.maxPersons) return { error: `Enter 1–${service.maxPersons} people.` };
   if (service.perPerson) {
     const amount = p * service.perPerson;
