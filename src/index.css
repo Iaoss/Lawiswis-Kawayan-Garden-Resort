@@ -367,3 +367,10 @@ code {
 .press { transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
 .press:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .press:active { transform: none; } }
+
+/* Edge and other Windows browsers add their own show-password eye; our
+   password fields have their own button, so hide the browser's one. */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

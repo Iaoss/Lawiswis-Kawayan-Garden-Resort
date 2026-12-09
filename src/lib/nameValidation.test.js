@@ -22,3 +22,16 @@ describe('guest name validation', () => {
     expect(joinGuestName(names.firstName, names.lastName)).toBe('Maria Del Rosario');
   });
 });
+
+describe('staff names', () => {
+  const { cleanStaffNameInput, getStaffNameError } = require('./nameValidation');
+  test('digits and symbols are removed while typing', () => {
+    expect(cleanStaffNameInput('HouseKeeper2')).toBe('HouseKeeper');
+    expect(cleanStaffNameInput('Ma. Clara Santos-Reyes')).toBe('Ma. Clara Santos-Reyes');
+  });
+  test('names with digits are refused when saving', () => {
+    expect(getStaffNameError('HouseKeeper2')).toMatch(/letters/);
+    expect(getStaffNameError('Juan dela Cruz Jr.')).toBe('');
+    expect(getStaffNameError('..')).toBeTruthy();
+  });
+});

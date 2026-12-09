@@ -10,6 +10,7 @@ import { useSettings } from '../components/SettingsContext';
 import { logStaffActivity } from '../lib/activityLog';
 import { appConfirm } from '../../components/ui/app-dialog';
 import { staffApi } from '../lib/staffApi';
+import { cleanStaffNameInput, getStaffNameError } from '../../lib/nameValidation';
 import {
   ACCESS_DURATIONS, ACCESS_FEATURES, STAFF_ROLES_DOC, describeExpiry, getAccessFeature, getActiveGrants, getGrantExpiry,
   getRoleError, listRoles, normalizeRole, planRoleAccess, roleLabel,
@@ -261,7 +262,8 @@ export default function UserManagement() {
   const handleCreate = async event => {
     event.preventDefault();
     const name = form.name.trim();
-    if (name.length < 2) { say('error', 'Enter the staff member’s full name.'); return; }
+    const nameError = getStaffNameError(name);
+    if (nameError) { say('error', nameError); return; }
     if (form.password.length < 6) { say('error', 'The password needs at least 6 characters.'); return; }
     setCreating(true);
     setNotice(null);
@@ -287,7 +289,8 @@ export default function UserManagement() {
     const user = users.find(u => u.id === editing?.id);
     const name = editing?.name.trim() || '';
     if (!user) return;
-    if (name.length < 2 || name.length > 80) { say('error', 'Enter a name between 2 and 80 characters.'); return; }
+    const nameError = getStaffNameError(name);
+    if (nameError) { say('error', nameError); return; }
     setSaving(true);
     setNotice(null);
     try {
@@ -469,13 +472,10 @@ export default function UserManagement() {
             <div>
               <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>User Management</h2>
               <p style={{ margin: '4px 0 0', fontSize: 12.5, color: c.muted }}>
-                Staff accounts, roles, and extra access to admin features for receptionists.
+                Staff accounts and extra access to admin features for receptionists.
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => { setRolesOpen(true); setRoleForm(null); setRoleError(''); }} style={{ ...btn, padding: '10px 16px', fontSize: 13, borderRadius: 10 }}>
-                <i className="ti ti-id-badge-2" aria-hidden="true" /> Roles{roles.length ? ` (${roles.length})` : ''}
-              </button>
               <button type="button" onClick={() => { setForm(EMPTY_FORM); setShowCreate(true); }} style={{ ...primary, padding: '10px 18px', fontSize: 13, borderRadius: 10 }}>
                 + Add staff
               </button>
@@ -614,7 +614,7 @@ export default function UserManagement() {
         {showCreate && modal({ title: 'Add staff account', subtitle: 'They log in with this email and password.', onClose: () => setShowCreate(false) }, (
           <form onSubmit={handleCreate} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
             <label style={label}>Full name
-              <input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} style={input} placeholder="Juan dela Cruz" maxLength={80} />
+              <input required value={form.name} onChange={e => setForm({ ...form, name: cleanStaffNameInput(e.target.value) })} style={input} placeholder="Juan dela Cruz" maxLength={80} />
             </label>
             <label style={label}>Email
               <input required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} style={input} placeholder="juan@resort.com" />
@@ -666,7 +666,7 @@ export default function UserManagement() {
         {editingUser && modal({ title: 'Edit account', subtitle: editingUser.email, onClose: () => setEditing(null), width: 440 }, (
           <div style={{ display: 'grid', gap: 14 }}>
             <label style={label}>Full name
-              <input value={editing.name} maxLength={80} onChange={e => setEditing({ ...editing, name: e.target.value })} style={input} />
+              <input value={editing.name} maxLength={80} onChange={e => setEditing({ ...editing, name: cleanStaffNameInput(e.target.value) })} style={input} />
             </label>
             <label style={label}>Role
               <select value={editing.role} disabled={editingUser.id === myUid} onChange={e => setEditing({ ...editing, role: e.target.value })} style={{ ...input, cursor: 'pointer' }}>
