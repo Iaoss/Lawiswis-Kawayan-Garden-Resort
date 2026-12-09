@@ -500,7 +500,7 @@ export default function Home() {
       <section className="lk-mbs lk-mbs-duo">
         {[
           { img: photos.pool1, title: 'Pools & gardens', text: 'Three pools, shaded lawns and quiet corners under the bamboo. Spend the day in the water, then slow down with a massage at the spa.', path: '/amenities' },
-          { img: photos.mainVilla, title: 'Gather together', text: 'Reunions, birthdays and company outings: group packages for 15 to 250 guests, the Main Villa for up to 25, and a function hall for 150+.', path: '/corporate-booking' },
+          { img: photos.mainVilla, title: 'Gather together', text: 'Reunions, birthdays and company outings: group packages for 15 pax or more, the Main Villa for up to 25, and a function hall for 150+.', path: '/corporate-booking' },
         ].map((item, index) => (
           <Reveal key={item.title} delay={index * 80}>
             <article className="lk-mbs-feature">
@@ -518,7 +518,7 @@ export default function Home() {
       <SmoothScroll panels={[
         { image: stackPhotos.pool, kicker: 'Swim · rest · repeat', title: 'Three pools under the bamboo', text: 'Umbrella huts, cabanas and a poolside bar for lounging between dips.', action: { label: 'See the amenities', onClick: () => navigate('/amenities') } },
         { image: stackPhotos.evening, kicker: 'After dark', title: 'Bonfire nights & movies', text: 'S’mores by the fire and films under the stars, when the garden is at its quietest.', action: { label: 'Things to do', onClick: () => navigate('/amenities') } },
-        { image: stackPhotos.villa, kicker: 'Bring everyone', title: 'Room for the whole group', text: 'Group packages for 15 to 250 guests, with rooms if you need them.', action: { label: 'Group packages', onClick: () => navigate('/corporate-booking') } },
+        { image: stackPhotos.villa, kicker: 'Bring everyone', title: 'Room for the whole group', text: 'Group packages for 15 pax or more, with rooms if you need them.', action: { label: 'Group packages', onClick: () => navigate('/corporate-booking') } },
       ]} />
 
       {/* AMENITIES */}

@@ -30,7 +30,7 @@ export function BookingTypeSelectionModal({ open, onClose, onSelectPersonal, onS
           )}
           <button type="button" onClick={onSelectCorporate} style={{ textAlign: 'left', border: `1px solid ${FOREST}`, background: FOREST, padding: '23px', cursor: 'pointer', color: '#fff', fontFamily: SANS }}>
             <span style={{ display: 'block', color: '#e4d4a7', font: `600 11px ${SANS}`, letterSpacing: '.1em', textTransform: 'uppercase', marginBottom: '12px' }}>Corporate / Big Group Booking</span>
-            <strong style={{ display: 'block', font: `500 25px ${SERIF}`, marginBottom: '8px' }}>15–250 guests</strong>
+            <strong style={{ display: 'block', font: `500 25px ${SERIF}`, marginBottom: '8px' }}>15 pax or more</strong>
             <span style={{ color: 'rgba(255,255,255,.78)', font: `13px/1.6 ${SANS}` }}>Compare Bamboo packages, group inclusions, and the per-person total. Book at least 1 week ahead.</span>
           </button>
         </div>

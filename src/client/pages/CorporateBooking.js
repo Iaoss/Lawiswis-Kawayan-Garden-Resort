@@ -5,7 +5,7 @@ import { createPayMongoCheckout } from '../../lib/paymongo';
 import { getOnlinePaymentAmount, RESERVATION_DEPOSIT_PERCENTAGE } from '../../lib/paymentPolicy';
 import {
   formatCorporateGuestRange, formatLongDate, getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomExtensionFee, getCorporateScheduleHours, getCorporateStayDurationError, getEarliestGroupDate, getGroupAdvanceNoticeError, getGroupGuestError,
-  CORPORATE_FEATURE_ROWS, GROUP_MEALS, getGroupEntrance, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
+  CORPORATE_FEATURE_ROWS, GROUP_MEALS, getGroupEntrance, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
 } from '../../lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
@@ -476,7 +476,7 @@ export default function CorporateBooking() {
       <header style={{ background: FOREST_DEEP, color: '#fff', padding: '64px 24px 56px' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
           <button type="button" onClick={openBookingTypeModal} style={{ border: 0, background: 'transparent', color: '#e4d4a7', padding: 0, marginBottom: '24px', cursor: 'pointer', font: `600 11px ${SANS}` }}>← CHANGE BOOKING TYPE</button>
-          <div style={{ color: '#e4d4a7', font: `600 11px ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: '12px' }}>Big Group Booking · Families, companies & agencies · {MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS} Guests</div>
+          <div style={{ color: '#e4d4a7', font: `600 11px ${SANS}`, letterSpacing: '.16em', textTransform: 'uppercase', marginBottom: '12px' }}>Big Group Booking · Families, companies & agencies · {MIN_GROUP_GUESTS} pax or more</div>
           <h1 style={{ margin: '0 0 12px', font: `500 clamp(38px, 6vw, 64px)/1.05 ${SERIF}` }}>Bring the whole group.</h1>
           <p style={{ maxWidth: '650px', color: 'rgba(255,255,255,.76)', font: `14px/1.8 ${SANS}`, margin: 0 }}>For family reunions, celebrations, company outings and government events. Select your group size to see its flat, one-time bundle fee. Room arrangements depend on your group’s requirements and the specific rooms requested; choose available rooms or ask the resort to assign them.</p>
         </div>
@@ -577,7 +577,7 @@ export default function CorporateBooking() {
                   <label style={labelStyle}>Purchase Order no.<input maxLength={40} name="poNumber" value={form.poNumber} onChange={changeField} placeholder="Can be sent later" style={inputStyle} /></label>
                 </>
               )}
-              <label style={labelStyle}><span>Number of guests ({MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS})<RequiredMark /></span><input required type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" name="totalGuests" value={form.totalGuests} onChange={event => changeField({ target: { name: 'totalGuests', value: event.target.value.replace(/\D/g, '').slice(0, 3), type: 'text' } })} aria-invalid={Boolean(guestError)} style={inputStyle} />{fieldError('totalGuests')}</label>
+              <label style={labelStyle}><span>Number of guests ({MIN_GROUP_GUESTS} pax or more)<RequiredMark /></span><input required type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" name="totalGuests" value={form.totalGuests} onChange={event => changeField({ target: { name: 'totalGuests', value: event.target.value.replace(/\D/g, '').slice(0, 3), type: 'text' } })} aria-invalid={Boolean(guestError)} style={inputStyle} />{fieldError('totalGuests')}</label>
               <label style={labelStyle}><span>Contact first name<RequiredMark /></span><input required minLength="2" maxLength="35" name="firstName" value={form.firstName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('firstName'))} style={inputStyle} />{fieldError('firstName')}</label>
               <label style={labelStyle}><span>Contact last name<RequiredMark /></span><input required minLength="2" maxLength="35" name="lastName" value={form.lastName} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('lastName'))} style={inputStyle} />{fieldError('lastName')}</label>
               <label style={labelStyle}><span>Email address{form.preferredContactMethod === 'Email' && <RequiredMark />}</span><input type="email" maxLength="254" name="email" value={form.email} onChange={changeField} onBlur={touch} aria-invalid={Boolean(visibleError('email'))} style={inputStyle} />{fieldError('email')}</label>

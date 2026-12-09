@@ -101,7 +101,7 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
       <div style={{ flex: '1 1 460px', minWidth: 0, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 16, padding: 18 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: TEXT }}>Corporate / group booking</div>
         <div style={{ fontSize: 11.5, color: MUTED, margin: '2px 0 14px' }}>
-          For {MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS} guests, including family reunions. Company / group name is optional. Dates are available from today through {maxDate}. After saving, take the payment and assign rooms.
+          For {MIN_GROUP_GUESTS} pax or more, including family reunions. Company / group name is optional. Dates are available from today through {maxDate}. After saving, take the payment and assign rooms.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
           {field('companyName', 'Company / group (optional)', { maxLength: 120 })}
@@ -179,7 +179,7 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
             </div>
           </>
         ) : (
-          <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>Enter {MIN_GROUP_GUESTS}–{MAX_GROUP_GUESTS} guests to see the package.</div>
+          <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>Enter {MIN_GROUP_GUESTS} pax or more to see the package.</div>
         )}
         <button type="submit" disabled={busy || !pkg}
           style={{ width: '100%', marginTop: 14, background: ACCENT, color: ACCENT_TEXT, border: 0, borderRadius: 12, padding: 13, fontSize: 13, fontWeight: 700, cursor: busy ? 'wait' : 'pointer', opacity: busy || !pkg ? 0.6 : 1, fontFamily: 'inherit' }}>
