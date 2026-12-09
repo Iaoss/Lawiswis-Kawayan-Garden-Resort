@@ -5,7 +5,7 @@ import { createPayMongoCheckout } from '../../lib/paymongo';
 import { getOnlinePaymentAmount, RESERVATION_DEPOSIT_PERCENTAGE } from '../../lib/paymentPolicy';
 import {
   formatCorporateGuestRange, formatLongDate, getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomExtensionFee, getCorporateScheduleHours, getCorporateStayDurationError, getEarliestGroupDate, getGroupAdvanceNoticeError, getGroupGuestError,
-  CORPORATE_FEATURE_ROWS, GROUP_MEALS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
+  CORPORATE_FEATURE_ROWS, GROUP_MEALS, getGroupEntrance, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_PACKAGES, CORPORATE_TOUR_TIME_SLOTS, GROUP_ADVANCE_DAYS, MAX_CORPORATE_STAY_NIGHTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS, isCorporateFeatureIncluded, isCorporateFeatureOffered,
 } from '../../lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName } from '../../lib/nameValidation';
 import { phoneTypingError } from '../../lib/liveFieldErrors';
@@ -229,6 +229,13 @@ export default function CorporateBooking() {
   const roomTotalEstimate = roomChargeEstimate === null || roomExtensionEstimate === null
     ? null
     : roomChargeEstimate + roomExtensionEstimate;
+  // Guests the picked rooms don't sleep pay the entrance (rooms include it).
+  const groupEntrance = getGroupEntrance({
+    totalGuests: Number.isInteger(totalGuests) ? totalGuests : 0,
+    roomCapacity: pickedRooms.length ? selectedRoomCapacity : 0,
+    bookingType: form.bookingType,
+    tourPeriod: form.tourPeriod,
+  });
   const toggleRoom = id => {
     setRoomIds(current => current.includes(id)
       ? current.filter(roomId => roomId !== id)
@@ -835,6 +842,7 @@ export default function CorporateBooking() {
                 ['Rooms', pickedRooms.length
                   ? pickedRooms.map(room => room.title || `Room ${room.roomNumber || room.id}`).join(', ')
                   : 'No rooms selected; assignment is optional'],
+                ...(groupEntrance.amount > 0 ? [['Entrance', `₱${groupEntrance.amount.toLocaleString()} (${groupEntrance.guests} guest${groupEntrance.guests === 1 ? '' : 's'} without a room × ₱${groupEntrance.rate.toLocaleString()})`]] : []),
                 ['Base room total', pickedRooms.length
                   ? roomChargeEstimate === null ? 'Rate confirmed by the resort' : `About ₱${roomChargeEstimate.toLocaleString()}`
                   : '₱0 (no rooms selected)'],
@@ -880,6 +888,18 @@ export default function CorporateBooking() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><span>Flat one-time bundle fee for the group</span><span>₱{selectedPackage.bundleFee.toLocaleString()}</span></div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px', font: `600 15px ${SANS}` }}><span>Group package total</span><span>₱{groupPackageTotal.toLocaleString()}</span></div>
+              {groupEntrance.amount > 0 && (
+                <div style={{ display: 'grid', gap: '4px', marginBottom: '14px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span>Entrance · {groupEntrance.guests} guest{groupEntrance.guests === 1 ? '' : 's'} without a room × ₱{groupEntrance.rate.toLocaleString()}</span>
+                    <span>₱{groupEntrance.amount.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', color: '#fff', font: `600 13px ${SANS}` }}>
+                    <span>Package + entrance</span><span>₱{(groupPackageTotal + groupEntrance.amount).toLocaleString()}</span>
+                  </div>
+                  <p style={{ margin: 0, color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>Rooms include the entrance for the guests they sleep. The entrance is added to your balance and paid before check-in.</p>
+                </div>
+              )}
               {form.bookingType === 'overnight' && (
                 <div style={{ display: 'grid', gap: '8px', marginBottom: '12px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
@@ -896,7 +916,7 @@ export default function CorporateBooking() {
                     <span>{roomChargeEstimate === null ? 'Rate confirmed by resort' : `₱${roomChargeEstimate.toLocaleString()}`}</span>
                   </div>}
                   {roomTotalEstimate !== null && <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', font: `600 13px ${SANS}` }}>
-                    <span>Package + room estimate</span><span>₱{(groupPackageTotal + roomTotalEstimate).toLocaleString()}</span>
+                    <span>Package + room estimate</span><span>₱{(groupPackageTotal + roomTotalEstimate + groupEntrance.amount).toLocaleString()}</span>
                   </div>}
                   <p style={{ margin: '-4px 0 14px', color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>
                     Room charges are added separately to your booking balance. The {RESERVATION_DEPOSIT_PERCENTAGE}% deposit is calculated on the group package only; the resort confirms any date-based room adjustments. Meals ordered at the resort are added to your balance.

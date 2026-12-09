@@ -4,6 +4,7 @@ import {
   CORPORATE_MEAL_PLANS, CORPORATE_OVERNIGHT_TIME_SLOTS, CORPORATE_TOUR_TIME_SLOTS,
   getCorporateExtraHours, getCorporateNights, getCorporatePackage, getCorporateRoomCharge, getCorporateRoomExtensionFee, getCorporateScheduleHours,
   getCorporateStayDurationError, getGroupAdvanceNoticeError, getGroupGuestError,
+  getGroupEntrance, groupEntranceItem,
 } from '../src/lib/corporatePackages';
 import { NAME_PATTERN, joinGuestName, splitGuestName } from '../src/lib/nameValidation';
 import { getResortNow, getStayDurationError } from '../src/lib/bookingPricing';
@@ -289,6 +290,8 @@ export async function createCorporateReservation(body, staff = null) {
       roomExtensionHours,
       roomExtensionFee: 0,
       packageExtensionFee,
+      // Guests without a room pay the entrance (see getGroupEntrance).
+      entranceApplies: true,
       preferredCheckInTime: normalizedCheckInTime,
       preferredCheckOutTime: normalizedCheckOutTime,
       // The booked times, e.g. "8:00 AM" / "5:00 PM", like every other booking.
@@ -323,7 +326,17 @@ export async function createCorporateReservation(body, staff = null) {
       notes: typeof notes === 'string' ? notes.trim() : '',
       createdAt: FieldValue.serverTimestamp(),
     };
+    const entranceFor = roomCapacity => getGroupEntrance({
+      totalGuests, roomCapacity, bookingType: isDayTour ? 'daytour' : 'overnight', tourPeriod,
+    });
     if (!wantedRooms.length) {
+      // No rooms: every guest pays the entrance (rooms include it).
+      const entranceItem = groupEntranceItem(entranceFor(0));
+      if (entranceItem) {
+        reservation.extraCharges = entranceItem.amount;
+        reservation.extraChargeItems = [entranceItem];
+        reservation.groupEntrance = { guests: entranceFor(0).guests, rate: entranceFor(0).rate };
+      }
       await reservationRef.create(reservation);
     } else {
       // Hold the rooms the group picked: each gets a room-block booking on the
@@ -382,6 +395,9 @@ export async function createCorporateReservation(body, staff = null) {
               addedAt: new Date().toISOString(),
             });
           }
+          // Guests the picked rooms don't sleep pay the entrance.
+          const entranceItem = groupEntranceItem(entranceFor(selectedRoomCapacity));
+          if (entranceItem) roomChargeItems.push(entranceItem);
           const extraCharges = roomChargeItems.reduce((sum, item) => sum + item.amount, 0);
           const groupName = reservation.companyName || normalizedGuestName;
           const assignedRooms = picked.map(({ roomId, room, blockRef }) => ({

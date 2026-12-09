@@ -61,7 +61,7 @@ import { runOnce } from '../lib/offlineRequests';
 import { checkResortCapacity } from '../lib/resortCapacity';
 import { roomHasStairs } from '../src/lib/roomAccess';
 import { bookingWindow } from '../src/lib/bookingWindow';
-import { CORPORATE_OVERNIGHT_TIME_SLOTS, getCorporateNights, getCorporateRoomExtensionFee, getCorporateStayDurationError } from '../src/lib/corporatePackages';
+import { CORPORATE_OVERNIGHT_TIME_SLOTS, GROUP_ENTRANCE_KIND, getCorporateNights, getCorporateRoomExtensionFee, getCorporateStayDurationError, getGroupEntrance, groupEntranceItem } from '../src/lib/corporatePackages';
 import { formatClock24 } from '../src/lib/bookedTimes';
 
 // The resort has no card terminal: guests pay at the counter by cash or QR
@@ -340,21 +340,37 @@ export async function assignCorporateRooms({ staff, reservationId, roomIds, step
       amount: roomExtensionFee,
       addedAt: new Date().toISOString(),
     }] : [];
+    // Bookings with the entrance rule: guests the rooms don't sleep pay it.
+    const entranceItems = [];
+    if (reservation.entranceApplies) {
+      const roomCapacity = selected.reduce((sum, { room }) => sum + (Number(getRoomMaximumGuests(room)) || 0), 0);
+      const item = groupEntranceItem(getGroupEntrance({
+        totalGuests: Number(stay.totalGuests) || 0,
+        roomCapacity,
+        bookingType: stay.roomBookingType === 'daytour' ? 'daytour' : 'overnight',
+        tourPeriod: stay.tourPeriod || 'day',
+      }));
+      if (item) entranceItems.push(item);
+    }
+    const entranceTotal = entranceItems.reduce((sum, item) => sum + item.amount, 0);
+    const roomChargeKinds = ['corporate-room', 'corporate-extra-room', 'corporate-time-extension', GROUP_ENTRANCE_KIND];
     const previousItems = Array.isArray(reservation.extraChargeItems) ? reservation.extraChargeItems : [];
     if (preview) {
       const previousRooms = previousItems
-        .filter(item => ['corporate-room', 'corporate-extra-room', 'corporate-time-extension'].includes(item.kind))
+        .filter(item => roomChargeKinds.includes(item.kind))
         .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      const roomsTotal = money(baseRoomTotal + roomExtensionFee);
-      return { preview: true, roomChargeItems, roomExtensionFee, roomsTotal, difference: money(roomsTotal - previousRooms), checkOut, nights: Number(stay.nights) || 1, checkOutTime: stay.checkOutTime || '' };
+      const roomsTotal = money(baseRoomTotal + roomExtensionFee + entranceTotal);
+      return { preview: true, roomChargeItems: [...roomChargeItems, ...entranceItems], roomExtensionFee, entranceTotal, roomsTotal, difference: money(roomsTotal - previousRooms), checkOut, nights: Number(stay.nights) || 1, checkOutTime: stay.checkOutTime || '' };
     }
-    const isCorporateRoomCharge = item => ['corporate-room', 'corporate-extra-room', 'corporate-time-extension'].includes(item.kind);
+    const isCorporateRoomCharge = item => roomChargeKinds.includes(item.kind)
+      // Older bookings keep any entrance line staff added by hand.
+      && (item.kind !== GROUP_ENTRANCE_KIND || reservation.entranceApplies);
     const otherItems = previousItems.filter(item => !isCorporateRoomCharge(item));
     const previousRoomCharges = previousItems
       .filter(isCorporateRoomCharge)
       .reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const otherCharges = money(Number(reservation.extraCharges || 0) - previousRoomCharges);
-    const extraCharges = money(otherCharges + baseRoomTotal + roomExtensionFee);
+    const extraCharges = money(otherCharges + baseRoomTotal + roomExtensionFee + entranceTotal);
     const total = money(Number(stay.totalAmount || 0) + extraCharges);
     remove.forEach(item => { if (item.blockId) transaction.delete(adminDb.collection('reservations').doc(item.blockId)); });
     const groupName = reservation.companyName || reservation.guestName || 'Group';
@@ -410,7 +426,7 @@ export async function assignCorporateRooms({ staff, reservationId, roomIds, step
       stepFree: existingStepFree,
       extraCharges,
       roomExtensionFee,
-      extraChargeItems: [...otherItems, ...roomChargeItems, ...extensionItems],
+      extraChargeItems: [...otherItems, ...roomChargeItems, ...extensionItems, ...entranceItems],
       paymentStatus: paymentStatusFor(total, Number(reservation.amountPaid || 0)),
     });
     return { assignedRooms, added: added.length, removed: remove.length, extraCharges, roomChargeItems, roomExtensionFee, companyName: groupName, ...(stayChange ? { stayChanged: true, checkOut, nights: Number(stay.nights) || 1, checkOutTime: stay.checkOutTime || '' } : {}) };

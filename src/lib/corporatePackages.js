@@ -1,4 +1,4 @@
-import { calculateBookingPrice, getResortNow } from './bookingPricing';
+import { calculateBookingPrice, getResortNow, getSwimmingRate } from './bookingPricing';
 
 // Group / corporate booking limits.
 export const MIN_GROUP_GUESTS = 15;
@@ -208,4 +208,29 @@ export function getGroupAdvanceNoticeError(checkIn, now = new Date()) {
   const earliest = getEarliestGroupDate(now);
   if (typeof checkIn === 'string' && checkIn >= earliest) return '';
   return `Group and corporate bookings must be made at least ${GROUP_ADVANCE_DAYS} days before check-in, so the resort can inspect and prepare the areas. The earliest date you can book is ${formatLongDate(earliest)}.`;
+}
+
+// ── Entrance for group guests without a room ──
+// The package fee is a flat group fee. Rooms include the entrance for the
+// guests they sleep; every other guest pays the swimming entrance once
+// (day tour rate, or the night rate for a night tour). It is a charge line
+// on the booking, like room charges, recalculated when rooms change.
+export const GROUP_ENTRANCE_KIND = 'group-entrance';
+
+export function getGroupEntrance({ totalGuests, roomCapacity = 0, bookingType = 'overnight', tourPeriod = 'day' }) {
+  const guests = Math.max(0, Math.floor(Number(totalGuests) || 0) - Math.max(0, Math.floor(Number(roomCapacity) || 0)));
+  const rate = getSwimmingRate(bookingType === 'daytour' && tourPeriod === 'night' ? 'night' : 'day').adult;
+  return { guests, rate, amount: guests * rate };
+}
+
+// The charge line for it, or null when every guest has a room.
+export function groupEntranceItem(entrance, addedAt = new Date().toISOString()) {
+  if (!entrance || entrance.amount <= 0) return null;
+  return {
+    id: GROUP_ENTRANCE_KIND,
+    kind: GROUP_ENTRANCE_KIND,
+    description: `Entrance · ${entrance.guests} guest${entrance.guests === 1 ? '' : 's'} without a room × ₱${entrance.rate.toLocaleString()}`,
+    amount: entrance.amount,
+    addedAt,
+  };
 }

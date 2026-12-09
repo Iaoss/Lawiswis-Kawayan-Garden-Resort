@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { staffApi } from '../lib/staffApi';
 import {
   CORPORATE_FEATURE_ROWS, CORPORATE_OVERNIGHT_TIME_SLOTS, MAX_GROUP_GUESTS, MIN_GROUP_GUESTS,
-  getCorporateNights, getCorporatePackage, getGroupGuestError, isCorporateFeatureIncluded,
+  getCorporateNights, getCorporatePackage, getGroupEntrance, getGroupGuestError, isCorporateFeatureIncluded,
 } from '../../lib/corporatePackages';
 import { PREFERRED_CONTACT_METHODS, getContactDetailsError } from '../../lib/preferredContactMethods';
 import { NAME_PATTERN } from '../../lib/nameValidation';
@@ -46,6 +46,8 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
   const guests = Math.floor(Number(form.totalGuests) || 0);
   const nights = form.checkIn && checkOut ? getCorporateNights(form.bookingType, form.checkIn, checkOut) : 0;
   const pkg = getCorporatePackage(guests, Math.max(1, nights));
+  // Saved without rooms: every guest pays the entrance until rooms are assigned.
+  const entrance = getGroupEntrance({ totalGuests: guests, roomCapacity: 0, bookingType: form.bookingType, tourPeriod: form.tourPeriod });
   const inclusions = pkg ? CORPORATE_FEATURE_ROWS.filter(row => isCorporateFeatureIncluded(pkg.id, Math.max(1, nights), row.id)) : [];
 
   const submit = async event => {
@@ -165,7 +167,13 @@ export default function CorporateWalkInForm({ colors, inp, label, today, maxDate
           <>
             <div style={{ fontSize: 15, fontWeight: 800, color: TEXT, marginTop: 6 }}>{pkg.name}</div>
             <div style={{ fontSize: 12, color: MUTED }}>{guests} guests · ₱{pkg.bundleFee.toLocaleString()} flat group bundle</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: ACCENT, margin: '8px 0' }}>₱{pkg.totalAmount.toLocaleString()}</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: ACCENT, margin: '8px 0' }}>₱{(pkg.totalAmount + entrance.amount).toLocaleString()}</div>
+            {entrance.amount > 0 && (
+              <div style={{ fontSize: 12, color: MUTED, margin: '-2px 0 10px', lineHeight: 1.5 }}>
+                Package ₱{pkg.totalAmount.toLocaleString()} + entrance ₱{entrance.amount.toLocaleString()} ({entrance.guests} guests × ₱{entrance.rate.toLocaleString()}).
+                Assigning rooms removes the entrance for the guests they sleep.
+              </div>
+            )}
             <div style={{ background: CARD2, borderRadius: 10, padding: 10, fontSize: 11.5, color: TEXT }}>
               {inclusions.map(row => <div key={row.id}>✓ {row.label}</div>)}
             </div>
