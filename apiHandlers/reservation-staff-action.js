@@ -9,7 +9,7 @@ import { DEFAULT_CANCELLATION_POLICY, getDateRangeNights } from '../src/lib/canc
 import { getOnlinePaymentAmount } from '../src/lib/paymentPolicy';
 import { getStayUnits, stayRangesOverlap } from '../src/lib/bookingPricing';
 import { getRequestedBookingFields } from '../src/lib/bookingDetails';
-import { getDateChangeBlock } from '../src/lib/cancellationPolicy';
+import { getDateChangeBlock, staffCancellationRefund } from '../src/lib/cancellationPolicy';
 import { isUnpaidOnlineBooking } from '../src/lib/unpaidBookings';
 import { holdsRoom } from '../src/lib/unpaidBookings';
 import { getSamePriceSuggestions } from '../src/lib/closureReschedule';
@@ -168,8 +168,12 @@ async function approveRefund({ reservationRef, reservationId, requestId, staff, 
     if (!['eligible', 'needs_review'].includes(reservation.refundRequestStatus)) {
       throw new Error('This refund request is not awaiting approval.');
     }
+    // A booking staff already cancelled carries the refund worked out then
+    // (with the policy waived, everything paid). It replaces the estimate
+    // the guest's request got earlier under the normal policy.
+    const staffRefund = staffCancellationRefund(reservation);
     const amount = amountOverride === undefined
-      ? Number(request.refundableAmount || 0)
+      ? (staffRefund ?? Number(request.refundableAmount || 0))
       : Number(amountOverride);
     if (!Number.isFinite(amount) || amount <= 0 || cents(amount) > cents(reservation.amountPaid)) {
       throw new Error('Enter a positive refund amount no greater than the amount paid.');

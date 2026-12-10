@@ -2238,7 +2238,9 @@ export default function Reservations() {
                   <article key={`refund-${r.id}`} style={{ background: CARD, borderRadius: '14px', border: `1px solid ${BORDER}`, padding: '16px' }}>
                     <div style={{ fontWeight: 700, fontSize: '13px', color: TEXT }}>Refund request · {r.guestName || 'Guest'} · #{r.id.slice(0, 8).toUpperCase()}</div>
                     <p style={{ margin: '8px 0', color: MUTED, fontSize: '12px' }}>
-                      {r.refundDecision?.reason || 'Staff review requested'} · Proposed refund {money(Number(r.refundDecision?.refundableAmount || 0))}
+                      {r.status === 'cancelled' && Number(r.refundAmount) > 0
+                        ? <>Cancelled by staff{r.policyWaived ? ' (policy waived)' : ''} · Refund {money(Math.min(Number(r.refundAmount), Number(r.amountPaid || 0)))}</>
+                        : <>{r.refundDecision?.reason || 'Staff review requested'} · Proposed refund {money(Number(r.refundDecision?.refundableAmount || 0))}</>}
                     </p>
                     {r.refundDecision?.alternatives?.length > 0 && (
                       <p style={{ margin: '4px 0 10px', color: MUTED, fontSize: '11px' }}>Options: {r.refundDecision.alternatives.join(' ')}</p>

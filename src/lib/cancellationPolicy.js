@@ -201,3 +201,12 @@ export function getStaffCancellationFee({ policy, checkIn, totalAmount, amountPa
     refund,
   };
 }
+
+// The refund decided when staff cancelled the booking (cancel dialog), or
+// null if staff haven't cancelled it.
+export function staffCancellationRefund(reservation) {
+  if (String(reservation?.status || '').toLowerCase() !== 'cancelled') return null;
+  if (reservation.refundAmount === undefined || reservation.refundAmount === null) return null;
+  const amount = Number(reservation.refundAmount);
+  return Number.isFinite(amount) && amount > 0 ? Math.min(amount, Number(reservation.amountPaid || 0)) : null;
+}
