@@ -37,3 +37,17 @@ export async function checkPayMongoCheckoutStatus(checkoutSessionId) {
   if (!res.ok) throw new Error(data.error || 'Failed to check payment status');
   return data; // { status: 'paid' | 'unpaid' | 'expired', amountPaid }
 }
+// Checks the last PayMongo payment page opened for a booking, and records
+// the payment if PayMongo says it was paid.
+export async function checkReservationPayment(reservationId) {
+  const res = await fetch(`/api/checkout-session-status?reservationId=${encodeURIComponent(reservationId)}`);
+  const responseText = await res.text();
+  let data;
+  try {
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    throw new Error(`Payment status check returned invalid data (${res.status})`);
+  }
+  if (!res.ok) throw new Error(data.error || 'Failed to check payment status');
+  return data; // { status: 'paid' | 'unpaid' | 'expired' | 'none', amountPaid, recorded }
+}

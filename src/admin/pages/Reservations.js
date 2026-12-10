@@ -56,6 +56,7 @@ import { invalidateCollections } from '../lib/cachedCollection';
 import RoomSchedule from '../components/RoomSchedule';
 import { seniorPwdSummary } from '../../lib/seniorPwdGuests';
 import { subscribeCollection } from '../lib/liveCollection';
+import { checkReservationPayment } from '../../lib/paymongo';
 import DiscountReviewDialog from '../components/DiscountReviewDialog';
 import { isAwaitingDiscountReview, isDiscountReviewQueued } from '../../lib/discountReview';
 import { prepareBookAgain } from '../lib/returningGuests';
@@ -831,6 +832,22 @@ export default function Reservations() {
   }, [selectedId]);
   useEffect(() => { if (!selectedId) setScheduleReturnRoom(''); }, [selectedId]);
 
+  // Online payments: ask PayMongo whether the booking's last payment page was
+  // paid, and record it if so (in case PayMongo's notice never arrived).
+  const [onlineCheck, setOnlineCheck] = useState({ id: null, busy: false, text: '' });
+  const checkOnlinePayment = useCallback(async (reservationId, quiet = false) => {
+    setOnlineCheck({ id: reservationId, busy: true, text: '' });
+    try {
+      const result = await checkReservationPayment(reservationId);
+      let text = '';
+      if (result.status === 'paid') text = result.recorded ? `PayMongo payment of ${money(result.amountPaid || 0)} found and recorded.` : 'PayMongo payment is already recorded.';
+      else if (!quiet) text = result.status === 'none' ? 'No PayMongo payment page was opened for this booking.' : 'PayMongo has no payment for this booking yet.';
+      setOnlineCheck({ id: reservationId, busy: false, text });
+    } catch (error) {
+      setOnlineCheck({ id: reservationId, busy: false, text: quiet ? '' : (error.message || 'The payment could not be checked.') });
+    }
+  }, []);
+
   // ── Overstay detection + notifications (admin and receptionist) ──
   const overstayed = useMemo(
     () => reservations.map(r => ({ r, info: getOverstay(r, now) })).filter(x => x.info),
@@ -1254,6 +1271,11 @@ export default function Reservations() {
   };
 
   const selectedReservation = selectedId ? reservations.find(r => r.id === selectedId) : null;
+  const autoCheckId = selectedReservation?.lastCheckoutSession?.id && hasOutstandingBalance(selectedReservation)
+    && selectedReservation.status !== 'cancelled' ? selectedReservation.id : null;
+  useEffect(() => {
+    if (autoCheckId) checkOnlinePayment(autoCheckId, true);
+  }, [autoCheckId, checkOnlinePayment]);
   // Rooms of a selected multi-room booking (for the details window).
   const selectedGroupRooms = selectedReservation?.groupId
     ? reservations.filter(r => r.groupId === selectedReservation.groupId) : [];
@@ -1917,6 +1939,15 @@ export default function Reservations() {
                       style={{ border: 'none', borderRadius: '8px', padding: '9px 14px', background: '#d97706', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <i className="ti ti-receipt" aria-hidden="true" /> Collect payment in Billing
                     </button>
+                    {s.lastCheckoutSession?.id && (
+                      <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        <button type="button" disabled={onlineCheck.busy && onlineCheck.id === s.id} onClick={() => checkOnlinePayment(s.id)}
+                          style={{ border: `1px solid ${BORDER2}`, borderRadius: '8px', padding: '7px 12px', background: 'transparent', color: TEXT, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <i className="ti ti-refresh" aria-hidden="true" /> {onlineCheck.busy && onlineCheck.id === s.id ? 'Checking PayMongo…' : 'Check online payment'}
+                        </button>
+                        {onlineCheck.id === s.id && onlineCheck.text && <span role="status" style={{ fontSize: '11px', color: MUTED }}>{onlineCheck.text}</span>}
+                      </div>
+                    )}
                   </div>
                 )}
                 {!String(s.email || '').trim() && s.status !== 'cancelled' && (

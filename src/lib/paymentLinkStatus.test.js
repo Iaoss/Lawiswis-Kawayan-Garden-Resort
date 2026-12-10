@@ -40,3 +40,20 @@ test('an unpaid link stays unpaid and other ids are refused', async () => {
   expect((await call('pay_abcdefgh123')).code).toBe(400);
   expect(recordPayMongoPayment).not.toHaveBeenCalled();
 });
+
+test('a booking id looks up its last payment page', async () => {
+  const { adminDb } = jest.requireMock('../../lib/firebaseAdmin');
+  adminDb.collection = jest.fn(() => ({ doc: jest.fn(() => ({ get: async () => ({ exists: true, data: () => ({ lastCheckoutSession: { id: 'link_abcdefgh123' } }) }) })) }));
+  fetch.mockResolvedValueOnce(json({ data: { id: 'link_abcdefgh123', status: 'active', metadata: { reservationId: 'r1' } } }))
+    .mockResolvedValueOnce(json({ data: [] }));
+  const res = { status: jest.fn(() => res), json: jest.fn(() => res) };
+  await handler({ method: 'GET', query: { reservationId: 'AJHW4CJPabc' } }, res);
+  expect(res.json.mock.calls[0][0].status).toBe('unpaid');
+  expect(fetch.mock.calls[0][0]).toContain('payment_links/link_abcdefgh123');
+
+  adminDb.collection = jest.fn(() => ({ doc: jest.fn(() => ({ get: async () => ({ exists: true, data: () => ({}) }) })) }));
+  await handler({ method: 'GET', query: { reservationId: 'AJHW4CJPabc' } }, res);
+  expect(res.json.mock.calls[1][0].status).toBe('none');
+  await handler({ method: 'GET', query: { reservationId: '../x' } }, res);
+  expect(res.status).toHaveBeenLastCalledWith(400);
+});

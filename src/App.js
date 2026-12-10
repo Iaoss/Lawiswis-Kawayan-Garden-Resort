@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import RequireStaffRoute from './admin/components/RequireStaffRoute';
 import { RequireFeature } from './admin/lib/useStaffAccess';
@@ -6,6 +6,7 @@ import Home from './client/pages/Home';
 import ClientLayout from './client/components/ClientLayout';
 import { AppDialogHost } from './components/ui/app-dialog';
 import { IS_TEST_SITE } from './firebase/firebase';
+import { checkReservationPayment } from './lib/paymongo';
 import './fonts.css';
 
 // Pages load on demand, so guests never download the staff portal code.
@@ -80,6 +81,29 @@ function BookingPaymentResult() {
   const cancelled = window.location.pathname === '/payment/cancelled';
   const reservationId = new URLSearchParams(window.location.search).get('reservationId') || '';
   const bookingRef = reservationId ? reservationId.slice(0, 8).toUpperCase() : '';
+  // Ask PayMongo directly whether the payment went through, a few times,
+  // so the booking is confirmed even if PayMongo's notice is late.
+  const [paymentCheck, setPaymentCheck] = useState(cancelled || !reservationId ? 'skip' : 'checking');
+  useEffect(() => {
+    if (cancelled || !reservationId) return undefined;
+    let stopped = false;
+    let timer;
+    const waits = [0, 3000, 5000, 8000, 12000, 20000];
+    const run = async attempt => {
+      try {
+        const result = await checkReservationPayment(reservationId);
+        if (stopped) return;
+        if (result.status === 'paid') { setPaymentCheck('paid'); return; }
+      } catch {
+        // try again below
+      }
+      if (stopped) return;
+      if (attempt + 1 < waits.length) timer = setTimeout(() => run(attempt + 1), waits[attempt + 1]);
+      else setPaymentCheck('pending');
+    };
+    run(0);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [cancelled, reservationId]);
 
   return (
     <main style={{ minHeight: '100vh', background: '#f7f8f5', display: 'grid', placeItems: 'center', padding: '24px', fontFamily: "'Poppins', sans-serif", color: '#1f2937' }}>
@@ -92,7 +116,11 @@ function BookingPaymentResult() {
           {cancelled ? 'Your payment was not completed. Your reservation request may remain pending while the resort reviews it.' : 'Your payment step is complete. The resort is processing your reservation details.'}
         </p>
         {bookingRef && <p style={{ margin: '0 0 18px', fontSize: '12px', color: '#374151' }}>Booking reference <strong>#{bookingRef}</strong></p>}
-        {!cancelled && <p role="status" style={{ background: '#f0f7f0', color: '#355a42', borderRadius: '8px', padding: '14px', fontSize: '12px', lineHeight: 1.7, margin: '0 0 22px' }}>Your official booking receipt and confirmation details will be sent to the email address provided.</p>}
+        {!cancelled && <p role="status" style={{ background: '#f0f7f0', color: '#355a42', borderRadius: '8px', padding: '14px', fontSize: '12px', lineHeight: 1.7, margin: '0 0 22px' }}>
+          {paymentCheck === 'checking' && 'Confirming your payment with PayMongo…'}
+          {paymentCheck === 'paid' && <><strong>Payment confirmed.</strong> Your receipt and booking confirmation are being sent to the email address you gave.</>}
+          {(paymentCheck === 'pending' || paymentCheck === 'skip') && 'Your official booking receipt and confirmation details will be sent to the email address provided once the payment is confirmed.'}
+        </p>}
         <button onClick={() => { navigate('/home'); }} style={{ background: '#1a3a1a', color: '#fff', border: 0, borderRadius: '8px', padding: '12px 18px', cursor: 'pointer', fontFamily: "'Poppins', sans-serif" }}>Return to resort website</button>
       </section>
     </main>

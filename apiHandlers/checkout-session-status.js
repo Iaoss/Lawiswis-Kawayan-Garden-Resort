@@ -19,7 +19,28 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { checkoutSessionId } = req.query || {};
+  let { checkoutSessionId } = req.query || {};
+  const { reservationId: lookupId } = req.query || {};
+
+  // Given a booking instead, check the last PayMongo payment page opened
+  // for it. The guest's "thank you" page and the staff booking view use
+  // this, so a payment is recorded even when the webhook never arrives.
+  if (!checkoutSessionId && lookupId !== undefined) {
+    if (typeof lookupId !== 'string' || !/^[A-Za-z0-9_-]{6,64}$/.test(lookupId)) {
+      return res.status(400).json({ error: 'A valid reservationId is required' });
+    }
+    if (!adminDb) return res.status(500).json({ error: 'The database is not configured' });
+    try {
+      const snap = await adminDb.collection('reservations').doc(lookupId).get();
+      checkoutSessionId = snap.exists ? snap.data().lastCheckoutSession?.id : null;
+    } catch (err) {
+      console.error('Could not read the booking for a payment check:', err);
+      return res.status(500).json({ error: 'Failed to check checkout session status' });
+    }
+    if (!checkoutSessionId) {
+      return res.status(200).json({ status: 'none', amountPaid: null, recorded: false, receipt: null, receiptError: null });
+    }
+  }
 
   // Only a real PayMongo checkout id ("cs_…") or backup payment link id
   // ("link_…") may reach the PayMongo URLs below, so the secret-key request
