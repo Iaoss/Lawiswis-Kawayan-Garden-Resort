@@ -23,6 +23,10 @@ import { suggestRoomCombinations } from '../../lib/bookingSuggestions';
 import RequiredMark from '../components/RequiredMark';
 import { DateField, TimeField } from '../../components/ui/date-field';
 import { REFERRAL_SOURCES } from '../../lib/referralSources';
+import {
+  FUNCTION_HALL_BASE_HOURS, FUNCTION_HALL_CAPACITY, FUNCTION_HALL_ID, FUNCTION_HALL_MAX_HOURS, VENUES, VENUE_DISCOUNT_PERCENT, WHOLE_PROPERTY_PRICE,
+  getFunctionHallRate, getVenueQuote,
+} from '../../lib/venueRentals';
 
 const GROUP_STEPS = ['Your group', 'Dates', 'Rooms', 'Review & pay'];
 const formatDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -60,6 +64,8 @@ export default function CorporateBooking() {
     preferredCheckInTime: '11:00',
     preferredCheckOutTime: '08:00',
     wholePropertyRental: false,
+    venueIds: [],
+    hallHours: FUNCTION_HALL_BASE_HOURS,
     notes: '',
     referralSource: '',
     clientType: 'family',
@@ -91,7 +97,13 @@ export default function CorporateBooking() {
   const [pickedPackageId, setPickedPackageId] = useState('');
   const allowedPackages = getAllowedCorporatePackages(totalGuests);
   const selectedPackage = getCorporatePackage(totalGuests, nights, pickedPackageId);
-  const groupPackageTotal = selectedPackage?.bundleFee || 0;
+  // Venues the group rents (or the whole property, Bamboo Flex only). They
+  // are part of the booking total, so the 50% deposit covers them too.
+  const wholeProperty = selectedPackage?.id === 'flex' && form.wholePropertyRental;
+  const venueQuote = selectedPackage
+    ? getVenueQuote({ venueIds: form.venueIds, hallHours: form.hallHours, totalGuests, packageId: selectedPackage.id, wholeProperty })
+    : { items: [], total: 0, discountPercent: 0 };
+  const groupPackageTotal = (selectedPackage?.bundleFee || 0) + venueQuote.total;
   const guestName = joinGuestName(form.firstName, form.lastName);
   const depositAmount = selectedPackage ? getOnlinePaymentAmount(groupPackageTotal, 'deposit') : 0;
   const scheduleDurationHours = getCorporateScheduleHours({
@@ -399,7 +411,9 @@ export default function CorporateBooking() {
             scheduleOption: form.bookingType === 'overnight' ? form.scheduleOption : form.tourPeriod,
             preferredCheckInTime: form.preferredCheckInTime,
             preferredCheckOutTime: form.preferredCheckOutTime,
-            wholePropertyRental: selectedPackage.id === 'flex' && form.wholePropertyRental,
+            wholePropertyRental: wholeProperty,
+            venueIds: wholeProperty ? [] : form.venueIds,
+            ...(!wholeProperty && form.venueIds.includes(FUNCTION_HALL_ID) ? { hallHours: Number(form.hallHours) } : {}),
             notes: form.notes.trim(),
             referralSource: form.referralSource,
             clientType: form.clientType,
@@ -410,6 +424,7 @@ export default function CorporateBooking() {
         if (!response.ok) {
           // A picked room was just taken: check the free rooms again.
           if (result.code === 'ROOM_TAKEN') setFreeRoomIds(null);
+          if (result.code === 'VENUE_TAKEN') setGroupStep(2);
           throw new Error(result.error || 'Could not create the group reservation.');
         }
         reservationId = result.reservationId;
@@ -692,12 +707,53 @@ export default function CorporateBooking() {
             <p style={{ margin: '0 0 14px', color: '#626355', font: `12px/1.6 ${SANS}` }}>
               <strong style={{ color: INK }}>Meals are optional</strong> and not included in the package. You’re welcome to bring your own food. Meals can be ordered at the resort for the guests who want them: plated meal ₱{GROUP_MEALS.plated.toLocaleString()} or buffet ₱{GROUP_MEALS.buffet.toLocaleString()} per guest, paid with your balance.
             </p>
-            {selectedPackage?.id === 'flex' && (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', margin: '0 0 14px', color: INK, font: `13px/1.5 ${SANS}` }}>
-                <input type="checkbox" name="wholePropertyRental" checked={form.wholePropertyRental} onChange={changeField} style={{ marginTop: '3px' }} />
-                <span>Request whole-property rental <span style={{ display: 'block', color: '#626355', font: `12px/1.5 ${SANS}` }}>Optional for Bamboo Flex; availability and the separate rental price will be confirmed by the resort.</span></span>
-              </label>
-            )}
+            <fieldset style={{ border: `1px solid ${LINE}`, padding: '14px 16px', margin: '0 0 16px', minWidth: 0 }}>
+              <legend style={{ padding: '0 6px', color: FOREST_DEEP, font: `600 13px ${SANS}` }}>Venues (optional)</legend>
+              <p style={{ margin: '0 0 10px', color: '#626355', font: `12px/1.6 ${SANS}` }}>
+                Rent a venue for your event. One group per venue per day.{venueQuote.discountPercent ? ` Your ${selectedPackage.name} package takes ${venueQuote.discountPercent}% off venues.` : ` Group discount on venues: Bamboo Core ${VENUE_DISCOUNT_PERCENT.core}%, Bamboo Grand ${VENUE_DISCOUNT_PERCENT.grand}%, Bamboo Flex ${VENUE_DISCOUNT_PERCENT.flex}%.`}
+              </p>
+              {selectedPackage?.id === 'flex' && (
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', margin: '0 0 10px', color: INK, font: `13px/1.5 ${SANS}` }}>
+                  <input type="checkbox" name="wholePropertyRental" checked={form.wholePropertyRental} onChange={changeField} style={{ marginTop: '3px' }} />
+                  <span>Rent the whole property · ₱{WHOLE_PROPERTY_PRICE.toLocaleString()} <span style={{ display: 'block', color: '#626355', font: `12px/1.5 ${SANS}` }}>Bamboo Flex only. Every venue and amenity is included; rooms are paid separately.</span></span>
+                </label>
+              )}
+              {!wholeProperty && VENUES.map(venue => {
+                const checked = form.venueIds.includes(venue.id);
+                const hallRate = venue.id === FUNCTION_HALL_ID ? getFunctionHallRate(totalGuests) : null;
+                const price = hallRate ? hallRate.price : venue.price;
+                return (
+                  <div key={venue.id} style={{ margin: '0 0 8px' }}>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', color: INK, font: `13px/1.5 ${SANS}`, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={checked} style={{ marginTop: '3px' }}
+                        onChange={event => setForm(previous => ({
+                          ...previous,
+                          venueIds: event.target.checked ? [...previous.venueIds, venue.id] : previous.venueIds.filter(id => id !== venue.id),
+                        }))} />
+                      <span>{venue.name} · ₱{price.toLocaleString()}
+                        <span style={{ display: 'block', color: '#626355', font: `12px/1.5 ${SANS}` }}>
+                          {hallRate
+                            ? `For up to ${hallRate.maxGuests} guests, ${FUNCTION_HALL_BASE_HOURS} hours with all basic equipment. Extra hours ₱${hallRate.extraHour.toLocaleString()} each.${totalGuests > FUNCTION_HALL_CAPACITY ? ` The hall holds up to ${FUNCTION_HALL_CAPACITY} guests.` : ''}`
+                            : venue.summary}
+                        </span>
+                      </span>
+                    </label>
+                    {hallRate && checked && (
+                      <label style={{ ...labelStyle, margin: '8px 0 0 26px', maxWidth: '220px' }}>Hours in the hall
+                        <select value={form.hallHours} onChange={event => setForm(previous => ({ ...previous, hallHours: Number(event.target.value) }))} style={inputStyle}>
+                          {Array.from({ length: FUNCTION_HALL_MAX_HOURS - FUNCTION_HALL_BASE_HOURS + 1 }, (_, index) => FUNCTION_HALL_BASE_HOURS + index).map(hours => (
+                            <option key={hours} value={hours}>{hours} hours{hours > FUNCTION_HALL_BASE_HOURS ? ` (+₱${((hours - FUNCTION_HALL_BASE_HOURS) * hallRate.extraHour).toLocaleString()})` : ' (included)'}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
+              {venueQuote.items.length > 0 && (
+                <p style={{ margin: '10px 0 0', color: FOREST, font: `600 13px/1.6 ${SANS}` }}>Venues: ₱{venueQuote.total.toLocaleString()}{venueQuote.discountPercent ? ` after the ${venueQuote.discountPercent}% group discount` : ''}</p>
+              )}
+            </fieldset>
             <label style={{ display: 'flex', gap: '9px', alignItems: 'flex-start', margin: '0 0 14px', color: INK, font: `13px/1.5 ${SANS}`, cursor: 'pointer' }}>
               <input type="checkbox" checked={stepFree} onChange={event => setStepFree(event.target.checked)} style={{ marginTop: '3px' }} />
               <span>A senior citizen or guest with limited mobility is in our group <span style={{ color: '#6b6a5c' }}>(hide rooms with stairs{stairRoomsHidden ? `: ${stairRoomsHidden} hidden` : ''})</span></span>
@@ -878,7 +934,7 @@ export default function CorporateBooking() {
                 ['Base room total', pickedRooms.length
                   ? roomChargeEstimate === null ? 'Rate confirmed by the resort' : `About ₱${roomChargeEstimate.toLocaleString()}`
                   : '₱0 (no rooms selected)'],
-                ...(selectedPackage.id === 'flex' && form.wholePropertyRental ? [['Whole-property rental', 'Requested; availability and price to be confirmed']] : []),
+                ...(venueQuote.items.length ? [['Venues', venueQuote.items.map(item => `${item.label}: ₱${item.amount.toLocaleString()}`).join('; ')]] : []),
               ].map(([term, value]) => <div key={term} style={{ minWidth: 0 }}><dt style={{ color: '#6b6a5c', fontSize: '11px' }}>{term}</dt><dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</dd></div>)}
             </dl>
           </section>
@@ -919,7 +975,12 @@ export default function CorporateBooking() {
               <div style={{ borderTop: '1px solid rgba(255,255,255,.2)', margin: '22px 0 10px', paddingTop: '16px', display: 'grid', gap: '6px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><span>Flat one-time bundle fee for the group</span><span>₱{selectedPackage.bundleFee.toLocaleString()}</span></div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px', font: `600 15px ${SANS}` }}><span>Group package total</span><span>₱{groupPackageTotal.toLocaleString()}</span></div>
+              {venueQuote.items.map(item => (
+                <div key={item.venueId} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', margin: '-4px 0 8px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
+                  <span>{item.label}</span><span>₱{item.amount.toLocaleString()}</span>
+                </div>
+              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px', font: `600 15px ${SANS}` }}><span>{venueQuote.items.length ? 'Package + venues' : 'Group package total'}</span><span>₱{groupPackageTotal.toLocaleString()}</span></div>
               {groupEntrance.amount > 0 && (
                 <div style={{ display: 'grid', gap: '4px', marginBottom: '14px', font: `12px ${SANS}`, color: 'rgba(255,255,255,.78)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
@@ -951,7 +1012,7 @@ export default function CorporateBooking() {
                     <span>Package + room estimate</span><span>₱{(groupPackageTotal + roomTotalEstimate + groupEntrance.amount).toLocaleString()}</span>
                   </div>}
                   <p style={{ margin: '-4px 0 14px', color: '#e4d4a7', font: `11px/1.5 ${SANS}` }}>
-                    Room charges are added separately to your booking balance. The {RESERVATION_DEPOSIT_PERCENTAGE}% deposit is calculated on the group package only; the resort confirms any date-based room adjustments. Meals ordered at the resort are added to your balance.
+                    Room charges are added separately to your booking balance. The {RESERVATION_DEPOSIT_PERCENTAGE}% deposit is calculated on the group package{venueQuote.items.length ? ' and venues' : ''} only; the resort confirms any date-based room adjustments. Meals ordered at the resort are added to your balance.
                   </p>
                 </>
               ) : (
@@ -973,7 +1034,7 @@ export default function CorporateBooking() {
               )}
             </>
           ) : <p style={{ color: 'rgba(255,255,255,.78)', font: `13px/1.6 ${SANS}` }}>Corporate packages are available for groups of 15 guests or more.</p>}
-          <p style={{ borderTop: '1px solid rgba(255,255,255,.2)', paddingTop: '16px', margin: '20px 0 0', color: 'rgba(255,255,255,.7)', font: `11px/1.7 ${SANS}` }}>Your request is subject to resort confirmation. Optional rooms and whole property rental require availability confirmation.</p>
+          <p style={{ borderTop: '1px solid rgba(255,255,255,.2)', paddingTop: '16px', margin: '20px 0 0', color: 'rgba(255,255,255,.7)', font: `11px/1.7 ${SANS}` }}>Your request is subject to resort confirmation. Optional rooms and venues are checked for availability when you book.</p>
           {packageFeatures.length > 0 && <div aria-label="Included package benefits" style={{ marginTop: '18px', display: 'grid', gap: '7px', color: '#f1ead9', font: `11px/1.5 ${SANS}` }}>{packageFeatures.slice(0, 4).map(feature => <span key={feature.id}>✓ {feature.label}</span>)}</div>}
         </aside>
       </div>

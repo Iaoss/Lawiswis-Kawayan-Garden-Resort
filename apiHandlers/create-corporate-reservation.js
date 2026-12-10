@@ -22,6 +22,8 @@ import { roomHasStairs } from '../src/lib/roomAccess';
 import { sendStaffPush } from '../lib/staffPush';
 import { MAX_ROOMS_PER_BOOKING } from '../src/lib/groupBooking';
 import { normalizeReferralSource } from '../src/lib/referralSources';
+import { VENUE_IDS, cleanHallHours, getVenueQuote, venueDates, venueKeys } from '../src/lib/venueRentals';
+import { findVenueClash } from '../lib/venueStock';
 
 // The guest can pick the rooms the group will use (optional). Rooms under
 // maintenance can't be picked.
@@ -87,7 +89,16 @@ export async function createCorporateReservation(body, staff = null) {
       stepFree,
       packageId, // a bigger package the group picked (optional)
       referralSource, // how the group heard about the resort (optional)
+      venueIds: requestedVenueIds, // venues the group rents (optional)
+      hallHours, // function hall hours (4 included, up to 12)
     } = body || {};
+    if (requestedVenueIds !== undefined && (!Array.isArray(requestedVenueIds)
+      || requestedVenueIds.some(id => !VENUE_IDS.includes(id)))) {
+      return reply(400, { error: 'Choose valid venues for your group.' });
+    }
+    if (hallHours !== undefined && (!Number.isInteger(hallHours) || cleanHallHours(hallHours) !== hallHours)) {
+      return reply(400, { error: 'Choose 4 to 12 hours for the function hall.' });
+    }
     const isFamily = clientType === 'family';
     const wantedRooms = Array.isArray(roomIds) ? [...new Set(roomIds)] : [];
     if (wantedRooms.length > MAX_ROOMS_PER_BOOKING || wantedRooms.some(id => typeof id !== 'string' || !id || id.length > 100)) {
@@ -253,7 +264,18 @@ export async function createCorporateReservation(body, staff = null) {
     // Extra agreed hours (staff only) cost 10% of the package per hour, so a
     // group with no rooms pays for them too. Rooms add their own 10% below.
     const packageExtensionFee = getCorporateRoomExtensionFee(packageDetails.bundleFee, roomExtensionHours);
-    const totalAmount = Math.round((packageDetails.totalAmount + packageExtensionFee) * 100) / 100;
+    // Venues (function hall, pavilion, KTV) or the whole property: part of
+    // the booking total, so the 50% deposit covers them too.
+    const wholeProperty = wholePropertyRental === true;
+    const pickedVenueIds = wholeProperty ? VENUE_IDS : [...new Set(requestedVenueIds || [])];
+    const venueQuote = getVenueQuote({
+      venueIds: pickedVenueIds, hallHours, totalGuests, packageId: packageDetails.id, wholeProperty,
+    });
+    const venueDays = venueDates(checkIn, isDayTour ? checkIn : checkOut, bookingType);
+    const venueProblem = await findVenueClash({ venueIds: pickedVenueIds, checkIn, checkOut: isDayTour ? checkIn : checkOut, bookingType });
+    if (venueProblem) return reply(409, { error: venueProblem, code: 'VENUE_TAKEN' });
+    const venueFee = venueQuote.total;
+    const totalAmount = Math.round((packageDetails.totalAmount + packageExtensionFee + venueFee) * 100) / 100;
     if (!Number.isFinite(totalAmount) || totalAmount <= 0 || totalAmount > Number.MAX_SAFE_INTEGER) {
       return reply(400, { error: 'The group total is outside the supported booking range.' });
     }
@@ -330,7 +352,13 @@ export async function createCorporateReservation(body, staff = null) {
       accommodationInterest: Boolean(accommodationInterest),
       mealPlan: selectedMealPlan,
       mealPlanLabel: CORPORATE_MEAL_PLANS.find(plan => plan.id === selectedMealPlan).label,
-      wholePropertyRental: wholePropertyRental === true,
+      wholePropertyRental: wholeProperty,
+      venueIds: pickedVenueIds,
+      venueKeys: venueKeys(pickedVenueIds, venueDays),
+      venueRentals: venueQuote.items,
+      venueFee,
+      venueDiscountPercent: venueQuote.discountPercent,
+      ...(pickedVenueIds.includes('function-hall') && !wholeProperty ? { hallHours: cleanHallHours(hallHours) } : {}),
       stepFree: stepFree === true,
       notes: typeof notes === 'string' ? notes.trim() : '',
       referralSource: normalizeReferralSource(referralSource),
@@ -473,7 +501,7 @@ export async function createCorporateReservation(body, staff = null) {
     await sendStaffPush({
       roles: ['admin', 'receptionist'],
       title: 'New group booking',
-      body: `${normalizedGuestName} · ${totalGuests} guests · ${checkIn}${selectedMealPlan !== 'none' ? ` · ${reservation.mealPlanLabel}` : ''}${wholePropertyRental ? ' · whole-property rental requested' : ''}`,
+      body: `${normalizedGuestName} · ${totalGuests} guests · ${checkIn}${selectedMealPlan !== 'none' ? ` · ${reservation.mealPlanLabel}` : ''}${wholeProperty ? ' · whole-property rental' : venueQuote.items.length ? ` · ${venueQuote.items.map(item => item.label.split(' · ')[0]).join(', ')}` : ''}`,
       url: '/admin/reservations',
     });
 
@@ -494,8 +522,9 @@ export async function createCorporateReservation(body, staff = null) {
         preferredCheckInTime: normalizedCheckInTime,
         preferredCheckOutTime: normalizedCheckOutTime,
         selectedRooms: (reservation.assignedRooms || []).map(room => room.roomNumber),
-        packageAmount: reservation.totalAmount - packageExtensionFee,
+        packageAmount: reservation.totalAmount - packageExtensionFee - venueFee,
         packageExtensionFee,
+        venueRentals: venueQuote.items,
         roomCharges: baseRoomCharges,
         roomExtensionHours: reservation.roomExtensionHours,
         roomExtensionFee: reservation.roomExtensionFee,
@@ -511,6 +540,7 @@ export async function createCorporateReservation(body, staff = null) {
       totalAmount: reservation.totalAmount + reservation.extraCharges,
       packageAmount: reservation.totalAmount,
       packageExtensionFee,
+      venueFee,
       roomCharges: reservation.extraCharges,
       baseRoomCharges,
       roomExtensionHours: reservation.roomExtensionHours,

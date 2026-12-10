@@ -22,7 +22,8 @@ test('pickleball paddles are ₱250 each', () => {
 
 test('the group amenity discount lists the function hall and other amenities', () => {
   const row = CORPORATE_FEATURE_ROWS.find(item => item.id === 'function-hall');
-  expect(row.details).toEqual(expect.arrayContaining(['Air-conditioned Function Hall (150+ guests, with powder rooms)', 'KTV Room']));
+  expect(row.details).toEqual(expect.arrayContaining(['Pavilion: ₱3,000 per booking', 'KTV Room: ₱1,000 per booking']));
+  expect(row.details.join(' ')).toContain('Bamboo Flex 15%');
 });
 
 describe('staff access requests', () => {
