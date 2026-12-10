@@ -64,7 +64,7 @@ test('an admin cannot delete their own account', async () => {
   expect(adminDb.collection).not.toHaveBeenCalled();
 });
 
-test('resetting a password sets a new generated one and returns it once', async () => {
+test('resetting a password sets the default one and asks for a new one at sign-in', async () => {
   const res = response();
   const updateUser = jest.fn().mockResolvedValue();
   const set = jest.fn().mockResolvedValue();
@@ -76,8 +76,46 @@ test('resetting a password sets a new generated one and returns it once', async 
   await staffUsers({ method: 'POST', body: { action: 'reset-password', uid: 'staff-id' } }, res);
   expect(res.status).toHaveBeenCalledWith(200);
   const { password } = res.json.mock.calls[0][0];
-  expect(password).toMatch(/^Kawayan-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
-  expect(updateUser).toHaveBeenCalledWith('staff-id', { password });
+  expect(password).toBe('Kawayan2026');
+  expect(updateUser).toHaveBeenCalledWith('staff-id', { password: 'Kawayan2026' });
+  expect(set).toHaveBeenCalledWith(expect.objectContaining({ mustChangePassword: true }), { merge: true });
+});
+
+test('an admin can change a staff member’s email (their login)', async () => {
+  const res = response();
+  const updateUser = jest.fn().mockResolvedValue();
+  const set = jest.fn().mockResolvedValue();
+  getAuth.mockReturnValue({ updateUser });
+  verifyStaff.mockResolvedValue({ uid: 'admin-id', role: 'admin', name: 'Admin' });
+  adminDb.collection.mockReturnValue({
+    doc: jest.fn().mockReturnValue({ get: jest.fn().mockResolvedValue({ exists: true, data: () => ({ name: 'Ana', email: 'old@example.com' }) }), set }),
+  });
+  await staffUsers({ method: 'POST', body: { action: 'update-email', uid: 'staff-id', email: ' New@Gmail.com ' } }, res);
+  expect(res.status).toHaveBeenCalledWith(200);
+  expect(updateUser).toHaveBeenCalledWith('staff-id', { email: 'new@gmail.com' });
+  expect(set).toHaveBeenCalledWith({ email: 'new@gmail.com' }, { merge: true });
+
+  updateUser.mockRejectedValueOnce(Object.assign(new Error('taken'), { code: 'auth/email-already-exists' }));
+  await staffUsers({ method: 'POST', body: { action: 'update-email', uid: 'staff-id', email: 'taken@gmail.com' } }, res);
+  expect(res.status).toHaveBeenLastCalledWith(409);
+
+  await staffUsers({ method: 'POST', body: { action: 'update-email', uid: 'staff-id', email: 'not-an-email' } }, res);
+  expect(res.status).toHaveBeenLastCalledWith(400);
+});
+
+test('any staff member can clear their own "change password" mark', async () => {
+  const res = response();
+  const set = jest.fn().mockResolvedValue();
+  const doc = jest.fn().mockReturnValue({ set });
+  verifyStaff.mockResolvedValue({ uid: 'hk-id', role: 'housekeeper' });
+  adminDb.collection.mockReturnValue({ doc });
+  await staffUsers({ method: 'POST', body: { action: 'password-changed' } }, res);
+  expect(res.status).toHaveBeenCalledWith(200);
+  expect(doc).toHaveBeenCalledWith('hk-id');
+  expect(set).toHaveBeenCalledWith(expect.objectContaining({ mustChangePassword: false }), { merge: true });
+
+  await staffUsers({ method: 'POST', body: { action: 'update-email', uid: 'x', email: 'a@b.co' } }, res);
+  expect(res.status).toHaveBeenLastCalledWith(403);
 });
 
 test('a receptionist can request access but not reset passwords', async () => {

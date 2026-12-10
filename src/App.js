@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import RequireStaffRoute from './admin/components/RequireStaffRoute';
+import ForcePasswordChange from './admin/components/ForcePasswordChange';
 import { RequireFeature } from './admin/lib/useStaffAccess';
 import Home from './client/pages/Home';
 import ClientLayout from './client/components/ClientLayout';
@@ -136,6 +137,7 @@ function App() {
         </div>
       )}
       <ScrollToTopOnPageChange />
+      <ForcePasswordChange />
       <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/admin/login" element={<Login />} />

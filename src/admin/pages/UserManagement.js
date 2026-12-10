@@ -81,7 +81,7 @@ export default function UserManagement() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [creating, setCreating] = useState(false);
 
-  const [editing, setEditing] = useState(null); // { id, name, role }
+  const [editing, setEditing] = useState(null); // { id, name, email, role }
   const [saving, setSaving] = useState(false);
 
   // Access panel: the receptionist it's open for, plus the form.
@@ -292,9 +292,14 @@ export default function UserManagement() {
     if (!user) return;
     const nameError = getStaffNameError(name);
     if (nameError) { say('error', nameError); return; }
+    const email = String(editing.email || '').trim().toLowerCase();
+    const emailChanged = email !== String(user.email || '').toLowerCase();
+    if (emailChanged && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('error', 'Enter a valid email address.'); return; }
     setSaving(true);
     setNotice(null);
     try {
+      // The email is the login: changed on the server (Firebase Auth too).
+      if (emailChanged) await staffApi('staff-users', { action: 'update-email', uid: user.id, email });
       const roleChanged = editing.role !== roleValueOf(user);
       const { changes: roleFields, label } = roleChanges(user, editing.role);
       const changes = { name, ...(roleChanged ? roleFields : {}) };
@@ -302,7 +307,7 @@ export default function UserManagement() {
       const summary = [];
       if (name !== user.name) summary.push(`name "${user.name || ''}" → "${name}"`);
       if (roleChanged) summary.push(`role ${roleLabel(user)} → ${label}`);
-      if (summary.length) logStaffActivity('staff_account_edited', `Edited ${user.email}: ${summary.join(', ')}`);
+      if (summary.length) logStaffActivity('staff_account_edited', `Edited ${emailChanged ? email : user.email}: ${summary.join(', ')}`);
       say('success', `${name}’s account was updated.`);
       setEditing(null);
     } catch (error) {
@@ -312,10 +317,10 @@ export default function UserManagement() {
     }
   };
 
-  // Sets a new generated password (no email needed) and shows it once.
+  // Sets the default password (no email needed); they choose a new one at sign-in.
   const resetPassword = async user => {
     const ok = await appConfirm(
-      `${user.name || user.email} gets a new password, shown to you once. Their current password stops working right away. Give them the new one; they can change it in Edit profile.`,
+      `${user.name || user.email}’s password becomes Kawayan2026. Their current password stops working right away, and they must choose a new one the next time they sign in.`,
       { title: 'Reset this password?', confirmLabel: 'Reset password' },
     );
     if (!ok) return;
@@ -634,7 +639,7 @@ export default function UserManagement() {
                     {u.role === 'admin' && <div style={{ fontSize: 11.5, color: c.muted }}>Admins can use every feature.</div>}
 
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: `1px solid ${c.border}`, paddingTop: 12 }}>
-                      <button type="button" style={btn} onClick={() => setEditing({ id: u.id, name: u.name || '', role: roleValueOf(u) })}>
+                      <button type="button" style={btn} onClick={() => setEditing({ id: u.id, name: u.name || '', email: u.email || '', role: roleValueOf(u) })}>
                         <i className="ti ti-pencil" aria-hidden="true" /> Edit
                       </button>
                       {u.role === 'receptionist' && active && (
@@ -648,7 +653,7 @@ export default function UserManagement() {
                         </button>
                       )}
                       {u.id !== myUid && (
-                        <button type="button" style={btn} onClick={() => resetPassword(u)} title="Give this account a new generated password">
+                        <button type="button" style={btn} onClick={() => resetPassword(u)} title="Reset to the default password (Kawayan2026)">
                           <i className="ti ti-lock" aria-hidden="true" /> Reset password
                         </button>
                       )}
@@ -725,14 +730,14 @@ export default function UserManagement() {
         {/* New password after a reset (shown once) */}
         {newPassword && modal({ title: 'New password', subtitle: `${newPassword.name}${newPassword.email && newPassword.email !== newPassword.name ? ` · ${newPassword.email}` : ''}`, onClose: () => setNewPassword(null), width: 440 }, (
           <div style={{ display: 'grid', gap: 14 }}>
-            <p style={{ margin: 0, fontSize: 13, color: c.sub }}>Give this password to {newPassword.name}. It is shown only now; if it is lost, reset it again.</p>
+            <p style={{ margin: 0, fontSize: 13, color: c.sub }}>{newPassword.name}’s password is now the default password below. Tell them to sign in with it.</p>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <code aria-label="New password" style={{ flex: 1, padding: '12px 14px', borderRadius: 10, border: `1px solid ${c.border}`, background: c.card2, color: c.text, fontSize: 17, fontWeight: 700, letterSpacing: '0.04em', userSelect: 'all', overflowWrap: 'anywhere' }}>{newPassword.password}</code>
               <button type="button" onClick={copyNewPassword} style={{ ...btn, padding: '10px 14px' }}>
                 <i className={`ti ${newPassword.copied ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" /> {newPassword.copied ? 'Copied' : 'Copy'}
               </button>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: c.muted }}>They log in with their email and this password, then can set their own in Edit profile (their name in the sidebar).</p>
+            <p style={{ margin: 0, fontSize: 12, color: c.muted }}>When they sign in with their email and this password, they must choose their own password before they can continue.</p>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" onClick={() => setNewPassword(null)} style={{ ...primary, padding: '9px 18px' }}>Done</button>
             </div>
@@ -745,6 +750,14 @@ export default function UserManagement() {
             <label style={label}>Full name
               <input value={editing.name} maxLength={80} onChange={e => setEditing({ ...editing, name: cleanStaffNameInput(e.target.value) })} style={input} />
             </label>
+            <label style={label}>Email (used to sign in)
+              <input type="email" value={editing.email} maxLength={120} autoComplete="off" onChange={e => setEditing({ ...editing, email: e.target.value })} style={input} />
+            </label>
+            {String(editing.email || '').trim().toLowerCase() !== String(editingUser.email || '').toLowerCase() && (
+              <p style={{ margin: 0, fontSize: 11.5, color: c.muted }}>
+                {editingUser.id === myUid ? 'You' : editingUser.name || 'They'} will sign in with the new email from now on. The password stays the same.
+              </p>
+            )}
             <label style={label}>Role
               <select value={editing.role} disabled={editingUser.id === myUid} onChange={e => setEditing({ ...editing, role: e.target.value })} style={{ ...input, cursor: 'pointer' }}>
                 <option value="receptionist">Receptionist</option>
@@ -771,7 +784,7 @@ export default function UserManagement() {
               </p>
             )}
             {editingUser.id === myUid && <p style={{ margin: 0, fontSize: 11.5, color: c.muted }}>You can’t change your own role.</p>}
-            <p style={{ margin: 0, fontSize: 11.5, color: c.muted }}>The email is the login, so it can’t be changed here. For a new email, create a new account and deactivate this one.</p>
+
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button type="button" style={btn} onClick={() => setEditing(null)}>Cancel</button>
               <button type="button" disabled={saving} onClick={saveEdit} style={{ ...primary, padding: '9px 18px' }}>{saving ? 'Saving…' : 'Save changes'}</button>

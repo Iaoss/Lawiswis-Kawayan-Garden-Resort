@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../../firebase/firebase';
 import { logStaffActivity } from '../lib/activityLog';
+import { sendStaffRequest } from '../lib/staffApi';
 
 // "Change password" in Edit profile: the signed-in staff member types their
 // current password (e.g. the one an admin generated) and a new one.
@@ -21,8 +22,10 @@ const AUTH_MESSAGES = {
   'auth/requires-recent-login': 'Please sign out, sign in again, then change your password.',
 };
 
-export default function ChangePasswordForm() {
-  const [open, setOpen] = useState(false);
+// `forced`: shown at sign-in after an admin reset the password to the
+// default; always open, and `onChanged` runs once the new one is saved.
+export default function ChangePasswordForm({ forced = false, onChanged } = {}) {
+  const [open, setOpen] = useState(forced);
   const [form, setForm] = useState({ current: '', next: '', confirm: '' });
   const [status, setStatus] = useState({ busy: false, error: '', done: false });
   const set = key => event => setForm(previous => ({ ...previous, [key]: event.target.value }));
@@ -38,8 +41,15 @@ export default function ChangePasswordForm() {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, form.current));
       await updatePassword(user, form.next);
       logStaffActivity('staff_password_changed', 'Changed their own password');
+      // Clears "must change password" after a reset (harmless otherwise).
+      try {
+        await sendStaffRequest('staff-users', { action: 'password-changed' });
+      } catch (markError) {
+        console.error('Could not clear the password-change reminder:', markError);
+      }
       setForm({ current: '', next: '', confirm: '' });
       setStatus({ busy: false, error: '', done: true });
+      onChanged?.();
     } catch (changeError) {
       setStatus({ busy: false, error: AUTH_MESSAGES[changeError?.code] || 'Your password could not be changed. Please try again.', done: false });
     }
@@ -48,15 +58,15 @@ export default function ChangePasswordForm() {
   const box = { width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: 9, border: '1px solid #d1d5db', fontSize: 13, fontFamily: 'inherit', background: '#fff', color: '#111827' };
   return (
     <section style={{ marginTop: 10, background: '#fff', borderRadius: 14, padding: '14px 18px', color: '#111827', boxShadow: '0 8px 24px rgba(0,0,0,0.12)' }}>
-      <button type="button" aria-expanded={open} onClick={() => { setOpen(value => !value); setStatus({ busy: false, error: '', done: false }); }}
+      {!forced && <button type="button" aria-expanded={open} onClick={() => { setOpen(value => !value); setStatus({ busy: false, error: '', done: false }); }}
         style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: 0, background: 'transparent', padding: 0, cursor: 'pointer', font: '600 13px inherit', color: '#111827' }}>
         <span><i className="ti ti-lock" aria-hidden="true" /> Change password</span>
         <i className={`ti ${open ? 'ti-chevron-up' : 'ti-chevron-down'}`} aria-hidden="true" />
-      </button>
+      </button>}
       {status.done && !open && <p role="status" style={{ margin: '8px 0 0', fontSize: 12, color: '#15803d' }}>Your password was changed.</p>}
       {open && (
-        <form onSubmit={submit} style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-          <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#4b5563' }}>Current password
+        <form onSubmit={submit} style={{ display: 'grid', gap: 10, marginTop: forced ? 0 : 12 }}>
+          <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#4b5563' }}>{forced ? 'Current password (the one the admin gave you)' : 'Current password'}
             <input type="password" autoComplete="current-password" value={form.current} onChange={set('current')} style={box} />
           </label>
           <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#4b5563' }}>New password
