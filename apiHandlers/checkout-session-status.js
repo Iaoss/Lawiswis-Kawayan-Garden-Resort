@@ -12,6 +12,7 @@ import { adminDb, FieldValue } from '../lib/firebaseAdmin';
 import { recordPayMongoPayment } from '../lib/recordPayMongoPayment';
 import { sendConfirmationEmailOnce } from '../lib/confirmationEmail';
 import { sendPaymentReceipt } from '../lib/sendPaymentReceipt';
+import { getPaymentLinkPayment, PAYMENT_LINK_ID } from '../lib/paymongoApi';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -20,15 +21,43 @@ export default async function handler(req, res) {
 
   const { checkoutSessionId } = req.query || {};
 
-  // Only a real PayMongo checkout id ("cs_…") may reach the PayMongo URL
-  // below, so the secret-key request can't be pointed at another endpoint.
-  if (typeof checkoutSessionId !== 'string' || !/^cs_[A-Za-z0-9]{8,64}$/.test(checkoutSessionId)) {
+  // Only a real PayMongo checkout id ("cs_…") or backup payment link id
+  // ("link_…") may reach the PayMongo URLs below, so the secret-key request
+  // can't be pointed at another endpoint.
+  const isLink = typeof checkoutSessionId === 'string' && PAYMENT_LINK_ID.test(checkoutSessionId);
+  if (typeof checkoutSessionId !== 'string' || (!isLink && !/^cs_[A-Za-z0-9]{8,64}$/.test(checkoutSessionId))) {
     return res.status(400).json({ error: 'A valid checkoutSessionId is required' });
   }
 
   const secretKey = process.env.PAYMONGO_SECRET_KEY;
   if (!secretKey) {
     return res.status(500).json({ error: 'PayMongo secret key is not configured' });
+  }
+
+  if (isLink) {
+    try {
+      const link = await getPaymentLinkPayment(checkoutSessionId);
+      if (!link.paid) {
+        return res.status(200).json({ status: link.archived ? 'expired' : 'unpaid', amountPaid: null, recorded: false, receipt: null, receiptError: null });
+      }
+      const reservationId = link.metadata.reservationId;
+      if (!adminDb || !reservationId) {
+        return res.status(502).json({ error: 'PayMongo confirmed payment but it could not be safely reconciled' });
+      }
+      const outcome = await recordAndNotify({
+        reservationId,
+        paymentId: link.paymentId,
+        checkoutSessionId,
+        amountPaid: link.amountPaid,
+        paymentMethod: link.paymentMethod,
+        paymentType: link.metadata.paymentType || '',
+        modificationRequestId: link.metadata.modificationRequestId || null,
+      });
+      return res.status(200).json({ status: 'paid', amountPaid: link.amountPaid, ...outcome });
+    } catch (err) {
+      console.error('Payment link status check failed:', err);
+      return res.status(502).json({ error: 'The payment status could not be checked. Please try again.' });
+    }
   }
 
   try {
@@ -82,7 +111,7 @@ export default async function handler(req, res) {
       }
 
       const payment = paidPayment.attributes;
-      const result = await recordPayMongoPayment(adminDb, FieldValue, {
+      ({ recorded, receipt, receiptError } = await recordAndNotify({
         reservationId,
         paymentId,
         checkoutSessionId,
@@ -90,29 +119,7 @@ export default async function handler(req, res) {
         paymentMethod: payment.source?.type || 'unknown',
         paymentType: attrs.metadata?.paymentType || '',
         modificationRequestId: attrs.metadata?.modificationRequestId || null,
-      });
-      recorded = result.recorded;
-      if (result.autoConfirmed) {
-        try {
-          await sendConfirmationEmailOnce(adminDb, FieldValue, reservationId);
-        } catch (emailErr) {
-          console.error('Auto-confirmation email failed:', emailErr);
-        }
-      }
-      for (const linked of result.group || []) {
-        try {
-          await sendPaymentReceipt(adminDb, FieldValue, linked.paymentDocumentId);
-          if (linked.autoConfirmed) await sendConfirmationEmailOnce(adminDb, FieldValue, linked.reservationId);
-        } catch (emailErr) {
-          console.error('Linked room email failed:', emailErr);
-        }
-      }
-      try {
-        receipt = await sendPaymentReceipt(adminDb, FieldValue, result.paymentDocumentId);
-      } catch (emailErr) {
-        receiptError = emailErr.message || 'Payment receipt email failed to send.';
-        console.error('PayMongo payment receipt email failed:', emailErr);
-      }
+      }));
     }
 
     return res.status(200).json({ status, amountPaid, recorded, receipt, receiptError });
@@ -120,4 +127,35 @@ export default async function handler(req, res) {
     console.error('checkout-session-status failed:', err);
     return res.status(500).json({ error: 'Failed to check checkout session status' });
   }
+}
+
+// Records a confirmed PayMongo payment and sends the confirmation and
+// receipt emails. An email problem is reported, never thrown.
+async function recordAndNotify(payment) {
+  const { reservationId } = payment;
+  const result = await recordPayMongoPayment(adminDb, FieldValue, payment);
+  if (result.autoConfirmed) {
+    try {
+      await sendConfirmationEmailOnce(adminDb, FieldValue, reservationId);
+    } catch (emailErr) {
+      console.error('Auto-confirmation email failed:', emailErr);
+    }
+  }
+  for (const linked of result.group || []) {
+    try {
+      await sendPaymentReceipt(adminDb, FieldValue, linked.paymentDocumentId);
+      if (linked.autoConfirmed) await sendConfirmationEmailOnce(adminDb, FieldValue, linked.reservationId);
+    } catch (emailErr) {
+      console.error('Linked room email failed:', emailErr);
+    }
+  }
+  let receipt = null;
+  let receiptError = null;
+  try {
+    receipt = await sendPaymentReceipt(adminDb, FieldValue, result.paymentDocumentId);
+  } catch (emailErr) {
+    receiptError = emailErr.message || 'Payment receipt email failed to send.';
+    console.error('PayMongo payment receipt email failed:', emailErr);
+  }
+  return { recorded: result.recorded, receipt, receiptError };
 }

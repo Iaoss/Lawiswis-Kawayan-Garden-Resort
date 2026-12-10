@@ -206,6 +206,7 @@ export default async function handler(req, res) {
           amount: checkoutAmount,
           type: checkoutType,
           createdAt: new Date().toISOString(),
+          ...(session.kind ? { kind: session.kind } : {}),
         },
       });
     } catch (recordError) {
@@ -226,6 +227,7 @@ export default async function handler(req, res) {
       amount: checkoutAmount,
       checkoutUrl: session.checkoutUrl,
       checkoutSessionId: session.checkoutSessionId,
+      ...(session.kind ? { kind: session.kind } : {}),
     });
   } catch (err) {
     console.error('create-checkout-session failed:', err);

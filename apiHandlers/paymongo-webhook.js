@@ -5,6 +5,7 @@
 //   - payment.paid
 //   - payment.failed
 //   - checkout_session.payment.paid  (if you use Checkout Sessions)
+//   - link.payment.paid  (the backup payment page, a Payment Link)
 //   - payment.refunded
 //   - payment.refund.updated
 //
@@ -26,7 +27,7 @@ import { recordPayMongoPayment } from '../lib/recordPayMongoPayment';
 import { sendPaymentReceipt } from '../lib/sendPaymentReceipt';
 import { sendRefundDecisionEmail, sendScheduleChangeEmail } from '../lib/email';
 import { getRequestedBookingFields } from '../src/lib/bookingDetails';
-import { verifyPaidWithPayMongo } from '../lib/paymongoApi';
+import { verifyPaidWithPayMongo, getPaymentLinkPayment, PAYMENT_LINK_ID } from '../lib/paymongoApi';
 import { sendConfirmationEmailOnce } from '../lib/confirmationEmail';
 
 // Signature verification needs the exact raw request body, so the
@@ -418,7 +419,29 @@ export default async function handler(req, res) {
       return res.status(200).json({ received: true });
     }
 
-    let info = extractPaymentInfo(eventType, resource);
+    // Backup payment page (Payment Link). The event carries the link; its
+    // reservation and paid payment are read back from PayMongo itself.
+    let linkPayment = null;
+    if (eventType === 'link.payment.paid') {
+      if (!PAYMENT_LINK_ID.test(String(resource?.id || ''))) {
+        return res.status(200).json({ received: true, ignored: 'no payment link id' });
+      }
+      linkPayment = await getPaymentLinkPayment(resource.id);
+      if (!linkPayment.paid) {
+        return res.status(200).json({ received: true, ignored: 'payment not confirmed by PayMongo' });
+      }
+    }
+
+    let info = linkPayment ? {
+      reservationId: linkPayment.metadata.reservationId || null,
+      amountPaid: linkPayment.amountPaid,
+      paymentMethod: linkPayment.paymentMethod,
+      paymentId: linkPayment.paymentId,
+      checkoutSessionId: resource.id,
+      modificationRequestId: linkPayment.metadata.modificationRequestId || null,
+      paymentType: linkPayment.metadata.paymentType || '',
+      failureReason: null,
+    } : extractPaymentInfo(eventType, resource);
 
     if (!info) {
       // Event type we don't care about — acknowledge so PayMongo
@@ -431,23 +454,26 @@ export default async function handler(req, res) {
       return res.status(200).json({ received: true, warning: 'no reservationId' });
     }
 
-    if (eventType === 'payment.paid' || eventType === 'checkout_session.payment.paid') {
+    if (eventType === 'payment.paid' || eventType === 'checkout_session.payment.paid' || linkPayment) {
       // Don't trust the event body alone: confirm with PayMongo's API that
       // this payment succeeded for this reservation, and record the amount
-      // PayMongo actually collected.
-      const verified = await verifyPaidWithPayMongo(info);
-      if (!verified) {
-        console.warn('PayMongo did not confirm payment for event', eventType, event.data?.id);
-        return res.status(200).json({ received: true, ignored: 'payment not confirmed by PayMongo' });
+      // PayMongo actually collected. (A Payment Link was already read back
+      // from PayMongo above.)
+      if (!linkPayment) {
+        const verified = await verifyPaidWithPayMongo(info);
+        if (!verified) {
+          console.warn('PayMongo did not confirm payment for event', eventType, event.data?.id);
+          return res.status(200).json({ received: true, ignored: 'payment not confirmed by PayMongo' });
+        }
+        info = {
+          ...info,
+          paymentId: verified.paymentId,
+          amountPaid: verified.amountPaid,
+          paymentMethod: verified.paymentMethod,
+          modificationRequestId: verified.metadata.modificationRequestId || info.modificationRequestId,
+          paymentType: verified.metadata.paymentType || '',
+        };
       }
-      info = {
-        ...info,
-        paymentId: verified.paymentId,
-        amountPaid: verified.amountPaid,
-        paymentMethod: verified.paymentMethod,
-        modificationRequestId: verified.metadata.modificationRequestId || info.modificationRequestId,
-        paymentType: verified.metadata.paymentType || '',
-      };
       const result = await recordPayMongoPayment(db, FieldValue, {
         ...info,
         eventId: event.data?.id,
