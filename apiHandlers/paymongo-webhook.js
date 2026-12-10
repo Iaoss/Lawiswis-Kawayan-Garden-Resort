@@ -474,12 +474,34 @@ export default async function handler(req, res) {
           paymentType: verified.metadata.paymentType || '',
         };
       }
-      const result = await recordPayMongoPayment(db, FieldValue, {
-        ...info,
-        eventId: event.data?.id,
-      });
+      let result;
+      try {
+        result = await recordPayMongoPayment(db, FieldValue, {
+          ...info,
+          eventId: event.data?.id,
+        });
+      } catch (recordError) {
+        // The booking was deleted: retrying can never work, and repeated
+        // failures make PayMongo switch the webhook off. Note it for staff.
+        if (/Reservation not found/.test(recordError.message)) {
+          console.error('PayMongo payment for a missing booking:', info.reservationId, info.paymentId);
+          await db.collection('activities').add({
+            title: 'PayMongo payment for a missing booking',
+            sub: `₱${Number(info.amountPaid || 0).toLocaleString()} (${info.paymentId}) was paid for booking ${info.reservationId}, which no longer exists.`,
+            timestamp: FieldValue.serverTimestamp(),
+          });
+          return res.status(200).json({ received: true, warning: 'booking not found' });
+        }
+        throw recordError;
+      }
       const modification = await completeModificationPayment(db, FieldValue, info);
-      await sendPaymentReceipt(db, FieldValue, result.paymentDocumentId);
+      // The payment is recorded: an email problem must not make PayMongo
+      // retry (and eventually switch the webhook off).
+      try {
+        await sendPaymentReceipt(db, FieldValue, result.paymentDocumentId);
+      } catch (emailError) {
+        console.error('PayMongo payment receipt email failed:', emailError);
+      }
       for (const linked of result.group || []) {
         try {
           await sendPaymentReceipt(db, FieldValue, linked.paymentDocumentId);
@@ -497,7 +519,7 @@ export default async function handler(req, res) {
           console.error('Auto-confirmation email failed:', emailError);
         }
       }
-      if (modification) {
+      if (modification) try {
         const updatedSnap = await db.collection('reservations').doc(info.reservationId).get();
         const updatedReservation = { id: updatedSnap.id, ...updatedSnap.data() };
         await sendScheduleChangeEmail({
@@ -512,6 +534,8 @@ export default async function handler(req, res) {
             reason: 'Your schedule-change payment is confirmed and your reservation dates have been updated.',
           },
         });
+      } catch (emailError) {
+        console.error('Schedule-change confirmation email failed:', emailError);
       }
     }
 
